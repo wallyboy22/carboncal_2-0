@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MapBiomas Carbono · Explorador do carbono na biomassa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Mono:wght@500;600&family=Josefin+Sans:wght@300;600&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Mesma estrutura do Explorador do MapBiomas Solo col. 3 (papel terroso); identidade MapBiomas Carbono:
+   verde do logo #23b14d (decorativo) e #1a7f37 para texto e botões (contraste).
+   Os tokens também valem em .tema-claro / .tema-escuro: os gráficos leem dali (o PNG sai sempre no tema claro). */
+:root, .tema-claro {
+  color-scheme: light;
+  --page: #f3ede2; --surface: #fbf8f2; --paper-2: #ece4d6;
+  --ink: #2a2119; --ink-2: #5b4a3b; --muted: #7d6b58;
+  --grid: #e6dccb; --axis: #cbbca4; --ring: rgba(70,50,30,0.12);
+  --accent: #1a7f37; --accent-weak: #d9eedd; --brand: #23b14d; --brand-2: #8fd3a0; --on-accent: #fbf8f2; --map-grey: #8a8a8a;
+  /* paleta categórica validada (dataviz/validate_palette.js) nos dois temas; referências usam --ink-2 + forma */
+  --s-cerrado: #b5562f; --s-esa: #1f72a8; --s-agricultura: #8a6d00; --s-pastagem_gpp: #7a4fa0; --s-campos_gpp: #2f8a5a;
+  --warn-bg: #f5e8cc; --warn-line: #c39d33;
+  --shadow: 0 1px 2px rgba(70,50,30,0.05), 0 8px 24px rgba(70,50,30,0.07);
+  --display: "Fraunces", Georgia, serif;
+  --body: "Source Sans 3", system-ui, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --logo: "Josefin Sans", system-ui, sans-serif;
+}
+:root[data-theme="dark"], .tema-escuro {
+  color-scheme: dark;
+  --page: #16120e; --surface: #201b16; --paper-2: #2a231c;
+  --ink: #f2ece2; --ink-2: #cdbfac; --muted: #9c8c78;
+  --grid: #2f2821; --axis: #463b30; --ring: rgba(255,240,220,0.10);
+  --accent: #5fcf7c; --accent-weak: #1f3a26; --brand: #3fc463; --brand-2: #2f7a45; --on-accent: #16120e; --map-grey: #b5ada3;
+  --s-cerrado: #d06e40; --s-esa: #4a9ad4; --s-agricultura: #a98b1c; --s-pastagem_gpp: #a27fd0; --s-campos_gpp: #3f9c6c;
+  --warn-bg: #3d3122; --warn-line: #e2c56a;
+  --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.25);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 var(--body); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+.wrap { max-width: 1360px; margin: 0 auto; padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3, h4 { font-family: var(--display); font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+a { color: var(--accent); }
+code { font: 0.84em var(--mono); background: var(--paper-2); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+button { font: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.topbar { background: var(--surface); border-bottom: 1px solid var(--ring); }
+.topbar-inner { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; padding-block: 14px; flex-wrap: wrap; }
+.mosaico { width: 52px; height: 40px; flex: none; display: block; }
+.oficial { background: var(--paper-2); color: var(--ink-2); font-size: 0.78rem; text-align: center; padding: 5px 12px; }
+.brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.wm { font-family: var(--logo); line-height: 1; flex: none; }
+.wm .l1 { display: block; font-size: 1.55rem; letter-spacing: 0.04em; font-weight: 300; color: var(--map-grey); }
+.wm .l1 b { font-weight: 600; color: var(--brand); }
+.wm .l2 { display: block; font-size: 0.95rem; letter-spacing: 0.08em; color: var(--brand); margin-top: 3px; font-weight: 300; }
+.brand-txt { border-left: 1px solid var(--grid); padding-left: 14px; min-width: 0; }
+.brand-txt h1 { margin: 0; font-size: 1.15rem; }
+.brand-txt h1 span { color: var(--accent); }
+.brand-txt p { margin: 0; font-size: 0.82rem; color: var(--ink-2); }
+@media (max-width: 640px) { .brand-txt { border: 0; padding: 0; } }
+.top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--axis); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: 6px 12px; font-size: 0.8rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.btn:hover { color: var(--ink); border-color: var(--muted); }
+.tag { font: 600 0.7rem var(--mono); letter-spacing: 0.04em; padding: 5px 10px; border-radius: 999px; background: var(--accent-weak); color: var(--ink-2); white-space: nowrap; }
+
+/* ---------- coluna lateral de filtros + conteúdo ---------- */
+.layout { display: grid; grid-template-columns: 268px minmax(0, 1fr); gap: 20px; align-items: start; padding-top: 20px; }
+.painel { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; background: var(--surface); border: 1px solid var(--ring); border-radius: 14px; box-shadow: var(--shadow); padding: 14px 14px 16px; display: flex; flex-direction: column; gap: 16px; }
+@media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } .painel { position: static; max-height: none; } }
+.pgrupo { display: flex; flex-direction: column; gap: 7px; min-width: 0; border: 0; margin: 0; padding: 0; }
+.flabel { font: 600 0.66rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--axis); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: 4px 10px; font-size: 0.8rem; font-weight: 600; cursor: pointer; line-height: 1.3; }
+.chip:hover:not(:disabled) { border-color: var(--muted); color: var(--ink); }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.chip:disabled { opacity: 0.4; cursor: not-allowed; }
+.chip.fonte[aria-pressed="true"] { background: var(--accent-weak); border-color: var(--muted); color: var(--ink); }
+.chip.fonte[aria-pressed="false"] { text-decoration: line-through; color: var(--muted); }
+.chip.fonte[aria-pressed="false"] .sw, .chip.fonte[aria-pressed="false"] svg { opacity: 0.35; }
+select { appearance: none; width: 100%; min-width: 0; padding: 7px 30px 7px 11px; border: 1px solid var(--axis); border-radius: 9px; color: var(--ink); font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer;
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%239c8c78' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 11px center; }
+.year-row { display: flex; align-items: center; gap: 10px; }
+.year-row output { font: 600 1.3rem/1 var(--display); min-width: 3.2ch; font-variant-numeric: tabular-nums; }
+input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; }
+.range-scale { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--muted); }
+.pnota { font-size: 0.76rem; color: var(--muted); margin: 0; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 3px; border-radius: 10px; background: var(--paper-2); }
+.seg button { border: 0; background: transparent; padding: 5px 10px; border-radius: 7px; font-size: 0.78rem; font-weight: 600; color: var(--ink-2); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+
+.legend { display: flex; gap: 4px 16px; flex-wrap: wrap; margin: 0 0 8px; font-size: 0.82rem; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 11px; height: 11px; border-radius: 3px; display: inline-block; flex: none; }
+.glifo { width: 13px; height: 13px; flex: none; }
+
+.kpis { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); margin-bottom: 16px; }
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 16px 18px; min-width: 0; box-shadow: var(--shadow); }
+.bloco { margin-bottom: 16px; }
+.tile { border-top: 4px solid var(--c, var(--accent)); }
+.tile .label { font: 600 0.66rem var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.tile .value { font: 600 1.75rem/1.1 var(--display); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.tile .value small { font: 600 0.9rem var(--body); color: var(--ink-2); margin-left: 4px; }
+.tile .tnote { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
+.grid2 { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin-bottom: 16px; align-items: start; }
+@media (max-width: 1180px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 10px; }
+.card-head > div:first-child { flex: 1 1 260px; min-width: 0; }
+.acoes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.card h3 { margin: 0; font-size: 1.08rem; }
+.card .sub { margin: 3px 0 0; font-size: 0.82rem; color: var(--muted); max-width: 80ch; }
+.chart { position: relative; height: 340px; }
+.multiplos { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
+.mini { border: 1px solid var(--ring); border-top: 3px solid var(--c); border-radius: 10px; padding: 10px 12px 8px; min-width: 0; }
+.mini-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.mini h4 { margin: 0; font-size: 0.95rem; }
+.mini .sub { font-size: 0.76rem; }
+.mini .chart { height: 200px; margin-top: 4px; }
+.dl { display: inline-flex; gap: 4px; flex: none; }
+.dl button { border: 1px solid var(--axis); background: var(--surface); color: var(--ink-2); border-radius: 6px; padding: 2px 8px; font: 600 0.68rem var(--mono); letter-spacing: 0.04em; cursor: pointer; }
+.dl button:hover { color: var(--ink); border-color: var(--muted); }
+.note { margin: 0 0 16px; background: var(--warn-bg); border-left: 4px solid var(--warn-line); padding: 10px 14px; border-radius: 0 10px 10px 0; font-size: 0.86rem; }
+.scroll { overflow: auto; max-height: 520px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.84rem; }
+th, td { padding: 6px 10px; border-bottom: 1px solid var(--grid); text-align: right; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { position: sticky; top: 0; background: var(--surface); color: var(--ink-2); font: 600 0.66rem var(--mono); letter-spacing: 0.05em; text-transform: uppercase; }
+td { font-variant-numeric: tabular-nums; }
+td .sw { margin-right: 6px; vertical-align: -1px; }
+tr.grp td { font-weight: 700; background: var(--paper-2); }
+tr.tot td { font-weight: 700; border-top: 1.5px solid var(--ink); }
+.method dl { display: grid; grid-template-columns: minmax(140px, 220px) minmax(0, 1fr); gap: 8px 16px; margin: 0; font-size: 0.9rem; }
+.method dt { font-weight: 700; } .method dd { margin: 0; color: var(--ink-2); }
+@media (max-width: 640px) { .method dl { grid-template-columns: minmax(0, 1fr); } }
+.toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--page); padding: 8px 14px; border-radius: 8px; font-size: 0.85rem; z-index: 50; }
+footer { padding-block: 20px 40px; font-size: 0.8rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="tema-claro" id="probe-claro" hidden></div><div class="tema-escuro" id="probe-escuro" hidden></div>
+<div class="oficial">Página <b>não oficial e exploratória</b> do GT Carbono do MapBiomas. Números preliminares, sujeitos a revisão.</div>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <div class="brand">
+      <svg class="mosaico" viewBox="0 0 52 37" aria-hidden="true"><path d="M9 10L0.5 10L9 1.5Z" fill="var(--brand-2)"/><path d="M9 10L9 1.5L17.5 10Z" fill="var(--brand)"/><path d="M9 10L17.5 10L9 18.5Z" fill="var(--brand)"/><path d="M9 10L9 18.5L0.5 10Z" fill="var(--brand-2)"/><path d="M26 10L17.5 10L26 1.5Z" fill="var(--brand-2)"/><path d="M26 10L26 1.5L34.5 10Z" fill="var(--brand)"/><path d="M26 10L34.5 10L26 18.5Z" fill="var(--brand)"/><path d="M26 10L26 18.5L17.5 10Z" fill="var(--brand-2)"/><path d="M43 10L34.5 10L43 1.5Z" fill="var(--brand-2)"/><path d="M43 10L43 1.5L51.5 10Z" fill="var(--brand)"/><path d="M43 10L51.5 10L43 18.5Z" fill="var(--brand)"/><path d="M43 10L43 18.5L34.5 10Z" fill="var(--brand-2)"/><path d="M9 27L0.5 27L9 18.5Z" fill="var(--brand-2)"/><path d="M9 27L9 18.5L17.5 27Z" fill="var(--brand)"/><path d="M9 27L17.5 27L9 35.5Z" fill="var(--brand)"/><path d="M9 27L9 35.5L0.5 27Z" fill="var(--brand-2)"/><path d="M26 27L17.5 27L26 18.5Z" fill="var(--brand-2)"/><path d="M26 27L26 18.5L34.5 27Z" fill="var(--brand)"/><path d="M26 27L34.5 27L26 35.5Z" fill="var(--brand)"/><path d="M26 27L26 35.5L17.5 27Z" fill="var(--brand-2)"/><path d="M43 27L34.5 27L43 18.5Z" fill="var(--brand-2)"/><path d="M43 27L43 18.5L51.5 27Z" fill="var(--brand)"/><path d="M43 27L51.5 27L43 35.5Z" fill="var(--brand)"/><path d="M43 27L43 35.5L34.5 27Z" fill="var(--brand-2)"/></svg>
+      <span class="wm" aria-label="MapBiomas Carbono"><span class="l1">MAP<b>BIOMAS</b></span><span class="l2">[CARBONO]</span></span>
+      <div class="brand-txt">
+        <h1>Carbono na biomassa acima do solo · <span id="titulo-recorte">Cerrado</span></h1>
+        <p>Fontes do GT Carbono e mapas de referência, por bioma, estado e classe de cobertura (Col. 11), em t C/ha</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="tag">MVP · versão de trabalho</span>
+      <button type="button" class="btn" id="btn-tema" aria-pressed="false">◐ Tema escuro</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap layout">
+  <aside class="painel" aria-label="Filtros">
+    <div class="pgrupo"><span class="flabel" id="l-bioma">Bioma</span><div class="chips" id="f-bioma" role="group" aria-labelledby="l-bioma"></div></div>
+    <label class="pgrupo"><span class="flabel">Estado</span><select id="f-uf"></select></label>
+    <div class="pgrupo"><span class="flabel" id="l-cob">Cobertura (Col. 11)</span>
+      <div class="chips" id="f-cob" role="group" aria-labelledby="l-cob"></div>
+      <select id="f-classe" aria-label="Classe específica"></select>
+    </div>
+    <div class="pgrupo"><span class="flabel" id="l-ano">Ano</span>
+      <div class="year-row"><output id="f-ano-val"></output><input type="range" id="f-ano" step="1" aria-labelledby="l-ano"></div>
+      <div class="range-scale"><span id="ano-min"></span><span id="ano-max"></span></div>
+      <p class="pnota">Vale para cartões, classes, estados e tabela. As referências ficam no ano nominal do mapa.</p>
+    </div>
+    <div class="pgrupo"><span class="flabel" id="l-gt">Fontes do GT</span><div class="chips" id="f-gt" role="group" aria-labelledby="l-gt"></div></div>
+    <div class="pgrupo"><span class="flabel" id="l-ref">Referências (ano nominal)</span><div class="chips" id="f-ref" role="group" aria-labelledby="l-ref"></div>
+      <p class="pnota" id="ref-nota"></p></div>
+    <div class="pgrupo"><span class="flabel">Unidade</span><span class="tag" style="align-self:flex-start" title="Fontes em biomassa (AGB) convertidas com C = 0,47 × AGB">t C/ha · carbono vivo acima do solo</span>
+      <p class="pnota">As fontes se sobrepõem; os valores não devem ser somados entre fontes.</p></div>
+  </aside>
+
+  <div class="conteudo">
+    <div id="aviso"></div>
+    <div class="kpis" id="kpis"></div>
+
+    <section class="card bloco">
+      <div class="card-head"><div><h3 id="t-mult">Série por fonte</h3>
+        <p class="sub" id="s-mult"></p></div>
+        <div class="seg" id="f-ser"><button type="button" data-v="estoque" aria-pressed="true">Estoque</button><button type="button" data-v="dens" aria-pressed="false">Densidade (t C/ha)</button></div>
+      </div>
+      <div class="multiplos" id="multiplos"></div>
+    </section>
+
+    <section class="card bloco">
+      <div class="card-head"><div><h3 id="t-comp">Fontes do GT e referências no tempo</h3>
+        <p class="sub">Densidade = Σ carbono ÷ Σ área com pixel da fonte, no recorte e nas classes escolhidas. Cada referência é um ponto no ano nominal do mapa. Linhas tracejadas ligam anos sem dado.</p></div>
+        <div class="dl" data-id="c-comp"></div>
+      </div>
+      <div class="legend" id="lg-comp"></div>
+      <div class="chart"><canvas id="c-comp" role="img" aria-label="Densidade de carbono ao longo do tempo nas fontes do GT e nas referências"></canvas></div>
+    </section>
+
+    <div class="grid2">
+      <section class="card">
+        <div class="card-head"><div><h3 id="t-dens">Densidade por classe</h3><p class="sub" id="s-dens"></p></div>
+          <div class="acoes"><div class="seg" id="f-den"><button type="button" data-v="valida" aria-pressed="true">Área com pixel</button><button type="button" data-v="classe" aria-pressed="false">Área da classe</button></div><div class="dl" data-id="c-dens"></div></div>
+        </div>
+        <div class="legend" id="lg-dens"></div>
+        <div class="chart" id="h-dens"><canvas id="c-dens" role="img" aria-label="Densidade por classe nas fontes do GT e nas referências"></canvas></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><div><h3 id="t-uf">Estoque por estado</h3><p class="sub" id="s-uf"></p></div><div class="dl" data-id="c-uf"></div></div>
+        <div class="legend" id="lg-uf"></div>
+        <div class="chart" id="h-uf"><canvas id="c-uf" role="img" aria-label="Estoque por estado nas fontes do GT"></canvas></div>
+      </section>
+    </div>
+
+    <section class="card bloco">
+      <div class="card-head"><div><h3 id="t-tab">Tabela por classe</h3><p class="sub" id="s-tab"></p></div><div class="dl" data-id="tab" data-so-csv="1"></div></div>
+      <div class="scroll"><table id="tab"></table></div>
+    </section>
+
+    <section class="card method bloco">
+      <h3>Fontes e método</h3>
+      <dl>
+        <dt>Predição Cerrado</dt><dd><code>projects/ee-redd-brazil/assets/AGB_IFN_CERRADO_sdarv_v1</code>: coleção de 9 tiles × 2013–2025, 30 m (EPSG:5880), AGB em Mg/ha a partir do Inventário Florestal Nacional (IFN), com IC 95% (<code>ic_inf</code>, <code>ic_sup</code>). Só tem valor sobre formação florestal e savânica.</dd>
+        <dt>ESA CCI Biomass</dt><dd><code>…/esa_cci_agb_essay/agb_stack_esa_cci_2007_2022</code>: anos 2007, 2010 e 2015–2022, ~100 m, Mg/ha inteiro. Pixel com AGB 0 vem sem dado.</dd>
+        <dt>Desvio padrão ESA</dt><dd><code>…/agb_sd_stack_esa_cci_2007_2022</code>: mesmos anos; somado só onde há AGB. A faixa mostrada é Σ AGB ± Σ desvio.</dd>
+        <dt>Agricultura</dt><dd><code>projects/ee-ipam/assets/MAPBIOMAS/CARBON/AGRICULTURE/C_agriculture_c11_2013_2025</code>: carbono na biomassa da agricultura (t C/ha), 2013–2025, 30 m. Só tem valor nas classes agrícolas da Col. 11 (lavouras e silvicultura); pastagem fica de fora.</dd>
+        <dt>Pastagem e campos (GPP)</dt><dd>Fórmula do script do GT (tema CAMPESTRE-CARBONO), calculada nesta análise: GPP anual do Global Pasture Watch (<code>ggpp-30m/v1-1/ugpp_m</code>, gC/m² × 0,01 = t C/ha/ano) × fator da classe × 30/365 (estoque em pé de 30 dias). Fatores: pastagem 0,50; formação campestre 0,50 em RS/SC e 0,86 no resto; campo alagado 0,91. Mostrado em duas fontes: pastagem (classe 15) e campos nativos (classes 12 e 11). Sobrepõe-se às outras fontes onde elas também têm valor nessas classes; as somas não devem ser empilhadas.</dd>
+        <dt>Referências</dt><dd>Mapas do mesmo compartimento (vivo acima do solo), do catálogo <code>projects/ee-ipam/assets/CCAL/DATASETS/Biomass_ref_maps/</code> e <code>…/CCAL/public/qcn/</code>: Zimbres et al. 2021 (AGB, ano nominal 2018), Baccini (AGB, 2000), Avitabile (AGB, 2008), Saatchi 2011 (AGB, 2000), TCN (carbono, 2002), QCN (carbono, 2016) e QCN-r (carbono, 1985). Cada uma é cruzada com a Col. 11 do seu ano nominal; o ano é aproximado. Ficam de fora mapas que incluem biomassa abaixo do solo.</dd>
+        <dt>Cobertura</dt><dd>MapBiomas Col. 11 do mesmo ano (<code>classification_AAAA</code>). A soma é feita na grade da Col. 11; o pixel de fontes mais grossas se repete nos pixels finos que caem nele.</dd>
+        <dt>Limites</dt><dd>UFs IBGE 2025 e biomas IBGE (250 mil). “Fora” = área da UF sem bioma no limite.</dd>
+        <dt>Unidade e compartimento</dt><dd>Tudo em carbono na biomassa viva acima do solo (t C e t C/ha). Fontes em biomassa seca (predição Cerrado, ESA, Zimbres, Baccini, Avitabile, Saatchi) são convertidas com C = 0,47 × AGB (IPCC 2006); agricultura, pastagem/campos, TCN e QCN já vêm em carbono. Ficam de fora biomassa abaixo do solo, madeira morta, serrapilheira e solo. 1 t C = 3,67 t CO₂.</dd>
+        <dt>Densidade</dt><dd>Σ estoque ÷ Σ área do recorte, nunca média de médias. “Área com pixel” divide só pela área que tem valor na fonte; “área da classe” divide pela área toda da classe (equivale a tratar falta de pixel como zero).</dd>
+        <dt>Envelope do IC</dt><dd>Σ (ic_inf × área) e Σ (ic_sup × área). Como os erros dos pixels não são independentes nem perfeitamente correlacionados, isso não é o IC do total; é o caso de erros totalmente correlacionados. <code>ic_inf</code> tem valores negativos.</dd>
+        <dt>Downloads</dt><dd>PNG: gráfico no tema claro, com título, recorte e fonte. CSV: separador “;”, vírgula decimal, UTF-8 com BOM, com cabeçalho de recorte, unidade e método em linhas “#”.</dd>
+        <dt>Script</dt><dd><code>scripts/agb_stats_gee.py</code> (GEE) e <code>scripts/montar_dados.py</code>.</dd>
+      </dl>
+    </section>
+  </div>
+</main>
+<footer class="wrap">Versão de trabalho do MapBiomas Carbono. Números preliminares, sujeitos a revisão.</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+"use strict";
+let D = {"fontes":["cerrado","esa","agricultura","pastagem_gpp","campos_gpp","ref_zimbres","ref_tcn"],"unidade":{"cerrado":"AGB","esa":"AGB","agricultura":"C","pastagem_gpp":"C","campos_gpp":"C","ref_zimbres":"AGB","ref_tcn":"C"},"anos":{"cerrado":[2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025],"esa":[2007,2010,2015,2016,2017,2018,2019,2020,2021,2022],"agricultura":[2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025],"pastagem_gpp":[2000,2001,2002,2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025],"campos_gpp":[2000,2001,2002,2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025],"ref_zimbres":[2018],"ref_tcn":[2002]},"biomas":["Amazônia","Caatinga","Cerrado","Mata Atlântica","Pampa","Pantanal","fora"],"ufs":["DF"],"linhas":[[0,2013,0,2,3,78560.2,78335.5,3100396,746573,5454220],[0,2013,0,2,4,184128.6,183675.8,2328871,-215914,4873655],[0,2013,0,2,9,1568.1,3.0,180,40,319],[0,2013,0,2,11,3378.2,32.5,734,27,1441],[0,2013,0,2,12,27007.1,139.6,1507,2,3012],[0,2013,0,2,15,96469.7,265.4,4120,136,8104],[0,2013,0,2,21,9053.0,49.3,1156,77,2235],[0,2013,0,2,24,65893.3,69.1,978,50,1907],[0,2013,0,2,25,1204.1,5.2,55,2,107],[0,2013,0,2,30,512.9,1.3,15,0,31],[0,2013,0,2,31,33.2,0,0,0,0],[0,2013,0,2,33,6690.7,7.5,195,-35,425],[0,2013,0,2,39,83536.1,23.2,449,23,875],[0,2013,0,2,41,17901.6,11.6,191,-4,386],[0,2013,0,2,46,139.2,0.2,2,-1,5],[0,2014,0,2,3,79286.9,79061.1,3091187,730980,5451393],[0,2014,0,2,4,182645.4,182197.2,2370170,-71082,4811422],[0,2014,0,2,9,1867.3,2.7,152,35,268],[0,2014,0,2,11,3532.5,32.0,757,54,1460],[0,2014,0,2,12,26873.9,140.0,1521,124,2919],[0,2014,0,2,15,96155.5,267.2,4345,320,8371],[0,2014,0,2,21,8554.9,44.8,1143,75,2210],[0,2014,0,2,24,66406.0,71.6,1084,114,2054],[0,2014,0,2,25,1140.3,4.3,42,6,79],[0,2014,0,2,30,517.4,1.2,19,-3,40],[0,2014,0,2,31,34.4,0,0,0,0],[0,2014,0,2,33,6712.2,7.8,208,-29,446],[0,2014,0,2,39,83525.1,23.8,508,-46,1062],[0,2014,0,2,41,18664.7,12.0,291,10,571],[0,2014,0,2,46,146.4,0.1,1,0,2],[0,2014,0,2,62,13.1,0,0,0,0],[0,2015,0,2,3,79917.8,79685.5,3454958,879248,6030668],[0,2015,0,2,4,180262.5,179811.1,2577689,-246392,5401770],[0,2015,0,2,9,2127.9,2.9,147,39,254],[0,2015,0,2,11,3582.8,32.7,865,61,1669],[0,2015,0,2,12,27240.9,140.6,1653,-109,3416],[0,2015,0,2,15,95770.0,266.1,4868,26,9710],[0,2015,0,2,21,8450.0,45.3,1317,129,2505],[0,2015,0,2,24,66884.9,72.7,1231,46,2416],[0,2015,0,2,25,1021.4,4.2,51,1,100],[0,2015,0,2,30,513.9,1.2,24,-3,52],[0,2015,0,2,31,31.7,0.1,1,-1,3],[0,2015,0,2,33,6707.8,7.4,205,-25,435],[0,2015,0,2,39,85621.9,26.3,644,-46,1335],[0,2015,0,2,41,17677.8,10.3,261,-15,537],[0,2015,0,2,46,264.7,0.3,3,0,5],[0,2016,0,2,3,80143.5,79906.2,3219625,783097,5656153],[0,2016,0,2,4,179624.4,179167.5,2507383,19845,4994920],[0,2016,0,2,9,2132.5,2.7,136,37,235],[0,2016,0,2,11,3556.4,32.7,875,112,1639],[0,2016,0,2,12,27175.8,139.9,1567,87,3046],[0,2016,0,2,15,94436.4,266.9,4586,343,8828],[0,2016,0,2,21,8939.0,46.3,1236,139,2334],[0,2016,0,2,24,67337.4,73.2,1165,145,2185],[0,2016,0,2,25,917.5,4.1,48,6,90],[0,2016,0,2,30,509.3,1.2,27,-3,58],[0,2016,0,2,31,28.0,0,0,0,0],[0,2016,0,2,33,6660.6,7.5,200,-31,431],[0,2016,0,2,39,97661.8,33.5,735,25,1445],[0,2016,0,2,41,6685.6,4.2,87,8,167],[0,2016,0,2,46,267.7,0.3,3,0,5],[0,2017,0,2,3,80874.8,80633.6,3152181,765396,5538966],[0,2017,0,2,4,178217.8,177763.9,2490610,101025,4880194],[0,2017,0,2,9,2175.7,2.9,169,49,289],[0,2017,0,2,11,3386.7,31.4,824,126,1522],[0,2017,0,2,12,26714.9,134.1,1434,133,2735],[0,2017,0,2,15,93921.4,265.0,4609,428,8790],[0,2017,0,2,21,9751.1,52.7,1417,169,2664],[0,2017,0,2,24,67774.6,72.8,1151,153,2150],[0,2017,0,2,25,899.5,4.0,49,0,99],[0,2017,0,2,30,518.8,1.2,25,-1,52],[0,2017,0,2,31,31.6,0,0,0,0],[0,2017,0,2,33,6617.7,6.9,178,-11,368],[0,2017,0,2,39,96925.3,32.5,766,-2,1534],[0,2017,0,2,41,8004.8,5.0,99,-7,204],[0,2017,0,2,46,261.2,0.3,3,0,5],[0,2018,0,2,3,81388.3,81143.6,3253911,851353,5656469],[0,2018,0,2,4,176690.4,176241.2,2386679,-19350,4792708],[0,2018,0,2,9,2312.9,3.0,188,58,317],[0,2018,0,2,11,3236.7,29.6,740,101,1380],[0,2018,0,2,12,26283.2,131.1,1441,70,2811],[0,2018,0,2,15,93568.1,267.1,4572,380,8764],[0,2018,0,2,21,10787.5,57.7,1562,202,2923],[0,2018,0,2,24,68258.4,71.8,1132,122,2142],[0,2018,0,2,25,982.1,4.4,51,10,92],[0,2018,0,2,30,526.2,1.2,26,-4,55],[0,2018,0,2,31,41.3,0.1,1,0,2],[0,2018,0,2,33,6613.0,5.9,156,-11,323],[0,2018,0,2,39,98074.7,31.9,757,-5,1520],[0,2018,0,2,41,7071.0,5.6,123,-5,250],[0,2018,0,2,46,242.0,0,0,0,0],[0,2018,0,2,48,0.1,0,0,0,0],[0,2019,0,2,3,81990.6,81740.9,3205668,812026,5599310],[0,2019,0,2,4,175171.6,174734.7,2381677,26709,4736646],[0,2019,0,2,9,2379.6,3.4,210,61,358],[0,2019,0,2,11,3269.6,30.7,741,87,1395],[0,2019,0,2,12,25667.3,128.4,1386,95,2678],[0,2019,0,2,15,92994.9,264.0,4515,301,8730],[0,2019,0,2,21,11448.7,59.9,1620,158,3082],[0,2019,0,2,24,68654.8,71.6,1148,142,2154],[0,2019,0,2,25,1082.8,4.6,57,9,105],[0,2019,0,2,30,536.1,1.1,19,-3,40],[0,2019,0,2,31,36.6,0.1,1,0,2],[0,2019,0,2,33,6642.0,5.8,148,-33,328],[0,2019,0,2,39,101063.1,32.4,852,-42,1745],[0,2019,0,2,41,4889.9,3.4,76,4,148],[0,2019,0,2,46,243.4,0,0,0,0],[0,2019,0,2,48,4.9,0,0,0,0],[0,2020,0,2,3,83233.3,82979.4,3236580,798684,5674475],[0,2020,0,2,4,172478.4,172052.8,2377521,-9662,4764703],[0,2020,0,2,9,2398.2,3.3,199,55,342],[0,2020,0,2,11,3213.0,30.7,739,77,1401],[0,2020,0,2,12,24667.2,124.7,1321,65,2577],[0,2020,0,2,15,92642.5,266.0,4448,374,8522],[0,2020,0,2,21,12842.9,66.0,1712,154,3270],[0,2020,0,2,24,69164.1,69.4,1119,138,2101],[0,2020,0,2,25,1159.7,4.5,55,9,101],[0,2020,0,2,30,541.6,1.0,16,-9,41],[0,2020,0,2,31,22.9,0.2,2,-1,5],[0,2020,0,2,33,6668.5,6.5,164,-38,366],[0,2020,0,2,39,103535.1,33.0,798,-2,1597],[0,2020,0,2,41,3240.5,2.7,50,5,96],[0,2020,0,2,46,223.7,0,0,0,0],[0,2020,0,2,48,6.0,0,0,0,0],[0,2020,0,2,62,38.3,0,0,0,0],[0,2021,0,2,3,82807.2,82553.3,3115849,741906,5489793],[0,2021,0,2,4,173205.1,172780.5,2352077,20560,4683593],[0,2021,0,2,9,2348.0,3.3,188,51,325],[0,2021,0,2,11,3446.5,33.0,801,89,1514],[0,2021,0,2,12,23770.4,120.9,1251,85,2417],[0,2021,0,2,15,90735.9,256.9,4197,337,8057],[0,2021,0,2,21,14296.4,70.5,1796,171,3421],[0,2021,0,2,24,69695.4,69.9,1103,123,2084],[0,2021,0,2,25,1242.0,5.6,68,8,129],[0,2021,0,2,30,550.3,0.9,12,-4,28],[0,2021,0,2,31,12.5,0.1,1,0,2],[0,2021,0,2,33,6629.5,5.8,148,-33,329],[0,2021,0,2,39,104035.8,33.9,902,-41,1846],[0,2021,0,2,41,3081.9,3.4,64,-6,135],[0,2021,0,2,46,207.6,0,0,0,0],[0,2021,0,2,48,6.0,0,0,0,0],[0,2021,0,2,62,5.6,0,0,0,0],[0,2022,0,2,3,82725.5,82466.1,3016788,712663,5320913],[0,2022,0,2,4,172456.2,172032.7,2357617,46981,4668253],[0,2022,0,2,9,2299.6,3.5,180,38,323],[0,2022,0,2,11,3618.4,33.9,846,104,1587],[0,2022,0,2,12,23007.6,117.7,1188,97,2279],[0,2022,0,2,15,89389.8,251.7,4019,351,7686],[0,2022,0,2,21,16359.3,78.3,1854,195,3513],[0,2022,0,2,24,70187.3,70.8,1152,127,2178],[0,2022,0,2,25,1335.8,5.1,62,10,114],[0,2022,0,2,30,529.5,0.9,9,-2,20],[0,2022,0,2,31,13.1,0,0,0,0],[0,2022,0,2,33,6646.6,6.3,173,-9,355],[0,2022,0,2,39,104779.7,33.2,746,54,1439],[0,2022,0,2,41,2515.5,3.3,59,-2,119],[0,2022,0,2,46,206.7,0,0,0,0],[0,2022,0,2,48,5.3,0,0,0,0],[0,2023,0,2,3,83279.9,83007.9,3339831,852715,5826947],[0,2023,0,2,4,171859.3,171429.7,2391720,-47486,4830926],[0,2023,0,2,9,2263.0,3.6,174,20,328],[0,2023,0,2,11,3729.0,34.7,879,113,1644],[0,2023,0,2,12,21424.9,111.5,1138,5,2271],[0,2023,0,2,15,88276.5,248.5,4143,378,7908],[0,2023,0,2,21,18215.0,82.9,2271,211,4330],[0,2023,0,2,24,70513.3,69.3,1204,122,2285],[0,2023,0,2,25,1708.8,6.9,94,14,174],[0,2023,0,2,30,526.5,0.8,8,-2,18],[0,2023,0,2,31,16.6,0,0,0,0],[0,2023,0,2,33,6634.8,6.9,215,0,429],[0,2023,0,2,39,104952.8,32.2,919,1,1836],[0,2023,0,2,41,2463.8,3.2,60,-10,130],[0,2023,0,2,46,206.4,0,0,0,0],[0,2023,0,2,48,5.3,0,0,0,0],[0,2024,0,2,3,82499.5,82226.7,3386309,878782,5893837],[0,2024,0,2,4,172106.3,171678.9,2502351,55125,4949578],[0,2024,0,2,9,2235.3,3.7,165,26,304],[0,2024,0,2,11,3679.0,32.9,894,117,1671],[0,2024,0,2,12,20514.9,107.7,1123,81,2166],[0,2024,0,2,15,87769.3,242.8,4237,337,8138],[0,2024,0,2,21,19176.3,84.5,2256,294,4219],[0,2024,0,2,24,71405.5,69.8,1210,120,2300],[0,2024,0,2,25,1650.2,6.9,87,12,163],[0,2024,0,2,30,546.7,0.9,12,-2,25],[0,2024,0,2,31,16.8,0,0,0,0],[0,2024,0,2,33,6620.0,7.2,212,-2,426],[0,2024,0,2,39,105448.9,33.4,878,49,1707],[0,2024,0,2,41,2198.6,2.9,54,-3,110],[0,2024,0,2,46,203.3,0,0,0,0],[0,2024,0,2,48,5.3,0,0,0,0],[0,2025,0,2,3,82128.9,81850.0,3325061,872572,5777551],[0,2025,0,2,4,167356.3,166940.6,2432218,75254,4789182],[0,2025,0,2,9,2026.0,3.6,150,25,276],[0,2025,0,2,11,3626.6,32.7,857,146,1568],[0,2025,0,2,12,19412.0,102.8,1078,110,2046],[0,2025,0,2,15,88452.0,236.0,4134,400,7869],[0,2025,0,2,21,19330.7,92.3,2489,312,4665],[0,2025,0,2,24,72031.3,65.3,1153,135,2171],[0,2025,0,2,25,1495.0,6.5,78,14,143],[0,2025,0,2,30,574.2,0.9,13,-6,32],[0,2025,0,2,31,24.5,0,0,0,0],[0,2025,0,2,33,6579.3,6.4,188,-3,379],[0,2025,0,2,39,110949.3,37.2,1045,42,2048],[0,2025,0,2,41,1929.4,2.4,50,-5,106],[0,2025,0,2,46,155.1,0,0,0,0],[0,2025,0,2,48,5.3,0,0,0,0],[1,2007,0,2,3,72499.3,63433.7,6203558,3799496,8607620],[1,2007,0,2,4,192552.1,92967.7,2744929,1631928,3857930],[1,2007,0,2,9,116.6,95.0,2648,1576,3720],[1,2007,0,2,11,3757.9,2502.5,102222,61373,143072],[1,2007,0,2,12,28679.4,1972.3,37933,21491,54376],[1,2007,0,2,15,105182.2,12975.4,288709,164482,412936],[1,2007,0,2,21,4007.7,1604.8,53940,32331,75549],[1,2007,0,2,24,62928.0,1051.0,59625,33890,85361],[1,2007,0,2,25,879.5,34.7,1056,591,1520],[1,2007,0,2,30,460.0,62.9,3654,2169,5139],[1,2007,0,2,31,31.3,13.3,32,17,46],[1,2007,0,2,33,6855.9,691.4,15190,8538,21842],[1,2007,0,2,39,85760.4,2432.2,45078,24978,65177],[1,2007,0,2,41,12214.9,801.5,16516,9182,23850],[1,2007,0,2,46,126.2,15.7,182,80,283],[1,2007,0,2,48,9.1,2.4,7,4,10],[1,2007,0,2,62,15.6,0.3,1,0,1],[1,2010,0,2,3,75920.6,66329.0,6507408,3973816,9041000],[1,2010,0,2,4,188169.0,91595.4,2724150,1609100,3839201],[1,2010,0,2,9,589.9,482.3,11645,6808,16482],[1,2010,0,2,11,3176.9,2081.1,79227,47820,110634],[1,2010,0,2,12,26878.0,1783.7,37466,21114,53818],[1,2010,0,2,15,101361.0,11542.2,267841,151305,384378],[1,2010,0,2,21,6938.6,2979.3,100082,59612,140553],[1,2010,0,2,24,64489.7,1167.5,65545,38388,92701],[1,2010,0,2,25,957.4,44.7,1688,960,2416],[1,2010,0,2,30,512.6,75.7,4392,2477,6307],[1,2010,0,2,31,36.2,16.3,90,46,135],[1,2010,0,2,33,6771.9,632.5,12759,7263,18254],[1,2010,0,2,39,82295.7,3873.3,53088,29634,76543],[1,2010,0,2,41,17878.5,1538.7,27018,15173,38863],[1,2010,0,2,46,53.5,18.5,67,34,101],[1,2010,0,2,48,8.8,0.3,1,1,2],[1,2010,0,2,62,37.8,30.4,253,137,369],[1,2015,0,2,3,79917.8,70307.4,5945047,3845288,8044806],[1,2015,0,2,4,180262.5,91634.3,2731225,1740523,3721928],[1,2015,0,2,9,2127.9,1762.5,52779,34069,71489],[1,2015,0,2,11,3582.8,2412.6,87488,56532,118444],[1,2015,0,2,12,27240.9,1944.6,36148,22511,49786],[1,2015,0,2,15,95770.0,10938.1,256867,161306,352428],[1,2015,0,2,21,8450.0,3996.4,143890,93990,193791],[1,2015,0,2,24,66884.9,1408.9,76911,49866,103956],[1,2015,0,2,25,1021.4,40.1,1324,804,1844],[1,2015,0,2,30,513.9,75.3,2907,1804,4010],[1,2015,0,2,31,31.7,6.4,23,14,31],[1,2015,0,2,33,6707.8,485.6,7304,4661,9948],[1,2015,0,2,39,85621.9,10477.2,74104,41904,106304],[1,2015,0,2,41,17677.8,2243.6,26271,15714,36828],[1,2015,0,2,46,264.7,137.5,3373,1877,4869],[1,2016,0,2,3,80143.5,70230.9,6131429,3951212,8311645],[1,2016,0,2,4,179624.4,91323.7,2765407,1747417,3783397],[1,2016,0,2,9,2132.5,1723.7,49159,31282,67037],[1,2016,0,2,11,3556.4,2356.2,84539,53865,115213],[1,2016,0,2,12,27175.8,1920.4,33835,21003,46667],[1,2016,0,2,15,94436.4,9753.4,239601,147885,331318],[1,2016,0,2,21,8939.0,3955.0,153653,98866,208439],[1,2016,0,2,24,67337.4,1388.8,81570,51829,111311],[1,2016,0,2,25,917.5,38.1,1549,945,2153],[1,2016,0,2,30,509.3,57.0,2974,1761,4186],[1,2016,0,2,31,28.0,6.6,27,16,39],[1,2016,0,2,33,6660.6,489.1,7374,4596,10152],[1,2016,0,2,39,97661.8,4587.1,106117,59156,153077],[1,2016,0,2,41,6685.6,472.7,12198,7488,16907],[1,2016,0,2,46,267.7,138.5,2822,1605,4040],[1,2017,0,2,3,80874.8,70353.1,6607234,4159427,9055041],[1,2017,0,2,4,178217.8,88536.7,2751796,1732964,3770627],[1,2017,0,2,9,2175.7,1715.6,38640,24702,52577],[1,2017,0,2,11,3386.7,2188.7,72669,45311,100027],[1,2017,0,2,12,26714.9,1647.3,27998,17166,38830],[1,2017,0,2,15,93921.4,8903.1,209359,129256,289462],[1,2017,0,2,21,9751.1,4111.2,163361,103346,223375],[1,2017,0,2,24,67774.6,1367.6,85877,54501,117253],[1,2017,0,2,25,899.5,36.5,1758,1067,2449],[1,2017,0,2,30,518.8,59.8,3306,1959,4653],[1,2017,0,2,31,31.6,2.6,8,5,11],[1,2017,0,2,33,6617.7,431.9,7166,4410,9922],[1,2017,0,2,39,96925.3,1369.1,34177,20046,48309],[1,2017,0,2,41,8004.8,349.4,10268,6217,14319],[1,2017,0,2,46,261.2,134.3,2710,1557,3863],[1,2018,0,2,3,81388.3,71276.7,6089668,3923811,8255524],[1,2018,0,2,4,176690.4,89290.6,2791269,1788490,3794048],[1,2018,0,2,9,2312.9,1950.8,58845,38012,79679],[1,2018,0,2,11,3236.7,2153.7,70740,45486,95995],[1,2018,0,2,12,26283.2,1763.9,24625,15374,33875],[1,2018,0,2,15,93568.1,9841.4,215907,135823,295990],[1,2018,0,2,21,10787.5,5000.7,182813,119188,246438],[1,2018,0,2,24,68258.4,1513.0,90279,58453,122104],[1,2018,0,2,25,982.1,44.2,1730,1076,2385],[1,2018,0,2,30,526.2,85.4,3975,2419,5532],[1,2018,0,2,31,41.3,5.3,26,16,36],[1,2018,0,2,33,6613.0,460.3,6092,3887,8297],[1,2018,0,2,39,98074.7,9761.8,70442,40584,100299],[1,2018,0,2,41,7071.0,631.0,7805,4655,10955],[1,2018,0,2,46,242.0,128.9,2776,1602,3951],[1,2018,0,2,48,0.1,0.1,1,1,1],[1,2019,0,2,3,81990.6,71713.6,6097277,3958197,8236356],[1,2019,0,2,4,175171.6,89128.2,2800533,1809608,3791458],[1,2019,0,2,9,2379.6,1977.6,48836,31441,66230],[1,2019,0,2,11,3269.6,2228.0,75516,48907,102125],[1,2019,0,2,12,25667.3,1770.4,19997,12682,27312],[1,2019,0,2,15,92994.9,9933.2,208168,130953,285383],[1,2019,0,2,21,11448.7,5246.7,190107,124367,255846],[1,2019,0,2,24,68654.8,1607.2,94704,62070,127338],[1,2019,0,2,25,1082.8,61.9,2094,1292,2896],[1,2019,0,2,30,536.1,85.1,3814,2394,5235],[1,2019,0,2,31,36.6,5.7,12,9,15],[1,2019,0,2,33,6642.0,447.7,6011,3837,8186],[1,2019,0,2,39,101063.1,12070.1,81303,46586,116020],[1,2019,0,2,41,4889.9,553.3,5427,3199,7655],[1,2019,0,2,46,243.4,114.5,1985,1178,2793],[1,2019,0,2,48,4.9,0,0,0,0],[1,2020,0,2,3,83233.3,72583.0,6450807,4080695,8820919],[1,2020,0,2,4,172478.4,86892.5,2794443,1801776,3787110],[1,2020,0,2,9,2398.2,1985.0,50956,32939,68973],[1,2020,0,2,11,3213.0,2192.0,79227,50862,107592],[1,2020,0,2,12,24667.2,1578.7,16498,10505,22491],[1,2020,0,2,15,92642.5,9857.6,190776,119998,261554],[1,2020,0,2,21,12842.9,5572.6,209818,133499,286138],[1,2020,0,2,24,69164.1,1672.7,101400,65687,137113],[1,2020,0,2,25,1159.7,68.7,2425,1475,3376],[1,2020,0,2,30,541.6,99.0,3942,2355,5530],[1,2020,0,2,31,22.9,0.9,5,3,7],[1,2020,0,2,33,6668.5,394.6,5567,3546,7588],[1,2020,0,2,39,103535.1,11983.3,89901,51436,128366],[1,2020,0,2,41,3240.5,367.7,3951,2316,5585],[1,2020,0,2,46,223.7,110.3,1704,1021,2387],[1,2020,0,2,48,6.0,0.5,2,1,2],[1,2020,0,2,62,38.3,0.3,0,0,0],[1,2021,0,2,3,82807.2,72192.5,5983694,3853755,8113633],[1,2021,0,2,4,173205.1,86655.8,2833186,1818512,3847859],[1,2021,0,2,9,2348.0,1921.0,41463,26548,56379],[1,2021,0,2,11,3446.5,2347.0,83636,53669,113604],[1,2021,0,2,12,23770.4,1525.1,17181,10781,23581],[1,2021,0,2,15,90735.9,9545.1,191324,119737,262912],[1,2021,0,2,21,14296.4,5701.4,205114,133540,276687],[1,2021,0,2,24,69695.4,1752.6,106966,69852,144080],[1,2021,0,2,25,1242.0,80.9,2605,1599,3612],[1,2021,0,2,30,550.3,91.1,3789,2396,5182],[1,2021,0,2,31,12.5,0.7,3,2,4],[1,2021,0,2,33,6629.5,430.8,5284,3382,7186],[1,2021,0,2,39,104035.8,9652.2,74842,42893,106791],[1,2021,0,2,41,3081.9,322.0,4251,2656,5846],[1,2021,0,2,46,207.6,104.5,1673,998,2349],[1,2021,0,2,48,6.0,0.5,2,1,2],[1,2021,0,2,62,5.6,0.3,1,0,1],[1,2022,0,2,3,82725.5,71969.2,5838055,3772197,7903912],[1,2022,0,2,4,172456.2,85655.8,2781569,1773854,3789284],[1,2022,0,2,9,2299.6,1879.7,40516,25778,55253],[1,2022,0,2,11,3618.4,2433.7,89567,57219,121915],[1,2022,0,2,12,23007.6,1413.8,16338,10195,22482],[1,2022,0,2,15,89389.8,9362.9,195228,121795,268660],[1,2022,0,2,21,16359.3,5968.2,215292,138776,291807],[1,2022,0,2,24,70187.3,1821.6,111850,71917,151783],[1,2022,0,2,25,1335.8,91.3,2923,1771,4074],[1,2022,0,2,30,529.5,87.4,4064,2485,5642],[1,2022,0,2,31,13.1,1.0,3,2,5],[1,2022,0,2,33,6646.6,433.3,6455,4130,8780],[1,2022,0,2,39,104779.7,5654.8,55668,31855,79481],[1,2022,0,2,41,2515.5,298.2,4477,2776,6177],[1,2022,0,2,46,206.7,103.8,2697,1565,3828],[1,2022,0,2,48,5.3,0.5,2,2,3],[2,2013,0,2,3,78560.2,0,0,null,null],[2,2013,0,2,4,184128.6,0,0,null,null],[2,2013,0,2,9,1568.1,1568.1,37487,null,null],[2,2013,0,2,11,3378.2,0,0,null,null],[2,2013,0,2,12,27007.1,0,0,null,null],[2,2013,0,2,15,96469.7,0,0,null,null],[2,2013,0,2,21,9053.0,0,0,null,null],[2,2013,0,2,24,65893.3,0,0,null,null],[2,2013,0,2,25,1204.1,0,0,null,null],[2,2013,0,2,30,512.9,0,0,null,null],[2,2013,0,2,31,33.2,0,0,null,null],[2,2013,0,2,33,6690.7,0,0,null,null],[2,2013,0,2,39,83536.1,83536.1,392620,null,null],[2,2013,0,2,41,17901.6,17901.6,84137,null,null],[2,2013,0,2,46,139.2,139.2,4176,null,null],[2,2014,0,2,3,79286.9,0,0,null,null],[2,2014,0,2,4,182645.4,0,0,null,null],[2,2014,0,2,9,1867.3,1867.3,44636,null,null],[2,2014,0,2,11,3532.5,0,0,null,null],[2,2014,0,2,12,26873.9,0,0,null,null],[2,2014,0,2,15,96155.5,0,0,null,null],[2,2014,0,2,21,8554.9,0,0,null,null],[2,2014,0,2,24,66406.0,0,0,null,null],[2,2014,0,2,25,1140.3,0,0,null,null],[2,2014,0,2,30,517.4,0,0,null,null],[2,2014,0,2,31,34.4,0,0,null,null],[2,2014,0,2,33,6712.2,0,0,null,null],[2,2014,0,2,39,83525.1,83525.1,392568,null,null],[2,2014,0,2,41,18664.7,18664.7,87724,null,null],[2,2014,0,2,46,146.4,146.4,4393,null,null],[2,2014,0,2,62,13.1,13.1,62,null,null],[2,2015,0,2,3,79917.8,0,0,null,null],[2,2015,0,2,4,180262.5,0,0,null,null],[2,2015,0,2,9,2127.9,2127.9,50868,null,null],[2,2015,0,2,11,3582.8,0,0,null,null],[2,2015,0,2,12,27240.9,0,0,null,null],[2,2015,0,2,15,95770.0,0,0,null,null],[2,2015,0,2,21,8450.0,0,0,null,null],[2,2015,0,2,24,66884.9,0,0,null,null],[2,2015,0,2,25,1021.4,0,0,null,null],[2,2015,0,2,30,513.9,0,0,null,null],[2,2015,0,2,31,31.7,0,0,null,null],[2,2015,0,2,33,6707.8,0,0,null,null],[2,2015,0,2,39,85621.9,85621.9,402423,null,null],[2,2015,0,2,41,17677.8,17677.8,83086,null,null],[2,2015,0,2,46,264.7,264.7,7941,null,null],[2,2016,0,2,3,80143.5,0,0,null,null],[2,2016,0,2,4,179624.4,0,0,null,null],[2,2016,0,2,9,2132.5,2132.5,50978,null,null],[2,2016,0,2,11,3556.4,0,0,null,null],[2,2016,0,2,12,27175.8,0,0,null,null],[2,2016,0,2,15,94436.4,0,0,null,null],[2,2016,0,2,21,8939.0,0,0,null,null],[2,2016,0,2,24,67337.4,0,0,null,null],[2,2016,0,2,25,917.5,0,0,null,null],[2,2016,0,2,30,509.3,0,0,null,null],[2,2016,0,2,31,28.0,0,0,null,null],[2,2016,0,2,33,6660.6,0,0,null,null],[2,2016,0,2,39,97661.8,97661.8,459011,null,null],[2,2016,0,2,41,6685.6,6685.6,31422,null,null],[2,2016,0,2,46,267.7,267.7,8031,null,null],[2,2017,0,2,3,80874.8,0,0,null,null],[2,2017,0,2,4,178217.8,0,0,null,null],[2,2017,0,2,9,2175.7,2175.7,52010,null,null],[2,2017,0,2,11,3386.7,0,0,null,null],[2,2017,0,2,12,26714.9,0,0,null,null],[2,2017,0,2,15,93921.4,0,0,null,null],[2,2017,0,2,21,9751.1,0,0,null,null],[2,2017,0,2,24,67774.6,0,0,null,null],[2,2017,0,2,25,899.5,0,0,null,null],[2,2017,0,2,30,518.8,0,0,null,null],[2,2017,0,2,31,31.6,0,0,null,null],[2,2017,0,2,33,6617.7,0,0,null,null],[2,2017,0,2,39,96925.3,96925.3,455549,null,null],[2,2017,0,2,41,8004.8,8004.8,37622,null,null],[2,2017,0,2,46,261.2,261.2,7836,null,null],[2,2018,0,2,3,81388.3,0,0,null,null],[2,2018,0,2,4,176690.4,0,0,null,null],[2,2018,0,2,9,2312.9,2312.9,55292,null,null],[2,2018,0,2,11,3236.7,0,0,null,null],[2,2018,0,2,12,26283.2,0,0,null,null],[2,2018,0,2,15,93568.1,0,0,null,null],[2,2018,0,2,21,10787.5,0,0,null,null],[2,2018,0,2,24,68258.4,0,0,null,null],[2,2018,0,2,25,982.1,0,0,null,null],[2,2018,0,2,30,526.2,0,0,null,null],[2,2018,0,2,31,41.3,0,0,null,null],[2,2018,0,2,33,6613.0,0,0,null,null],[2,2018,0,2,39,98074.7,98074.7,460951,null,null],[2,2018,0,2,41,7071.0,7071.0,33234,null,null],[2,2018,0,2,46,242.0,242.0,7260,null,null],[2,2018,0,2,48,0.1,0.1,3,null,null],[2,2019,0,2,3,81990.6,0,0,null,null],[2,2019,0,2,4,175171.6,0,0,null,null],[2,2019,0,2,9,2379.6,2379.6,56885,null,null],[2,2019,0,2,11,3269.6,0,0,null,null],[2,2019,0,2,12,25667.3,0,0,null,null],[2,2019,0,2,15,92994.9,0,0,null,null],[2,2019,0,2,21,11448.7,0,0,null,null],[2,2019,0,2,24,68654.8,0,0,null,null],[2,2019,0,2,25,1082.8,0,0,null,null],[2,2019,0,2,30,536.1,0,0,null,null],[2,2019,0,2,31,36.6,0,0,null,null],[2,2019,0,2,33,6642.0,0,0,null,null],[2,2019,0,2,39,101063.1,101063.1,474997,null,null],[2,2019,0,2,41,4889.9,4889.9,22983,null,null],[2,2019,0,2,46,243.4,243.4,7301,null,null],[2,2019,0,2,48,4.9,4.9,147,null,null],[2,2020,0,2,3,83233.3,0,0,null,null],[2,2020,0,2,4,172478.4,0,0,null,null],[2,2020,0,2,9,2398.2,2398.2,57330,null,null],[2,2020,0,2,11,3213.0,0,0,null,null],[2,2020,0,2,12,24667.2,0,0,null,null],[2,2020,0,2,15,92642.5,0,0,null,null],[2,2020,0,2,21,12842.9,0,0,null,null],[2,2020,0,2,24,69164.1,0,0,null,null],[2,2020,0,2,25,1159.7,0,0,null,null],[2,2020,0,2,30,541.6,0,0,null,null],[2,2020,0,2,31,22.9,0,0,null,null],[2,2020,0,2,33,6668.5,0,0,null,null],[2,2020,0,2,39,103535.1,103535.1,486615,null,null],[2,2020,0,2,41,3240.5,3240.5,15230,null,null],[2,2020,0,2,46,223.7,223.7,6711,null,null],[2,2020,0,2,48,6.0,6.0,181,null,null],[2,2020,0,2,62,38.3,38.3,180,null,null],[2,2021,0,2,3,82807.2,0,0,null,null],[2,2021,0,2,4,173205.1,0,0,null,null],[2,2021,0,2,9,2348.0,2348.0,56131,null,null],[2,2021,0,2,11,3446.5,0,0,null,null],[2,2021,0,2,12,23770.4,0,0,null,null],[2,2021,0,2,15,90735.9,0,0,null,null],[2,2021,0,2,21,14296.4,0,0,null,null],[2,2021,0,2,24,69695.4,0,0,null,null],[2,2021,0,2,25,1242.0,0,0,null,null],[2,2021,0,2,30,550.3,0,0,null,null],[2,2021,0,2,31,12.5,0,0,null,null],[2,2021,0,2,33,6629.5,0,0,null,null],[2,2021,0,2,39,104035.8,104035.8,488968,null,null],[2,2021,0,2,41,3081.9,3081.9,14485,null,null],[2,2021,0,2,46,207.6,207.6,6227,null,null],[2,2021,0,2,48,6.0,6.0,181,null,null],[2,2021,0,2,62,5.6,5.6,26,null,null],[2,2022,0,2,3,82725.5,0,0,null,null],[2,2022,0,2,4,172456.2,0,0,null,null],[2,2022,0,2,9,2299.6,2299.6,54973,null,null],[2,2022,0,2,11,3618.4,0,0,null,null],[2,2022,0,2,12,23007.6,0,0,null,null],[2,2022,0,2,15,89389.8,0,0,null,null],[2,2022,0,2,21,16359.3,0,0,null,null],[2,2022,0,2,24,70187.3,0,0,null,null],[2,2022,0,2,25,1335.8,0,0,null,null],[2,2022,0,2,30,529.5,0,0,null,null],[2,2022,0,2,31,13.1,0,0,null,null],[2,2022,0,2,33,6646.6,0,0,null,null],[2,2022,0,2,39,104779.7,104779.7,492465,null,null],[2,2022,0,2,41,2515.5,2515.5,11823,null,null],[2,2022,0,2,46,206.7,206.7,6201,null,null],[2,2022,0,2,48,5.3,5.3,160,null,null],[2,2023,0,2,3,83279.9,0,0,null,null],[2,2023,0,2,4,171859.3,0,0,null,null],[2,2023,0,2,9,2263.0,2263.0,54098,null,null],[2,2023,0,2,11,3729.0,0,0,null,null],[2,2023,0,2,12,21424.9,0,0,null,null],[2,2023,0,2,15,88276.5,0,0,null,null],[2,2023,0,2,21,18215.0,0,0,null,null],[2,2023,0,2,24,70513.3,0,0,null,null],[2,2023,0,2,25,1708.8,0,0,null,null],[2,2023,0,2,30,526.5,0,0,null,null],[2,2023,0,2,31,16.6,0,0,null,null],[2,2023,0,2,33,6634.8,0,0,null,null],[2,2023,0,2,39,104952.8,104952.8,493278,null,null],[2,2023,0,2,41,2463.8,2463.8,11580,null,null],[2,2023,0,2,46,206.4,206.4,6191,null,null],[2,2023,0,2,48,5.3,5.3,160,null,null],[2,2024,0,2,3,82499.5,0,0,null,null],[2,2024,0,2,4,172106.3,0,0,null,null],[2,2024,0,2,9,2235.3,2235.3,53436,null,null],[2,2024,0,2,11,3679.0,0,0,null,null],[2,2024,0,2,12,20514.9,0,0,null,null],[2,2024,0,2,15,87769.3,0,0,null,null],[2,2024,0,2,21,19176.3,0,0,null,null],[2,2024,0,2,24,71405.5,0,0,null,null],[2,2024,0,2,25,1650.2,0,0,null,null],[2,2024,0,2,30,546.7,0,0,null,null],[2,2024,0,2,31,16.8,0,0,null,null],[2,2024,0,2,33,6620.0,0,0,null,null],[2,2024,0,2,39,105448.9,105448.9,495610,null,null],[2,2024,0,2,41,2198.6,2198.6,10333,null,null],[2,2024,0,2,46,203.3,203.3,6099,null,null],[2,2024,0,2,48,5.3,5.3,160,null,null],[2,2025,0,2,3,82128.9,0,0,null,null],[2,2025,0,2,4,167356.3,0,0,null,null],[2,2025,0,2,9,2026.0,2026.0,48433,null,null],[2,2025,0,2,11,3626.6,0,0,null,null],[2,2025,0,2,12,19412.0,0,0,null,null],[2,2025,0,2,15,88452.0,0,0,null,null],[2,2025,0,2,21,19330.7,0,0,null,null],[2,2025,0,2,24,72031.3,0,0,null,null],[2,2025,0,2,25,1495.0,0,0,null,null],[2,2025,0,2,30,574.2,0,0,null,null],[2,2025,0,2,31,24.5,0,0,null,null],[2,2025,0,2,33,6579.3,0,0,null,null],[2,2025,0,2,39,110949.3,110949.3,521462,null,null],[2,2025,0,2,41,1929.4,1929.4,9068,null,null],[2,2025,0,2,46,155.1,155.1,4653,null,null],[2,2025,0,2,48,5.3,5.3,158,null,null],[4,2000,0,2,3,68625.8,0,0,null,null],[4,2000,0,2,4,207915.8,0,0,null,null],[4,2000,0,2,9,52.5,0,0,null,null],[4,2000,0,2,11,3348.2,3338.1,3520,null,null],[4,2000,0,2,12,34516.2,34515.2,27524,null,null],[3,2000,0,2,15,114586.9,114582.4,54772,null,null],[4,2000,0,2,21,2378.5,0,0,null,null],[4,2000,0,2,24,57569.8,0,0,null,null],[4,2000,0,2,25,1445.5,0,0,null,null],[4,2000,0,2,30,392.8,0,0,null,null],[4,2000,0,2,31,46.5,0,0,null,null],[4,2000,0,2,33,6696.6,0,0,null,null],[4,2000,0,2,39,67039.9,0,0,null,null],[4,2000,0,2,41,11115.4,0,0,null,null],[4,2000,0,2,46,220.7,0,0,null,null],[4,2000,0,2,48,125.0,0,0,null,null],[4,2001,0,2,3,68609.1,0,0,null,null],[4,2001,0,2,4,203900.1,0,0,null,null],[4,2001,0,2,9,49.3,0,0,null,null],[4,2001,0,2,11,3533.3,3517.8,3616,null,null],[4,2001,0,2,12,34299.8,34297.8,26369,null,null],[3,2001,0,2,15,113910.0,113905.5,53209,null,null],[4,2001,0,2,21,2800.7,0,0,null,null],[4,2001,0,2,24,58850.8,0,0,null,null],[4,2001,0,2,25,1458.0,0,0,null,null],[4,2001,0,2,30,382.1,0,0,null,null],[4,2001,0,2,31,26.0,0,0,null,null],[4,2001,0,2,33,6661.2,0,0,null,null],[4,2001,0,2,39,66919.7,0,0,null,null],[4,2001,0,2,41,14319.6,0,0,null,null],[4,2001,0,2,46,231.1,0,0,null,null],[4,2001,0,2,48,125.2,0,0,null,null],[4,2002,0,2,3,69172.3,0,0,null,null],[4,2002,0,2,4,201553.4,0,0,null,null],[4,2002,0,2,9,44.0,0,0,null,null],[4,2002,0,2,11,3677.9,3659.8,3685,null,null],[4,2002,0,2,12,33425.8,33423.8,24922,null,null],[3,2002,0,2,15,113649.8,113645.1,50492,null,null],[4,2002,0,2,21,2717.4,0,0,null,null],[4,2002,0,2,24,59700.4,0,0,null,null],[4,2002,0,2,25,1309.4,0,0,null,null],[4,2002,0,2,30,383.0,0,0,null,null],[4,2002,0,2,31,22.2,0,0,null,null],[4,2002,0,2,33,6683.6,0,0,null,null],[4,2002,0,2,39,63043.8,0,0,null,null],[4,2002,0,2,41,20363.1,0,0,null,null],[4,2002,0,2,46,204.8,0,0,null,null],[4,2002,0,2,48,125.0,0,0,null,null],[4,2003,0,2,3,69441.6,0,0,null,null],[4,2003,0,2,4,199520.2,0,0,null,null],[4,2003,0,2,9,34.8,0,0,null,null],[4,2003,0,2,11,3755.8,3736.4,3622,null,null],[4,2003,0,2,12,32990.9,32989.9,23920,null,null],[3,2003,0,2,15,112728.1,112723.9,49838,null,null],[4,2003,0,2,21,3137.8,0,0,null,null],[4,2003,0,2,24,60525.3,0,0,null,null],[4,2003,0,2,25,1316.5,0,0,null,null],[4,2003,0,2,30,397.2,0,0,null,null],[4,2003,0,2,31,13.0,0,0,null,null],[4,2003,0,2,33,6732.3,0,0,null,null],[4,2003,0,2,39,64345.9,0,0,null,null],[4,2003,0,2,41,20848.5,0,0,null,null],[4,2003,0,2,46,179.1,0,0,null,null],[4,2003,0,2,48,109.0,0,0,null,null],[4,2004,0,2,3,70310.1,0,0,null,null],[4,2004,0,2,4,196282.9,0,0,null,null],[4,2004,0,2,9,31.7,0,0,null,null],[4,2004,0,2,11,3853.7,3834.9,3636,null,null],[4,2004,0,2,12,31591.4,31590.6,22972,null,null],[3,2004,0,2,15,110485.6,110481.7,48665,null,null],[4,2004,0,2,21,2944.3,0,0,null,null],[4,2004,0,2,24,61342.7,0,0,null,null],[4,2004,0,2,25,1207.5,0,0,null,null],[4,2004,0,2,30,420.0,0,0,null,null],[4,2004,0,2,31,17.9,0,0,null,null],[4,2004,0,2,33,6989.9,0,0,null,null],[4,2004,0,2,39,70369.5,0,0,null,null],[4,2004,0,2,41,19988.8,0,0,null,null],[4,2004,0,2,46,174.1,0,0,null,null],[4,2004,0,2,48,66.0,0,0,null,null],[4,2005,0,2,3,71027.6,0,0,null,null],[4,2005,0,2,4,194943.4,0,0,null,null],[4,2005,0,2,9,34.6,0,0,null,null],[4,2005,0,2,11,3884.1,3863.7,3713,null,null],[4,2005,0,2,12,30731.2,30730.0,22429,null,null],[3,2005,0,2,15,107901.6,107897.7,47856,null,null],[4,2005,0,2,21,2920.7,0,0,null,null],[4,2005,0,2,24,61854.9,0,0,null,null],[4,2005,0,2,25,1166.5,0,0,null,null],[4,2005,0,2,30,431.3,0,0,null,null],[4,2005,0,2,31,29.9,0,0,null,null],[4,2005,0,2,33,6959.3,0,0,null,null],[4,2005,0,2,39,79583.1,0,0,null,null],[4,2005,0,2,41,14439.1,0,0,null,null],[4,2005,0,2,46,166.2,0,0,null,null],[4,2005,0,2,48,2.4,0,0,null,null],[4,2006,0,2,3,71945.7,0,0,null,null],[4,2006,0,2,4,194580.3,0,0,null,null],[4,2006,0,2,9,42.6,0,0,null,null],[4,2006,0,2,11,3770.4,3747.2,3557,null,null],[4,2006,0,2,12,29171.2,29169.9,21300,null,null],[3,2006,0,2,15,106595.7,106592.3,48915,null,null],[4,2006,0,2,21,3419.1,0,0,null,null],[4,2006,0,2,24,62456.0,0,0,null,null],[4,2006,0,2,25,1100.5,0,0,null,null],[4,2006,0,2,30,443.5,0,0,null,null],[4,2006,0,2,31,30.5,0,0,null,null],[4,2006,0,2,33,6900.8,0,0,null,null],[4,2006,0,2,39,76854.3,0,0,null,null],[4,2006,0,2,41,18614.1,0,0,null,null],[4,2006,0,2,46,141.4,0,0,null,null],[4,2006,0,2,48,9.8,0,0,null,null],[4,2007,0,2,3,72499.3,0,0,null,null],[4,2007,0,2,4,192552.1,0,0,null,null],[4,2007,0,2,9,116.6,0,0,null,null],[4,2007,0,2,11,3757.9,3735.1,3983,null,null],[4,2007,0,2,12,28679.4,28677.7,22395,null,null],[3,2007,0,2,15,105182.2,105178.7,48977,null,null],[4,2007,0,2,21,4007.7,0,0,null,null],[4,2007,0,2,24,62928.0,0,0,null,null],[4,2007,0,2,25,879.5,0,0,null,null],[4,2007,0,2,30,460.0,0,0,null,null],[4,2007,0,2,31,31.3,0,0,null,null],[4,2007,0,2,33,6855.9,0,0,null,null],[4,2007,0,2,39,85760.4,0,0,null,null],[4,2007,0,2,41,12214.9,0,0,null,null],[4,2007,0,2,46,126.2,0,0,null,null],[4,2007,0,2,48,9.1,0,0,null,null],[4,2007,0,2,62,15.6,0,0,null,null],[4,2008,0,2,3,73054.6,0,0,null,null],[4,2008,0,2,4,190860.0,0,0,null,null],[4,2008,0,2,9,220.2,0,0,null,null],[4,2008,0,2,11,3599.3,3576.6,3626,null,null],[4,2008,0,2,12,28188.0,28186.4,21372,null,null],[3,2008,0,2,15,105136.4,105132.8,49029,null,null],[4,2008,0,2,21,4768.7,0,0,null,null],[4,2008,0,2,24,63456.9,0,0,null,null],[4,2008,0,2,25,852.4,0,0,null,null],[4,2008,0,2,30,468.0,0,0,null,null],[4,2008,0,2,31,34.6,0,0,null,null],[4,2008,0,2,33,6831.5,0,0,null,null],[4,2008,0,2,39,79622.4,0,0,null,null],[4,2008,0,2,41,18887.3,0,0,null,null],[4,2008,0,2,46,65.9,0,0,null,null],[4,2008,0,2,48,9.1,0,0,null,null],[4,2008,0,2,62,20.8,0,0,null,null],[4,2009,0,2,3,74986.8,0,0,null,null],[4,2009,0,2,4,189785.5,0,0,null,null],[4,2009,0,2,9,407.7,0,0,null,null],[4,2009,0,2,11,3294.2,3275.1,3154,null,null],[4,2009,0,2,12,27254.0,27252.6,20231,null,null],[3,2009,0,2,15,102607.0,102603.5,50248,null,null],[4,2009,0,2,21,6042.3,0,0,null,null],[4,2009,0,2,24,63891.2,0,0,null,null],[4,2009,0,2,25,869.6,0,0,null,null],[4,2009,0,2,30,483.1,0,0,null,null],[4,2009,0,2,31,36.5,0,0,null,null],[4,2009,0,2,33,6800.7,0,0,null,null],[4,2009,0,2,39,84912.6,0,0,null,null],[4,2009,0,2,41,14645.7,0,0,null,null],[4,2009,0,2,46,45.9,0,0,null,null],[4,2009,0,2,48,7.7,0,0,null,null],[4,2009,0,2,62,5.3,0,0,null,null],[4,2010,0,2,3,75920.6,0,0,null,null],[4,2010,0,2,4,188169.0,0,0,null,null],[4,2010,0,2,9,589.9,0,0,null,null],[4,2010,0,2,11,3176.9,3161.0,3508,null,null],[4,2010,0,2,12,26878.0,26876.7,22213,null,null],[3,2010,0,2,15,101361.0,101358.1,51963,null,null],[4,2010,0,2,21,6938.6,0,0,null,null],[4,2010,0,2,24,64489.7,0,0,null,null],[4,2010,0,2,25,957.4,0,0,null,null],[4,2010,0,2,30,512.6,0,0,null,null],[4,2010,0,2,31,36.2,0,0,null,null],[4,2010,0,2,33,6771.9,0,0,null,null],[4,2010,0,2,39,82295.7,0,0,null,null],[4,2010,0,2,41,17878.5,0,0,null,null],[4,2010,0,2,46,53.5,0,0,null,null],[4,2010,0,2,48,8.8,0,0,null,null],[4,2010,0,2,62,37.8,0,0,null,null],[4,2011,0,2,3,76243.1,0,0,null,null],[4,2011,0,2,4,187373.6,0,0,null,null],[4,2011,0,2,9,917.6,0,0,null,null],[4,2011,0,2,11,3094.6,3080.0,3299,null,null],[4,2011,0,2,12,26789.3,26788.1,21659,null,null],[3,2011,0,2,15,99068.3,99065.3,49845,null,null],[4,2011,0,2,21,7797.9,0,0,null,null],[4,2011,0,2,24,64910.8,0,0,null,null],[4,2011,0,2,25,1079.0,0,0,null,null],[4,2011,0,2,30,527.9,0,0,null,null],[4,2011,0,2,31,39.7,0,0,null,null],[4,2011,0,2,33,6743.6,0,0,null,null],[4,2011,0,2,39,86671.2,0,0,null,null],[4,2011,0,2,41,14687.4,0,0,null,null],[4,2011,0,2,46,116.5,0,0,null,null],[4,2011,0,2,48,2.2,0,0,null,null],[4,2011,0,2,62,13.4,0,0,null,null],[4,2012,0,2,3,78595.3,0,0,null,null],[4,2012,0,2,4,184901.1,0,0,null,null],[4,2012,0,2,9,1197.2,0,0,null,null],[4,2012,0,2,11,3071.2,3057.3,3289,null,null],[4,2012,0,2,12,26252.1,26251.1,21066,null,null],[3,2012,0,2,15,97812.8,97810.5,48838,null,null],[4,2012,0,2,21,8707.4,0,0,null,null],[4,2012,0,2,24,65405.8,0,0,null,null],[4,2012,0,2,25,1156.5,0,0,null,null],[4,2012,0,2,30,505.0,0,0,null,null],[4,2012,0,2,31,31.0,0,0,null,null],[4,2012,0,2,33,6724.6,0,0,null,null],[4,2012,0,2,39,91789.8,0,0,null,null],[4,2012,0,2,41,9793.8,0,0,null,null],[4,2012,0,2,46,132.3,0,0,null,null],[4,2013,0,2,3,78560.2,0,0,null,null],[4,2013,0,2,4,184128.6,0,0,null,null],[4,2013,0,2,9,1568.1,0,0,null,null],[4,2013,0,2,11,3378.2,3365.0,3387,null,null],[4,2013,0,2,12,27007.1,27006.0,19911,null,null],[3,2013,0,2,15,96469.7,96467.3,46197,null,null],[4,2013,0,2,21,9053.0,0,0,null,null],[4,2013,0,2,24,65893.3,0,0,null,null],[4,2013,0,2,25,1204.1,0,0,null,null],[4,2013,0,2,30,512.9,0,0,null,null],[4,2013,0,2,31,33.2,0,0,null,null],[4,2013,0,2,33,6690.7,0,0,null,null],[4,2013,0,2,39,83536.1,0,0,null,null],[4,2013,0,2,41,17901.6,0,0,null,null],[4,2013,0,2,46,139.2,0,0,null,null],[4,2014,0,2,3,79286.9,0,0,null,null],[4,2014,0,2,4,182645.4,0,0,null,null],[4,2014,0,2,9,1867.3,0,0,null,null],[4,2014,0,2,11,3532.5,3518.1,3633,null,null],[4,2014,0,2,12,26873.9,26871.6,20209,null,null],[3,2014,0,2,15,96155.5,96153.4,46957,null,null],[4,2014,0,2,21,8554.9,0,0,null,null],[4,2014,0,2,24,66406.0,0,0,null,null],[4,2014,0,2,25,1140.3,0,0,null,null],[4,2014,0,2,30,517.4,0,0,null,null],[4,2014,0,2,31,34.4,0,0,null,null],[4,2014,0,2,33,6712.2,0,0,null,null],[4,2014,0,2,39,83525.1,0,0,null,null],[4,2014,0,2,41,18664.7,0,0,null,null],[4,2014,0,2,46,146.4,0,0,null,null],[4,2014,0,2,62,13.1,0,0,null,null],[4,2015,0,2,3,79917.8,0,0,null,null],[4,2015,0,2,4,180262.5,0,0,null,null],[4,2015,0,2,9,2127.9,0,0,null,null],[4,2015,0,2,11,3582.8,3565.7,3465,null,null],[4,2015,0,2,12,27240.9,27238.8,19394,null,null],[3,2015,0,2,15,95770.0,95768.1,44049,null,null],[4,2015,0,2,21,8450.0,0,0,null,null],[4,2015,0,2,24,66884.9,0,0,null,null],[4,2015,0,2,25,1021.4,0,0,null,null],[4,2015,0,2,30,513.9,0,0,null,null],[4,2015,0,2,31,31.7,0,0,null,null],[4,2015,0,2,33,6707.8,0,0,null,null],[4,2015,0,2,39,85621.9,0,0,null,null],[4,2015,0,2,41,17677.8,0,0,null,null],[4,2015,0,2,46,264.7,0,0,null,null],[4,2016,0,2,3,80143.5,0,0,null,null],[4,2016,0,2,4,179624.4,0,0,null,null],[4,2016,0,2,9,2132.5,0,0,null,null],[4,2016,0,2,11,3556.4,3535.2,3765,null,null],[4,2016,0,2,12,27175.8,27173.8,20624,null,null],[3,2016,0,2,15,94436.4,94434.6,43370,null,null],[4,2016,0,2,21,8939.0,0,0,null,null],[4,2016,0,2,24,67337.4,0,0,null,null],[4,2016,0,2,25,917.5,0,0,null,null],[4,2016,0,2,30,509.3,0,0,null,null],[4,2016,0,2,31,28.0,0,0,null,null],[4,2016,0,2,33,6660.6,0,0,null,null],[4,2016,0,2,39,97661.8,0,0,null,null],[4,2016,0,2,41,6685.6,0,0,null,null],[4,2016,0,2,46,267.7,0,0,null,null],[4,2017,0,2,3,80874.8,0,0,null,null],[4,2017,0,2,4,178217.8,0,0,null,null],[4,2017,0,2,9,2175.7,0,0,null,null],[4,2017,0,2,11,3386.7,3364.3,3725,null,null],[4,2017,0,2,12,26714.9,26705.9,20470,null,null],[3,2017,0,2,15,93921.4,93919.2,45551,null,null],[4,2017,0,2,21,9751.1,0,0,null,null],[4,2017,0,2,24,67774.6,0,0,null,null],[4,2017,0,2,25,899.5,0,0,null,null],[4,2017,0,2,30,518.8,0,0,null,null],[4,2017,0,2,31,31.6,0,0,null,null],[4,2017,0,2,33,6617.7,0,0,null,null],[4,2017,0,2,39,96925.3,0,0,null,null],[4,2017,0,2,41,8004.8,0,0,null,null],[4,2017,0,2,46,261.2,0,0,null,null],[4,2018,0,2,3,81388.3,0,0,null,null],[4,2018,0,2,4,176690.4,0,0,null,null],[4,2018,0,2,9,2312.9,0,0,null,null],[4,2018,0,2,11,3236.7,3214.9,3302,null,null],[4,2018,0,2,12,26283.2,26274.1,19531,null,null],[3,2018,0,2,15,93568.1,93565.4,45536,null,null],[4,2018,0,2,21,10787.5,0,0,null,null],[4,2018,0,2,24,68258.4,0,0,null,null],[4,2018,0,2,25,982.1,0,0,null,null],[4,2018,0,2,30,526.2,0,0,null,null],[4,2018,0,2,31,41.3,0,0,null,null],[4,2018,0,2,33,6613.0,0,0,null,null],[4,2018,0,2,39,98074.7,0,0,null,null],[4,2018,0,2,41,7071.0,0,0,null,null],[4,2018,0,2,46,242.0,0,0,null,null],[4,2018,0,2,48,0.1,0,0,null,null],[4,2019,0,2,3,81990.6,0,0,null,null],[4,2019,0,2,4,175171.6,0,0,null,null],[4,2019,0,2,9,2379.6,0,0,null,null],[4,2019,0,2,11,3269.6,3249.9,3176,null,null],[4,2019,0,2,12,25667.3,25659.2,18155,null,null],[3,2019,0,2,15,92994.9,92992.4,43724,null,null],[4,2019,0,2,21,11448.7,0,0,null,null],[4,2019,0,2,24,68654.8,0,0,null,null],[4,2019,0,2,25,1082.8,0,0,null,null],[4,2019,0,2,30,536.1,0,0,null,null],[4,2019,0,2,31,36.6,0,0,null,null],[4,2019,0,2,33,6642.0,0,0,null,null],[4,2019,0,2,39,101063.1,0,0,null,null],[4,2019,0,2,41,4889.9,0,0,null,null],[4,2019,0,2,46,243.4,0,0,null,null],[4,2019,0,2,48,4.9,0,0,null,null],[4,2020,0,2,3,83233.3,0,0,null,null],[4,2020,0,2,4,172478.4,0,0,null,null],[4,2020,0,2,9,2398.2,0,0,null,null],[4,2020,0,2,11,3213.0,3199.8,3300,null,null],[4,2020,0,2,12,24667.2,24660.6,18297,null,null],[3,2020,0,2,15,92642.5,92639.9,44812,null,null],[4,2020,0,2,21,12842.9,0,0,null,null],[4,2020,0,2,24,69164.1,0,0,null,null],[4,2020,0,2,25,1159.7,0,0,null,null],[4,2020,0,2,30,541.6,0,0,null,null],[4,2020,0,2,31,22.9,0,0,null,null],[4,2020,0,2,33,6668.5,0,0,null,null],[4,2020,0,2,39,103535.1,0,0,null,null],[4,2020,0,2,41,3240.5,0,0,null,null],[4,2020,0,2,46,223.7,0,0,null,null],[4,2020,0,2,48,6.0,0,0,null,null],[4,2020,0,2,62,38.3,0,0,null,null],[4,2021,0,2,3,82807.2,0,0,null,null],[4,2021,0,2,4,173205.1,0,0,null,null],[4,2021,0,2,9,2348.0,0,0,null,null],[4,2021,0,2,11,3446.5,3431.8,3606,null,null],[4,2021,0,2,12,23770.4,23762.9,17926,null,null],[3,2021,0,2,15,90735.9,90733.3,43347,null,null],[4,2021,0,2,21,14296.4,0,0,null,null],[4,2021,0,2,24,69695.4,0,0,null,null],[4,2021,0,2,25,1242.0,0,0,null,null],[4,2021,0,2,30,550.3,0,0,null,null],[4,2021,0,2,31,12.5,0,0,null,null],[4,2021,0,2,33,6629.5,0,0,null,null],[4,2021,0,2,39,104035.8,0,0,null,null],[4,2021,0,2,41,3081.9,0,0,null,null],[4,2021,0,2,46,207.6,0,0,null,null],[4,2021,0,2,48,6.0,0,0,null,null],[4,2021,0,2,62,5.6,0,0,null,null],[4,2022,0,2,3,82725.5,0,0,null,null],[4,2022,0,2,4,172456.2,0,0,null,null],[4,2022,0,2,9,2299.6,0,0,null,null],[4,2022,0,2,11,3618.4,3605.2,3947,null,null],[4,2022,0,2,12,23007.6,23000.1,17504,null,null],[3,2022,0,2,15,89389.8,89386.9,42764,null,null],[4,2022,0,2,21,16359.3,0,0,null,null],[4,2022,0,2,24,70187.3,0,0,null,null],[4,2022,0,2,25,1335.8,0,0,null,null],[4,2022,0,2,30,529.5,0,0,null,null],[4,2022,0,2,31,13.1,0,0,null,null],[4,2022,0,2,33,6646.6,0,0,null,null],[4,2022,0,2,39,104779.7,0,0,null,null],[4,2022,0,2,41,2515.5,0,0,null,null],[4,2022,0,2,46,206.7,0,0,null,null],[4,2022,0,2,48,5.3,0,0,null,null],[4,2023,0,2,3,83279.9,0,0,null,null],[4,2023,0,2,4,171859.3,0,0,null,null],[4,2023,0,2,9,2263.0,0,0,null,null],[4,2023,0,2,11,3729.0,3712.3,3948,null,null],[4,2023,0,2,12,21424.9,21415.3,16420,null,null],[3,2023,0,2,15,88276.5,88272.8,44103,null,null],[4,2023,0,2,21,18215.0,0,0,null,null],[4,2023,0,2,24,70513.3,0,0,null,null],[4,2023,0,2,25,1708.8,0,0,null,null],[4,2023,0,2,30,526.5,0,0,null,null],[4,2023,0,2,31,16.6,0,0,null,null],[4,2023,0,2,33,6634.8,0,0,null,null],[4,2023,0,2,39,104952.8,0,0,null,null],[4,2023,0,2,41,2463.8,0,0,null,null],[4,2023,0,2,46,206.4,0,0,null,null],[4,2023,0,2,48,5.3,0,0,null,null],[4,2024,0,2,3,82499.5,0,0,null,null],[4,2024,0,2,4,172106.3,0,0,null,null],[4,2024,0,2,9,2235.3,0,0,null,null],[4,2024,0,2,11,3679.0,3662.1,3987,null,null],[4,2024,0,2,12,20514.9,20504.4,15490,null,null],[3,2024,0,2,15,87769.3,87764.2,43035,null,null],[4,2024,0,2,21,19176.3,0,0,null,null],[4,2024,0,2,24,71405.5,0,0,null,null],[4,2024,0,2,25,1650.2,0,0,null,null],[4,2024,0,2,30,546.7,0,0,null,null],[4,2024,0,2,31,16.8,0,0,null,null],[4,2024,0,2,33,6620.0,0,0,null,null],[4,2024,0,2,39,105448.9,0,0,null,null],[4,2024,0,2,41,2198.6,0,0,null,null],[4,2024,0,2,46,203.3,0,0,null,null],[4,2024,0,2,48,5.3,0,0,null,null],[4,2025,0,2,3,82128.9,0,0,null,null],[4,2025,0,2,4,167356.3,0,0,null,null],[4,2025,0,2,9,2026.0,0,0,null,null],[4,2025,0,2,11,3626.6,3605.4,4136,null,null],[4,2025,0,2,12,19412.0,19401.6,15525,null,null],[3,2025,0,2,15,88452.0,88442.7,45667,null,null],[4,2025,0,2,21,19330.7,0,0,null,null],[4,2025,0,2,24,72031.3,0,0,null,null],[4,2025,0,2,25,1495.0,0,0,null,null],[4,2025,0,2,30,574.2,0,0,null,null],[4,2025,0,2,31,24.5,0,0,null,null],[4,2025,0,2,33,6579.3,0,0,null,null],[4,2025,0,2,39,110949.3,0,0,null,null],[4,2025,0,2,41,1929.4,0,0,null,null],[4,2025,0,2,46,155.1,0,0,null,null],[4,2025,0,2,48,5.3,0,0,null,null],[5,2018,0,2,3,81019.0,75030.6,5272128,null,null],[5,2018,0,2,4,176983.8,151470.2,4775855,null,null],[5,2018,0,2,9,2315.5,576.9,49055,null,null],[5,2018,0,2,11,3201.7,3128.0,121083,null,null],[5,2018,0,2,12,26131.0,22746.6,587814,null,null],[5,2018,0,2,15,93666.2,12679.9,487559,null,null],[5,2018,0,2,21,10811.2,6326.2,333452,null,null],[5,2018,0,2,24,68453.1,6239.8,222936,null,null],[5,2018,0,2,25,977.7,239.2,6438,null,null],[5,2018,0,2,30,528.7,46.9,3089,null,null],[5,2018,0,2,31,45.0,11.5,582,null,null],[5,2018,0,2,33,6542.6,691.7,39382,null,null],[5,2018,0,2,39,98225.4,2072.4,92497,null,null],[5,2018,0,2,41,6923.1,220.7,10470,null,null],[5,2018,0,2,46,243.8,47.9,3342,null,null],[5,2018,0,2,48,3.3,3.3,109,null,null],[6,2002,0,2,3,68836.4,68746.6,1647559,null,null],[6,2002,0,2,4,201954.8,201621.2,3701094,null,null],[6,2002,0,2,9,44.0,44.0,1731,null,null],[6,2002,0,2,11,3563.4,3506.0,92696,null,null],[6,2002,0,2,12,33253.5,33229.6,633589,null,null],[6,2002,0,2,15,113845.9,113759.8,2878907,null,null],[6,2002,0,2,21,2676.3,2676.3,78348,null,null],[6,2002,0,2,24,59769.9,59633.1,744444,null,null],[6,2002,0,2,25,1271.5,1266.7,25386,null,null],[6,2002,0,2,30,388.9,388.9,6024,null,null],[6,2002,0,2,31,23.0,23.0,796,null,null],[6,2002,0,2,33,6617.2,1203.9,22032,null,null],[6,2002,0,2,39,63212.2,63209.3,2607746,null,null],[6,2002,0,2,41,20283.1,20283.1,813231,null,null],[6,2002,0,2,46,205.7,205.7,8630,null,null],[6,2002,0,2,48,125.4,125.4,5329,null,null]]};
+const FC = 0.47;
+// Legenda MapBiomas Col. 11: código -> [nome, cor, grupo]
+const CL = {
+  3: ["Formação Florestal", "#1f8d49", "Floresta"], 4: ["Formação Savânica", "#7dc975", "Floresta"], 5: ["Mangue", "#04381d", "Floresta"],
+  6: ["Floresta Alagável", "#026975", "Floresta"], 49: ["Restinga Arbórea", "#02d659", "Floresta"],
+  11: ["Campo Alagado e Área Pantanosa", "#519799", "Vegetação herbácea e arbustiva"], 12: ["Formação Campestre", "#d6bc74", "Vegetação herbácea e arbustiva"],
+  32: ["Apicum", "#fc8114", "Vegetação herbácea e arbustiva"], 29: ["Afloramento Rochoso", "#ffaa5f", "Vegetação herbácea e arbustiva"],
+  50: ["Restinga Herbácea", "#ad5100", "Vegetação herbácea e arbustiva"],
+  15: ["Pastagem", "#edde8e", "Agropecuária"], 39: ["Soja", "#f5b3c8", "Agropecuária"], 20: ["Cana", "#db7093", "Agropecuária"],
+  40: ["Arroz", "#c71585", "Agropecuária"], 62: ["Algodão", "#ff69b4", "Agropecuária"], 41: ["Outras Lavouras Temporárias", "#f54ca9", "Agropecuária"],
+  46: ["Café", "#d68fe2", "Agropecuária"], 47: ["Citrus", "#9932cc", "Agropecuária"], 35: ["Dendê", "#9065d0", "Agropecuária"],
+  48: ["Outras Lavouras Perenes", "#e6ccff", "Agropecuária"], 9: ["Silvicultura", "#7a5900", "Agropecuária"], 21: ["Mosaico de Usos", "#ffefc3", "Agropecuária"],
+  23: ["Praia, Duna e Areal", "#ffa07a", "Área não vegetada"], 24: ["Área Urbanizada", "#d4271e", "Área não vegetada"], 30: ["Mineração", "#9c0027", "Área não vegetada"],
+  75: ["Usina Fotovoltaica", "#c12100", "Área não vegetada"], 25: ["Outras Áreas não Vegetadas", "#db4d4f", "Área não vegetada"],
+  33: ["Rio, Lago e Oceano", "#2532e4", "Corpo d'água"], 31: ["Aquicultura", "#091077", "Corpo d'água"],
+  27: ["Não observado", "#ffffff", "Não observado"], 0: ["Sem classe", "#cccccc", "Não observado"],
+};
+const GRUPOS = ["Floresta", "Vegetação herbácea e arbustiva", "Agropecuária", "Área não vegetada", "Corpo d'água", "Não observado"];
+const COB_CHIPS = [["nativa", "Vegetação nativa"], ["todas", "Todas"], ["g:Floresta", "Floresta"], ["g:Vegetação herbácea e arbustiva", "Herbácea e arbustiva"], ["g:Agropecuária", "Agropecuária"], ["g:Área não vegetada", "Não vegetada"], ["g:Corpo d'água", "Água"]];
+const nomeCl = (c) => (CL[c] || ["Classe " + c])[0];
+const grupoCl = (c) => (CL[c] || [0, 0, "Não observado"])[2];
+const NOME_F = { cerrado: "Predição Cerrado", esa: "ESA CCI", agricultura: "Agricultura MapBiomas", pastagem_gpp: "Pastagem (GPP)", campos_gpp: "Campos nativos (GPP)",
+  ref_zimbres: "Zimbres", ref_baccini: "Baccini", ref_avitabile: "Avitabile", ref_saatchi: "Saatchi", ref_tcn: "TCN", ref_qcn: "QCN", ref_qcnr: "QCN-r" };
+const DESC_F = { cerrado: "Predição Cerrado (IFN, 30 m)", esa: "ESA CCI Biomass (~100 m)", agricultura: "Carbono na agricultura MapBiomas (30 m)", pastagem_gpp: "Carbono em pé da pastagem, GPP (30 m)", campos_gpp: "Carbono em pé de campos nativos, GPP (30 m)",
+  ref_zimbres: "Zimbres et al. 2021, AGB", ref_baccini: "Baccini, AGB", ref_avitabile: "Avitabile, AGB", ref_saatchi: "Saatchi 2011, AGB (1 km)", ref_tcn: "Terceira Comunicação Nacional, carbono", ref_qcn: "Quarta Comunicação Nacional, carbono", ref_qcnr: "QCN retificado, carbono" };
+const CURTO = { cerrado: "Cerrado", esa: "ESA", agricultura: "Agric.", pastagem_gpp: "Pastagem", campos_gpp: "Campos" };
+const FAIXA_F = { cerrado: "envelope IC 95%", esa: "± 1 desvio padrão" };
+// referências: cor neutra (--ink-2) + forma (nunca círculo, que é o ponto das fontes do GT); glifo SVG 12×12 usado na legenda e no PNG
+const FORMA = { ref_zimbres: "triangle", ref_baccini: "rect", ref_avitabile: "cross", ref_saatchi: "rectRot", ref_tcn: "star", ref_qcn: "crossRot", ref_qcnr: "rectRounded" };
+const GLIFO = {
+  circle: ["M6 1.5a4.5 4.5 0 1 0 0.01 0Z", 0], triangle: ["M6 1.2L11 10.3H1Z", 0], rect: ["M1.8 1.8H10.2V10.2H1.8Z", 0], rectRot: ["M6 0.6L11.4 6L6 11.4L0.6 6Z", 0], cross: ["M6 0.8V11.2M0.8 6H11.2", 1],
+  star: ["M6 0.8V11.2M0.8 6H11.2M2.3 2.3L9.7 9.7M9.7 2.3L2.3 9.7", 1], crossRot: ["M1.8 1.8L10.2 10.2M10.2 1.8L1.8 10.2", 1],
+  rectRounded: ["M4 1.8H8A2.2 2.2 0 0 1 10.2 4V8A2.2 2.2 0 0 1 8 10.2H4A2.2 2.2 0 0 1 1.8 8V4A2.2 2.2 0 0 1 4 1.8Z", 0],
+};
+const ehRef = (f) => f.startsWith("ref_");
+
+const S = { bioma: "2", uf: "", cob: "nativa", ano: 2020, ser: "estoque", den: "valida", ocultas: new Set() };
+const root = document.documentElement;
+const nf = (d) => new Intl.NumberFormat("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const f0 = nf(0), f1 = nf(1), f2 = nf(2);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fator = (f) => ((D.unidade || {})[f] === "C" ? 1 : FC); // AGB -> C
+function massa(t) { const a = Math.abs(t); if (a >= 1e9) return [f2.format(t / 1e9), "Gt C"]; if (a >= 1e6) return [f1.format(t / 1e6), "Mt C"]; if (a >= 1e4) return [f0.format(t / 1e3), "mil t C"]; return [f0.format(t), "t C"]; }
+const massaTxt = (t) => massa(t).join(" ");
+function area(ha) { if (ha >= 1e6) return f1.format(ha / 1e6) + " Mha"; if (ha >= 1e3) return f1.format(ha / 1e3) + " mil ha"; return f0.format(ha) + " ha"; }
+const escalaMassa = (m) => (m >= 1e8 ? [1e9, "Gt C"] : m >= 1e5 ? [1e6, "Mt C"] : m >= 100 ? [1e3, "mil t C"] : [1, "t C"]);
+const DENS = "t C/ha";
+const visivel = (f) => !S.ocultas.has(f);
+
+// tokens de cor do tema (lidos do CSS, para o gráfico da tela e para o PNG no tema claro)
+function tokens(tema) {
+  const cs = getComputedStyle(document.getElementById(tema === "dark" ? "probe-escuro" : "probe-claro"));
+  const g = (v) => cs.getPropertyValue(v).trim();
+  return { ink: g("--ink"), ink2: g("--ink-2"), muted: g("--muted"), grid: g("--grid"), axis: g("--axis"), surface: g("--surface"), page: g("--page"), s: (f) => (ehRef(f) ? g("--ink-2") : g("--s-" + f)) };
+}
+const temaAtual = () => (root.dataset.theme === "dark" ? "dark" : "light");
+const alfa = (hex, a) => { const n = parseInt(hex.slice(1, 7), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; };
+
+// ---------- filtros ----------
+function cobOk(c) {
+  if (S.cob === "todas") return true;
+  if (S.cob === "nativa") return grupoCl(c) === "Floresta" || grupoCl(c) === "Vegetação herbácea e arbustiva";
+  if (S.cob.startsWith("g:")) return grupoCl(c) === S.cob.slice(2);
+  return String(c) === S.cob.slice(2);
+}
+function linhas() {
+  const ib = S.bioma === "" ? -1 : +S.bioma, iu = S.uf === "" ? -1 : +S.uf;
+  return D.linhas.filter((l) => (ib < 0 || l[3] === ib) && (iu < 0 || l[2] === iu) && cobOk(l[4]));
+}
+const vazio = () => ({ ac: 0, a: 0, b: 0, i: 0, s: 0 });
+function acum(o, l) { o.ac += l[5]; o.a += l[6]; o.b += l[7]; o.i += l[8] || 0; o.s += l[9] || 0; return o; }
+
+const glifo = (f, cor) => { const [d, linha] = GLIFO[FORMA[f]] || GLIFO.circle; return `<svg class="glifo" viewBox="0 0 12 12" aria-hidden="true"><path d="${d}" ${linha ? `fill="none" stroke="${cor}" stroke-width="1.6"` : `fill="${cor}"`}/></svg>`; };
+const marca = (f) => (ehRef(f) ? glifo(f, "var(--ink-2)") : `<i class="sw" style="background:var(--s-${f})"></i>`);
+const legendaHtml = (fs) => fs.map((f) => `<span>${marca(f)}${esc(NOME_F[f])}${ehRef(f) ? ` <small style="color:var(--muted)">${D.anos[f][0]}</small>` : ""}</span>`).join("");
+
+function chipsHtml(itens, atual) { return itens.map(([v, t]) => `<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="${v === atual}">${esc(t)}</button>`).join(""); }
+function montarFiltros() {
+  const temBioma = new Set(D.linhas.map((l) => l[3]));
+  const fb = document.getElementById("f-bioma");
+  fb.innerHTML = chipsHtml([["", "Todos"], ...D.biomas.map((b, i) => [String(i), b === "fora" ? "Fora dos biomas" : b])], S.bioma);
+  [...fb.children].forEach((b) => { if (b.dataset.v !== "" && !temBioma.has(+b.dataset.v)) { b.disabled = true; b.title = "Sem dados neste bioma"; } });
+  fb.onclick = (e) => { const b = e.target.closest("button"); if (!b || b.disabled) return; S.bioma = b.dataset.v; marcar(fb, S.bioma); render(); };
+
+  const fu = document.getElementById("f-uf");
+  fu.innerHTML = `<option value="">Todos os estados</option>` + D.ufs.map((u, i) => `<option value="${i}">${u}</option>`).join("");
+  fu.onchange = () => { S.uf = fu.value; render(); };
+
+  const fc = document.getElementById("f-cob"), fcl = document.getElementById("f-classe");
+  fc.innerHTML = chipsHtml(COB_CHIPS, S.cob);
+  const presentes = [...new Set(D.linhas.map((l) => l[4]))].sort((a, b) => GRUPOS.indexOf(grupoCl(a)) - GRUPOS.indexOf(grupoCl(b)) || a - b);
+  fcl.innerHTML = `<option value="">Classe específica…</option>` + GRUPOS.map((g) => {
+    const cs = presentes.filter((c) => grupoCl(c) === g); return cs.length ? `<optgroup label="${esc(g)}">${cs.map((c) => `<option value="c:${c}">${esc(nomeCl(c))}</option>`).join("")}</optgroup>` : "";
+  }).join("");
+  fc.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; S.cob = b.dataset.v; fcl.value = ""; marcar(fc, S.cob); render(); };
+  fcl.onchange = () => { S.cob = fcl.value || "nativa"; marcar(fc, S.cob); render(); };
+
+  const gt = D.fontes.filter((f) => !ehRef(f)), refs = D.fontes.filter(ehRef);
+  const todos = [...new Set(gt.flatMap((f) => D.anos[f]))].sort((a, b) => a - b);
+  const r = document.getElementById("f-ano");
+  r.min = todos[0]; r.max = todos[todos.length - 1]; r.value = S.ano;
+  document.getElementById("ano-min").textContent = r.min; document.getElementById("ano-max").textContent = r.max;
+  r.oninput = () => { S.ano = +r.value; render(); };
+
+  const chipFonte = (f) => `<button type="button" class="chip fonte" data-v="${f}" aria-pressed="true" title="${esc(DESC_F[f] || f)} · clique para mostrar ou esconder">${marca(f)}${esc(ehRef(f) ? `${NOME_F[f]} · ${D.anos[f][0]}` : NOME_F[f])}</button>`;
+  document.getElementById("f-gt").innerHTML = gt.map(chipFonte).join("");
+  document.getElementById("f-ref").innerHTML = refs.length ? refs.map(chipFonte).join("") : `<span class="pnota">Nenhuma referência nos dados.</span>`;
+  const alterna = (e) => { const b = e.target.closest("button"); if (!b || b.disabled) return; const f = b.dataset.v; S.ocultas.has(f) ? S.ocultas.delete(f) : S.ocultas.add(f); b.setAttribute("aria-pressed", !S.ocultas.has(f)); render(); };
+  document.getElementById("f-gt").onclick = alterna; document.getElementById("f-ref").onclick = alterna;
+
+  seg("f-ser", "ser"); seg("f-den", "den");
+}
+function marcar(el, v) { [...el.children].forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === v)); }
+function seg(id, k) {
+  document.getElementById(id).addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    S[k] = b.dataset.v; marcar(e.currentTarget, S[k]); render();
+  });
+}
+function nomeRecorte() {
+  const b = S.bioma === "" ? "" : D.biomas[+S.bioma], u = S.uf === "" ? "" : D.ufs[+S.uf];
+  const bn = b === "fora" ? "Fora dos biomas" : b;
+  return bn && u ? `${bn} · ${u}` : bn || u || "Brasil";
+}
+function nomeCob() {
+  if (S.cob.startsWith("c:")) return nomeCl(+S.cob.slice(2));
+  return (COB_CHIPS.find(([v]) => v === S.cob) || [0, ""])[1];
+}
+
+// ---------- gráficos ----------
+Chart.defaults.font.family = '"Source Sans 3", system-ui, "Segoe UI", sans-serif';
+// linha vertical no ano escolhido
+Chart.register({ id: "marcaAno", beforeDatasetsDraw(ch, _a, o) {
+  if (o.ano == null || !ch.scales.x || ch.scales.x.type !== "linear") return;
+  const x = ch.scales.x.getPixelForValue(o.ano); if (x < ch.chartArea.left || x > ch.chartArea.right) return;
+  const c = ch.ctx; c.save(); c.strokeStyle = o.cor; c.lineWidth = 1; c.setLineDash([3, 3]);
+  c.beginPath(); c.moveTo(x, ch.chartArea.top); c.lineTo(x, ch.chartArea.bottom); c.stroke(); c.restore();
+} });
+const charts = {};
+const CARTOES = {}; // id -> { titulo, sub(), unidade, metodo, csv() -> linhas, cfg(T) -> config Chart.js, legenda() -> fontes, alturaPng }
+function grafico(id) {
+  if (charts[id]) charts[id].destroy();
+  const el = document.getElementById(id); if (!el) return;
+  charts[id] = new Chart(el, CARTOES[id].cfg(tokens(temaAtual())));
+}
+function base(T) {
+  return {
+    responsive: true, maintainAspectRatio: false, animation: false,
+    interaction: { mode: "x", intersect: false },
+    plugins: { legend: { display: false }, marcaAno: { ano: null, cor: T.muted },
+      tooltip: { backgroundColor: T.ink, titleColor: T.page, bodyColor: T.page, padding: 10, boxPadding: 4, usePointStyle: true } },
+    scales: {
+      x: { grid: { display: false }, border: { color: T.axis }, ticks: { color: T.ink2 } },
+      y: { grid: { color: T.grid }, border: { display: false }, ticks: { color: T.ink2, callback: (v) => f1.format(v).replace(/,0$/, "") } },
+    },
+  };
+}
+function eixoAnos(T, min, max) {
+  return { type: "linear", min, max, grid: { display: false }, border: { color: T.axis },
+    ticks: { color: T.ink2, stepSize: max - min > 20 ? 5 : max - min > 8 ? 2 : 1, callback: (v) => (Number.isInteger(v) ? String(v) : "") } };
+}
+const tracejaLacuna = { borderDash: (sg) => (sg.p1.parsed.x - sg.p0.parsed.x > 1 ? [4, 4] : undefined) };
+function dsRef(f, T, data) {
+  const linha = (GLIFO[FORMA[f]] || [0, 0])[1];
+  return { type: "scatter", label: NOME_F[f], fonte: f, data, pointStyle: FORMA[f], pointRadius: 7, pointHoverRadius: 9,
+    backgroundColor: T.ink2, borderColor: linha ? T.ink2 : T.surface, borderWidth: linha ? 2 : 1.5, showLine: false };
+}
+
+// agregados do recorte (recalculados a cada render)
+let A = null;
+function agregar() {
+  const L0 = linhas();
+  const comPixel = new Set(L0.filter((l) => l[6] > 0).map((l) => D.fontes[l[0]]));
+  const GT = D.fontes.filter((f) => !ehRef(f) && comPixel.has(f)), REF = D.fontes.filter((f) => ehRef(f) && comPixel.has(f));
+  const porAno = {}, porCl = {}, porUf = {};
+  L0.forEach((l) => {
+    const f = D.fontes[l[0]]; if (!comPixel.has(f)) return;
+    acum((porAno[f] ??= {})[l[1]] ??= vazio(), l);
+    if (ehRef(f) || l[1] === S.ano) acum((porCl[l[4]] ??= {})[f] ??= vazio(), l);
+    if (!ehRef(f) && l[1] === S.ano) acum((porUf[l[2]] ??= {})[f] ??= vazio(), l);
+  });
+  const tem = Object.fromEntries(GT.map((f) => [f, D.anos[f].includes(S.ano)]));
+  return { GT, REF, porAno, porCl, porUf, tem, semPixel: D.fontes.filter((f) => !comPixel.has(f)) };
+}
+// série de uma fonte: [{x: ano, y, i, s, t}] em t C (estoque) ou t C/ha (densidade, por área com pixel)
+function serie(f, modo) {
+  const pa = A.porAno[f] || {}, k = fator(f), faixa = FAIXA_F[f];
+  return Object.keys(pa).map(Number).sort((a, b) => a - b).map((ano) => {
+    const t = pa[ano], den = modo === "dens" ? t.a : 1;
+    if (!den) return null;
+    const temF = faixa && (t.i || t.s);
+    return { x: ano, y: t.b * k / den, i: temF ? t.i * k / den : null, s: temF ? t.s * k / den : null, t };
+  }).filter(Boolean);
+}
+
+// ---------- cartões ----------
+function dlHtml(id, soCsv) {
+  return `${soCsv ? "" : `<button type="button" data-acao="png" data-id="${id}" title="Baixar o gráfico em PNG">PNG</button>`}<button type="button" data-acao="csv" data-id="${id}" title="Baixar os dados em CSV">CSV</button>`;
+}
+function cartaoMini(f, xmin, xmax) {
+  const id = "c-m-" + f, modo = S.ser;
+  CARTOES[id] = {
+    titulo: `${NOME_F[f]} · ${modo === "dens" ? "densidade" : "estoque"} no tempo`, legenda: () => [],
+    unidade: modo === "dens" ? DENS : "t C", alturaPng: 560,
+    metodo: (modo === "dens" ? "Σ carbono ÷ Σ área com pixel" : "Σ carbono no recorte") + (FAIXA_F[f] ? `; faixa: ${FAIXA_F[f]}` : ""),
+    csv: () => [["ano", "carbono_t", "faixa_inf_t", "faixa_sup_t", "area_com_pixel_ha", "area_classe_ha", "densidade_t_C_ha"],
+      ...serie(f, "estoque").map((p) => [p.x, p.y, p.i, p.s, p.t.a, p.t.ac, p.t.a ? p.y / p.t.a : null])],
+    cfg: (T) => {
+      const pts = serie(f, modo), c = T.s(f);
+      const [div, un] = modo === "dens" ? [1, DENS] : escalaMassa(Math.max(0, ...pts.map((p) => Math.max(p.y, p.s ?? 0))));
+      const xy = (k) => pts.map((p) => ({ x: p.x, y: p[k] == null ? null : p[k] / div }));
+      const ds = [];
+      if (pts.some((p) => p.i != null)) {
+        ds.push({ label: "_sup", data: xy("s"), borderWidth: 0, pointRadius: 0, pointHitRadius: 0, fill: "+1", backgroundColor: alfa(c, 0.16) });
+        ds.push({ label: "_inf", data: xy("i"), borderWidth: 0, pointRadius: 0, pointHitRadius: 0, fill: false });
+      }
+      ds.push({ label: NOME_F[f], data: xy("y"), borderColor: c, backgroundColor: c, borderWidth: 2, pointBorderColor: T.surface, pointBorderWidth: 1.5,
+        pointRadius: (cx) => (cx.raw && cx.raw.x === S.ano ? 6 : 3), pointHoverRadius: 7, segment: tracejaLacuna });
+      const o = base(T);
+      o.scales.x = eixoAnos(T, xmin, xmax);
+      o.scales.y.beginAtZero = true; o.scales.y.title = { display: true, text: un, color: T.ink2 };
+      o.plugins.marcaAno = { ano: S.ano, cor: T.muted };
+      o.plugins.tooltip.filter = (it) => !it.dataset.label.startsWith("_");
+      o.plugins.tooltip.callbacks = {
+        title: (it) => String(it[0].raw.x),
+        label: (cx) => `${f1.format(cx.parsed.y)} ${un}`,
+        afterLabel: (cx) => { const p = pts[cx.dataIndex]; return p && p.i != null ? `${FAIXA_F[f]}: ${f1.format(p.i / div)} a ${f1.format(p.s / div)} ${un}` : ""; },
+      };
+      return { type: "line", data: { datasets: ds }, options: o };
+    },
+  };
+  return id;
+}
+function renderMultiplos() {
+  Object.keys(charts).filter((id) => id.startsWith("c-m-")).forEach((id) => { charts[id].destroy(); delete charts[id]; delete CARTOES[id]; });
+  const fs = A.GT.filter(visivel), el = document.getElementById("multiplos");
+  const anos = fs.flatMap((f) => Object.keys(A.porAno[f] || {}).map(Number));
+  const xmin = Math.min(...anos), xmax = Math.max(...anos);
+  el.innerHTML = fs.length ? fs.map((f) => {
+    const an = D.anos[f], faixa = an.length === an.at(-1) - an[0] + 1 ? `${an[0]}–${an.at(-1)}` : an.join(", ").replace("2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022", "2015–2022");
+    return `<div class="mini" style="--c:var(--s-${f})"><div class="mini-head"><div><h4>${esc(NOME_F[f])}</h4><p class="sub">${esc(DESC_F[f])} · ${faixa}${FAIXA_F[f] ? " · faixa: " + FAIXA_F[f] : ""}</p></div><div class="dl">${dlHtml("c-m-" + f)}</div></div>
+      <div class="chart"><canvas id="c-m-${f}" role="img" aria-label="${esc(NOME_F[f])}: série temporal"></canvas></div></div>`;
+  }).join("") : `<p class="sub">Nenhuma fonte do GT visível neste recorte.</p>`;
+  fs.forEach((f) => grafico(cartaoMini(f, xmin, xmax)));
+  document.getElementById("t-mult").textContent = `Série por fonte · ${nomeRecorte()} · ${nomeCob()}`;
+  document.getElementById("s-mult").textContent = (S.ser === "dens"
+    ? "Densidade = Σ carbono ÷ Σ área com pixel da fonte. "
+    : "Soma do carbono no recorte; cada gráfico tem sua própria escala. ")
+    + "Faixas: predição Cerrado = envelope do IC 95%; ESA = ± 1 desvio padrão (ambas supõem erros totalmente correlacionados). Ponto maior e linha pontilhada = ano escolhido.";
+}
+
+function cartaoComp() {
+  const gt = A.GT.filter(visivel), refs = A.REF.filter(visivel);
+  CARTOES["c-comp"] = {
+    titulo: "Fontes do GT e referências no tempo", unidade: DENS, metodo: "Σ carbono ÷ Σ área com pixel; referências no ano nominal",
+    legenda: () => [...gt, ...refs], alturaPng: 620,
+    csv: () => [["fonte", "tipo", "ano", "densidade_t_C_ha", "carbono_t", "area_com_pixel_ha"],
+      ...[...gt, ...refs].flatMap((f) => serie(f, "estoque").map((p) => [NOME_F[f], ehRef(f) ? "referência" : "GT", p.x, p.t.a ? p.y / p.t.a : null, p.y, p.t.a]))],
+    cfg: (T) => {
+      const ds = gt.map((f) => ({ type: "line", label: NOME_F[f], data: serie(f, "dens").map((p) => ({ x: p.x, y: p.y })), borderColor: T.s(f), backgroundColor: T.s(f),
+        borderWidth: 2, pointRadius: 3, pointHoverRadius: 6, pointBorderColor: T.surface, pointBorderWidth: 1, pointStyle: "circle", segment: tracejaLacuna }))
+        .concat(refs.map((f) => dsRef(f, T, serie(f, "dens").map((p) => ({ x: p.x, y: p.y })))));
+      const anos = [...gt, ...refs].flatMap((f) => Object.keys(A.porAno[f] || {}).map(Number));
+      const o = base(T);
+      o.scales.x = eixoAnos(T, Math.min(...anos), Math.max(...anos));
+      o.scales.y.beginAtZero = true; o.scales.y.title = { display: true, text: DENS, color: T.ink2 };
+      o.plugins.marcaAno = { ano: S.ano, cor: T.muted };
+      o.plugins.tooltip.callbacks = { title: (it) => String(it[0].raw.x), label: (cx) => `${cx.dataset.label}: ${f1.format(cx.parsed.y)} ${DENS}` };
+      return { type: "line", data: { datasets: ds }, options: o };
+    },
+  };
+  document.getElementById("lg-comp").innerHTML = legendaHtml([...gt, ...refs]);
+  document.getElementById("t-comp").textContent = `Fontes do GT e referências no tempo · ${nomeRecorte()} · ${nomeCob()}`;
+  grafico("c-comp");
+}
+
+function cartaoDens() {
+  const gt = A.GT.filter((f) => visivel(f) && A.tem[f]), refs = A.REF.filter(visivel), fs = [...gt, ...refs];
+  const pc = A.porCl, acMax = (c) => Math.max(0, ...fs.map((f) => (pc[c][f] || vazio()).ac));
+  const cls = Object.keys(pc).map(Number).filter((c) => acMax(c) >= 1000 && fs.some((f) => (pc[c][f] || vazio()).a > 0))
+    .sort((a, b) => acMax(b) - acMax(a)).slice(0, 14);
+  const dv = (c, f, den) => { const t = pc[c][f]; if (!t || !t.a) return null; const d = den === "classe" ? t.ac : t.a; return d > 0 ? t.b * fator(f) / d : null; };
+  const anoDe = (f) => (ehRef(f) ? D.anos[f][0] : S.ano);
+  document.getElementById("h-dens").style.height = Math.max(260, 70 + cls.length * 34) + "px";
+  CARTOES["c-dens"] = {
+    titulo: `Densidade por classe · ${S.ano}`, unidade: DENS, legenda: () => fs, alturaPng: Math.max(420, 110 + cls.length * 40),
+    metodo: (S.den === "valida" ? "Σ carbono ÷ Σ área com pixel da fonte" : "Σ carbono ÷ Σ área da classe (falta de pixel = 0)") + `; fontes do GT em ${S.ano}, referências no ano nominal`,
+    csv: () => [["classe", "codigo", "fonte", "ano", "densidade_area_com_pixel_t_C_ha", "densidade_area_da_classe_t_C_ha", "carbono_t", "area_com_pixel_ha", "area_classe_ha"],
+      ...Object.keys(pc).map(Number).flatMap((c) => fs.filter((f) => pc[c][f]).map((f) => { const t = pc[c][f]; return [nomeCl(c), c, NOME_F[f], anoDe(f), dv(c, f, "valida"), dv(c, f, "classe"), t.b * fator(f), t.a, t.ac]; }))],
+    cfg: (T) => {
+      const ds = gt.map((f) => ({ label: NOME_F[f], fonte: f, data: cls.map((c) => dv(c, f, S.den)), backgroundColor: T.s(f), borderColor: T.surface, borderWidth: 1.5,
+        pointStyle: "circle", pointRadius: 6, pointHoverRadius: 8, showLine: false }))
+        .concat(refs.map((f) => Object.assign(dsRef(f, T, cls.map((c) => dv(c, f, S.den))), { type: "line" })));
+      const o = base(T);
+      o.indexAxis = "y"; o.interaction = { mode: "index", axis: "y", intersect: false };
+      o.scales = { y: { type: "category", offset: true, grid: { color: T.grid }, border: { color: T.axis }, ticks: { color: T.ink2 } },
+        x: { beginAtZero: true, grid: { color: T.grid }, border: { display: false }, ticks: { color: T.ink2 }, title: { display: true, text: DENS, color: T.ink2 } } };
+      o.plugins.tooltip.filter = (it) => it.parsed.x != null;
+      o.plugins.tooltip.callbacks = { label: (cx) => `${cx.dataset.label}${ehRef(cx.dataset.fonte) ? " (" + D.anos[cx.dataset.fonte][0] + ")" : ""}: ${f1.format(cx.parsed.x)} ${DENS}` };
+      return { type: "line", data: { labels: cls.map(nomeCl), datasets: ds }, options: o };
+    },
+  };
+  document.getElementById("lg-dens").innerHTML = legendaHtml(fs);
+  document.getElementById("t-dens").textContent = `Densidade por classe · ${S.ano}`;
+  document.getElementById("s-dens").textContent = (S.den === "valida" ? "Σ carbono ÷ área com pixel da fonte." : "Σ carbono ÷ área toda da classe (falta de pixel conta como zero).")
+    + ` Fontes do GT em ${S.ano}; referências no ano nominal (classes da Col. 11 daquele ano). Classes com pelo menos 1.000 ha, ordenadas por área.`;
+  grafico("c-dens");
+}
+
+function cartaoUf() {
+  const gt = A.GT.filter((f) => visivel(f) && A.tem[f]), pu = A.porUf;
+  const v = (u, f) => (pu[u][f] ? pu[u][f].b * fator(f) : 0);
+  const maxB = (u) => Math.max(0, ...gt.map((f) => v(u, f)));
+  const ufs = Object.keys(pu).map(Number).filter((u) => maxB(u) > 0).sort((a, b) => maxB(b) - maxB(a));
+  const [div, un] = escalaMassa(Math.max(0, ...ufs.map(maxB)));
+  document.getElementById("h-uf").style.height = Math.max(220, 70 + ufs.length * (16 + 16 * gt.length)) + "px";
+  CARTOES["c-uf"] = {
+    titulo: `Estoque por estado · ${S.ano}`, unidade: un, metodo: "Σ carbono no recorte; as fontes se sobrepõem e não devem ser somadas",
+    legenda: () => gt, alturaPng: Math.max(400, 110 + ufs.length * (20 + 20 * gt.length)),
+    csv: () => [["uf", ...gt.map((f) => `${f}_carbono_t`), ...gt.map((f) => `${f}_area_com_pixel_ha`)], ...ufs.map((u) => [D.ufs[u], ...gt.map((f) => v(u, f)), ...gt.map((f) => (pu[u][f] || vazio()).a)])],
+    cfg: (T) => {
+      const o = base(T);
+      o.indexAxis = "y"; o.interaction = { mode: "index", axis: "y", intersect: false };
+      o.scales = { y: { grid: { display: false }, border: { color: T.axis }, ticks: { color: T.ink2 } },
+        x: { beginAtZero: true, grid: { color: T.grid }, border: { display: false }, ticks: { color: T.ink2 }, title: { display: true, text: un, color: T.ink2 } } };
+      o.plugins.tooltip.callbacks = { label: (cx) => `${cx.dataset.label}: ${f1.format(cx.parsed.x)} ${un}` };
+      return { type: "bar", data: { labels: ufs.map((u) => D.ufs[u]), datasets: gt.map((f) => ({ label: NOME_F[f], data: ufs.map((u) => v(u, f) / div), backgroundColor: T.s(f),
+        borderRadius: 4, borderSkipped: "start", borderColor: T.surface, borderWidth: 1, barPercentage: 0.85, categoryPercentage: 0.85 })) }, options: o };
+    },
+  };
+  document.getElementById("lg-uf").innerHTML = legendaHtml(gt);
+  document.getElementById("t-uf").textContent = `Estoque por estado · ${S.ano}`;
+  document.getElementById("s-uf").textContent = `${nomeRecorte()} · ${nomeCob()}. Só fontes do GT com dado em ${S.ano}.`;
+  grafico("c-uf");
+}
+
+function tabela() {
+  const F = A.GT.filter(visivel), pc = A.porCl, T = {};
+  F.forEach((f) => (T[f] = vazio()));
+  const acMax = (c) => Math.max(0, ...F.map((f) => (pc[c][f] || vazio()).ac));
+  const cls = Object.keys(pc).map(Number).filter((c) => F.some((f) => pc[c][f])).sort((a, b) => GRUPOS.indexOf(grupoCl(a)) - GRUPOS.indexOf(grupoCl(b)) || acMax(b) - acMax(a));
+  const vals = (t, f) => (A.tem[f] && t ? [t.a, t.b * fator(f), t.a ? t.b * fator(f) / t.a : null] : [null, null, null]);
+  const cel = (t, f) => { const [a, b, d] = vals(t, f); return a == null ? `<td>—</td><td>—</td><td>—</td>` : `<td>${area(a)}</td><td>${massaTxt(b)}</td><td>${d == null ? "—" : f1.format(d)}</td>`; };
+  let h = `<thead><tr><th>Classe</th><th>Área da classe</th>${F.map((f) => `<th>${CURTO[f]}: área c/ pixel</th><th>${CURTO[f]}: carbono</th><th>${CURTO[f]}: ${DENS}</th>`).join("")}</tr></thead><tbody>`;
+  let g0 = null;
+  cls.forEach((c) => {
+    const g = grupoCl(c);
+    if (g !== g0) { h += `<tr class="grp"><td colspan="${2 + 3 * F.length}">${esc(g)}</td></tr>`; g0 = g; }
+    F.forEach((f) => { const t = pc[c][f]; if (t) { T[f].ac += t.ac; T[f].a += t.a; T[f].b += t.b; } });
+    h += `<tr><td><i class="sw" style="background:${(CL[c] || [0, "#ccc"])[1]}"></i>${esc(nomeCl(c))}</td><td>${area(acMax(c))}</td>${F.map((f) => cel(pc[c][f], f)).join("")}</tr>`;
+  });
+  h += `<tr class="tot"><td>Total</td><td>${area(Math.max(0, ...F.map((f) => T[f].ac)))}</td>${F.map((f) => cel(T[f], f)).join("")}</tr></tbody>`;
+  document.getElementById("tab").innerHTML = F.length ? h : "<tbody><tr><td>Nenhuma fonte do GT visível neste recorte.</td></tr></tbody>";
+  document.getElementById("t-tab").textContent = `Tabela por classe · ${S.ano}`;
+  document.getElementById("s-tab").textContent = `${nomeRecorte()} · ${nomeCob()}. Densidade = carbono ÷ área com pixel. Só fontes do GT.`;
+  CARTOES.tab = { titulo: `Tabela por classe · ${S.ano}`, unidade: "ha, t C e t C/ha", metodo: "densidade = carbono ÷ área com pixel",
+    csv: () => [["classe", "codigo", "grupo", "area_classe_ha", ...F.flatMap((f) => [`${f}_area_com_pixel_ha`, `${f}_carbono_t`, `${f}_densidade_t_C_ha`])],
+      ...cls.map((c) => [nomeCl(c), c, grupoCl(c), acMax(c), ...F.flatMap((f) => vals(pc[c][f], f))])] };
+}
+
+function kpis() {
+  const tile = (f) => {
+    const t = (A.porAno[f] || {})[S.ano], k = fator(f);
+    if (!A.tem[f] || !t) return `<div class="card tile" style="--c:var(--s-${f})"><div class="label">${NOME_F[f]} · ${S.ano}</div><div class="value">—</div><div class="tnote">sem dado neste ano</div></div>`;
+    const [v, u] = massa(t.b * k);
+    const d = t.a ? t.b * k / t.a : NaN, dc = t.ac ? t.b * k / t.ac : NaN;
+    const fx = FAIXA_F[f] && (t.i || t.s) ? `<br>${FAIXA_F[f]}: ${massaTxt(t.i * k)} a ${massaTxt(t.s * k)}` : "";
+    return `<div class="card tile" style="--c:var(--s-${f})"><div class="label">${NOME_F[f]} · ${S.ano}</div><div class="value">${v}<small>${u}</small></div>
+      <div class="tnote"><b>${isFinite(d) ? f1.format(d) : "—"} ${DENS}</b> em ${area(t.a)} com pixel · ${isFinite(dc) ? f1.format(dc) : "—"} ${DENS} na área toda (${area(t.ac)})${fx}</div></div>`;
+  };
+  let comp = "";
+  const ce = (A.porAno.cerrado || {})[S.ano], es = (A.porAno.esa || {})[S.ano];
+  if (A.tem.cerrado && A.tem.esa && ce && es && ce.b && visivel("cerrado") && visivel("esa")) {
+    const r = (es.b * fator("esa")) / (ce.b * fator("cerrado"));
+    comp = `<div class="card tile" style="--c:var(--muted)"><div class="label">ESA ÷ Cerrado · ${S.ano}</div><div class="value">${f2.format(r)}<small>×</small></div>
+      <div class="tnote">Diferença: ${massaTxt(es.b * fator("esa") - ce.b * fator("cerrado"))}. A ESA cobre ${area(es.a)} e a predição ${area(ce.a)} no recorte.</div></div>`;
+  }
+  document.getElementById("kpis").innerHTML = A.GT.filter(visivel).map(tile).join("") + comp;
+}
+
+function render() {
+  document.getElementById("f-ano-val").textContent = S.ano;
+  document.getElementById("titulo-recorte").textContent = nomeRecorte();
+  A = agregar();
+  // chips de fonte sem pixel no recorte ficam desativados
+  document.querySelectorAll("#f-gt .chip, #f-ref .chip").forEach((b) => { const sem = A.semPixel.includes(b.dataset.v); b.disabled = sem; b.title = sem ? "Sem pixel neste recorte" : `${DESC_F[b.dataset.v] || b.dataset.v} · clique para mostrar ou esconder`; });
+  document.getElementById("ref-nota").textContent = A.REF.length ? "Pontos no ano nominal; forma identifica a referência." : "Nenhuma referência com pixel neste recorte.";
+  const falta = A.GT.filter((f) => !A.tem[f] && visivel(f));
+  // enquanto só houver dados de teste (poucas UFs), avisa no topo
+  const teste = D.ufs.length < 3 ? `<p class="note"><b>Versão de demonstração:</b> por enquanto só há dados de teste de ${D.ufs.join(", ")}. Os números do bioma Cerrado inteiro entram em breve.</p>` : "";
+  document.getElementById("aviso").innerHTML = teste + (falta.length
+    ? `<p class="note"><b>${S.ano}:</b> sem dado de ${falta.map((f) => NOME_F[f]).join(", ")}. Anos disponíveis: ${falta.map((f) => `${NOME_F[f]} ${D.anos[f][0]}–${D.anos[f].at(-1)}`).join(" · ")}${falta.includes("esa") ? " (ESA: " + D.anos.esa.join(", ") + ")" : ""}.</p>` : "");
+  kpis(); renderMultiplos(); cartaoComp(); cartaoDens(); cartaoUf(); tabela();
+  document.querySelectorAll(".card-head > .dl[data-id], .acoes > .dl[data-id]").forEach((el) => (el.innerHTML = dlHtml(el.dataset.id, el.dataset.soCsv)));
+}
+
+// ---------- downloads ----------
+function toast(msg) { const t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3000); }
+function salvar(nome, data, tipo) {
+  const blob = data instanceof Blob ? data : new Blob([data], { type: tipo });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nome;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  toast("Arquivo baixado: " + nome);
+}
+const seguro = (s) => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+const nomeArq = (id, ext) => `mapbiomas_carbono_${seguro(CARTOES[id].titulo)}_${seguro(nomeRecorte())}_${seguro(nomeCob())}.${ext}`;
+const numCsv = (v) => (typeof v === "number" && isFinite(v) ? String(+v.toFixed(6)).replace(".", ",") : v == null ? "" : String(v));
+function csv(id) {
+  const c = CARTOES[id], cel = (x) => { const t = numCsv(x); return /[";\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  const linhasCsv = [["# título: " + c.titulo], ["# recorte: " + nomeRecorte()], ["# cobertura (Col. 11): " + nomeCob()], ["# unidade: " + c.unidade + " (carbono vivo acima do solo; C = 0,47 × AGB nas fontes em biomassa)"],
+    ["# método: " + c.metodo], ["# fonte: MapBiomas Carbono, GT Carbono · página não oficial e exploratória · números preliminares"], ...c.csv()];
+  return "﻿" + linhasCsv.map((l) => l.map(cel).join(";")).join("\r\n") + "\r\n";
+}
+function quebrar(ctx, txt, larg) {
+  const out = []; let at = "";
+  for (const p of String(txt).split(" ")) { const t = at ? at + " " + p : p; if (ctx.measureText(t).width > larg && at) { out.push(at); at = p; } else at = t; }
+  if (at) out.push(at); return out;
+}
+// PNG: o mesmo gráfico redesenhado fora da tela no tema claro, com título, recorte, legenda e fonte
+async function png(id) {
+  const c = CARTOES[id], T = tokens("light"), E = 2, W = 1200, H = c.alturaPng || 600, pad = 40;
+  const box = document.createElement("div"); box.style.cssText = `position:fixed;left:-20000px;top:0;width:${W}px;height:${H}px`;
+  const cv = document.createElement("canvas"); box.appendChild(cv); document.body.appendChild(box);
+  const cfg = c.cfg(T); Object.assign(cfg.options, { responsive: false, devicePixelRatio: E, animation: false });
+  cv.width = W; cv.height = H;
+  const ch = new Chart(cv, cfg);
+  const fonte = '"Source Sans 3", "Segoe UI", Arial, sans-serif', larg = (W - 2 * pad) * E;
+  const med = document.createElement("canvas").getContext("2d");
+  med.font = `700 ${30 * E}px ${fonte}`; const tit = quebrar(med, c.titulo, larg);
+  med.font = `400 ${17 * E}px ${fonte}`; const sub = quebrar(med, `${nomeRecorte()} · ${nomeCob()} · ${c.unidade} · ${c.metodo}`, larg);
+  const leg = c.legenda ? c.legenda() : [];
+  const hCab = (tit.length * 38 + 8 + sub.length * 24 + (leg.length ? 40 : 10) + 34) * E, hRod = 50 * E;
+  const out = Object.assign(document.createElement("canvas"), { width: W * E, height: hCab + H * E + hRod }), x = out.getContext("2d");
+  x.fillStyle = T.surface; x.fillRect(0, 0, out.width, out.height);
+  let y = (pad + 10) * E;
+  x.fillStyle = T.ink; x.font = `700 ${30 * E}px ${fonte}`; tit.forEach((l) => { x.fillText(l, pad * E, y); y += 38 * E; });
+  x.fillStyle = T.ink2; x.font = `400 ${17 * E}px ${fonte}`; sub.forEach((l) => { x.fillText(l, pad * E, y); y += 24 * E; });
+  if (leg.length) {
+    y += 14 * E; let lx = pad * E; x.font = `600 ${16 * E}px ${fonte}`;
+    leg.forEach((f) => {
+      const nome = NOME_F[f] + (ehRef(f) ? " " + D.anos[f][0] : ""), w = x.measureText(nome).width;
+      if (lx + 22 * E + w > (W - pad) * E) { lx = pad * E; y += 24 * E; }
+      if (ehRef(f)) {
+        const [d, linha] = GLIFO[FORMA[f]]; x.save(); x.translate(lx, y - 13 * E); x.scale(1.3 * E, 1.3 * E);
+        const p = new Path2D(d); if (linha) { x.strokeStyle = T.ink2; x.lineWidth = 1.6; x.stroke(p); } else { x.fillStyle = T.ink2; x.fill(p); } x.restore();
+      } else { x.fillStyle = T.s(f); x.fillRect(lx, y - 13 * E, 15 * E, 15 * E); }
+      x.fillStyle = T.ink; x.fillText(nome, lx + 22 * E, y); lx += (22 + 26) * E + w;
+    });
+  }
+  x.drawImage(cv, 0, hCab);
+  x.fillStyle = T.muted; x.font = `400 ${14 * E}px ${fonte}`;
+  x.fillText("Fonte: MapBiomas Carbono, GT Carbono · página não oficial e exploratória · números preliminares · C = 0,47 × AGB", pad * E, out.height - 22 * E);
+  ch.destroy(); box.remove();
+  return new Promise((res) => out.toBlob(res, "image/png"));
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest(".dl button"); if (!b) return;
+  const id = b.dataset.id; if (!CARTOES[id]) return;
+  if (b.dataset.acao === "csv") salvar(nomeArq(id, "csv"), csv(id), "text/csv;charset=utf-8");
+  else salvar(nomeArq(id, "png"), await png(id), "image/png");
+});
+
+// tema
+const bt = document.getElementById("btn-tema");
+bt.onclick = () => { const escuro = root.dataset.theme !== "dark"; root.dataset.theme = escuro ? "dark" : "light"; bt.setAttribute("aria-pressed", escuro); bt.textContent = escuro ? "◐ Tema claro" : "◐ Tema escuro"; render(); };
+
+(async () => {
+  if (!D) D = await (await fetch("dados.json")).json();
+  montarFiltros();
+  render();
+})();
+</script>
+</body>
+</html>

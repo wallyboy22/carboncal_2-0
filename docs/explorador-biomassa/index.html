@@ -322,8 +322,15 @@ function linhas() {
   const ib = S.bioma === "" ? -1 : +S.bioma, iu = S.uf === "" ? -1 : +S.uf;
   return D.linhas.filter((l) => (ib < 0 || l[3] === ib) && (iu < 0 || l[2] === iu) && cobOk(l[4]));
 }
-const vazio = () => ({ ac: 0, a: 0, b: 0, i: 0, s: 0 });
-function acum(o, l) { o.ac += l[5]; o.a += l[6]; o.b += l[7]; o.i += l[8] || 0; o.s += l[9] || 0; return o; }
+const vazio = () => ({ ac: 0, a: 0, b: 0, i: 0, s: 0, n: 0, ni: 0 });
+function acum(o, l) {
+  o.ac += l[5]; o.a += l[6]; o.b += l[7]; o.n += 1;
+  // IC ausente é indisponível, nunca zero: só soma quando existe e conta quantas linhas têm IC
+  if (l[8] != null && l[9] != null) { o.i += l[8]; o.s += l[9]; o.ni += 1; }
+  return o;
+}
+// IC só é exibido se TODAS as linhas agregadas o têm (nunca envelope parcial)
+const temIC = (t) => !!t && t.n > 0 && t.ni === t.n;
 
 const glifo = (f, cor) => { const [d, linha] = GLIFO[FORMA[f]] || GLIFO.circle; return `<svg class="glifo" viewBox="0 0 12 12" aria-hidden="true"><path d="${d}" ${linha ? `fill="none" stroke="${cor}" stroke-width="1.6"` : `fill="${cor}"`}/></svg>`; };
 const marca = (f) => (ehRef(f) ? glifo(f, "var(--ink-2)") : `<i class="sw" style="background:var(--s-${f})"></i>`);
@@ -495,7 +502,7 @@ function serie(f, modo) {
   return Object.keys(pa).map(Number).sort((a, b) => a - b).map((ano) => {
     const t = pa[ano], den = modo === "dens" ? t.a : 1;
     if (!den) return null;
-    const temF = faixa && (t.i || t.s);
+    const temF = faixa && temIC(t);
     return { x: ano, y: t.b * k / den, i: temF ? t.i * k / den : null, s: temF ? t.s * k / den : null, t };
   }).filter(Boolean);
 }
@@ -671,7 +678,7 @@ function kpis() {
     if (!A.tem[f] || !t) return `<div class="card tile" style="--c:var(--s-${f})"><div class="label">${NOME_F[f]} · ${S.ano}</div><div class="value">—</div><div class="tnote">sem dado neste ano</div></div>`;
     const [v, u] = massa(t.b * k);
     const d = t.a ? t.b * k / t.a : NaN, dc = t.ac ? t.b * k / t.ac : NaN;
-    const fx = FAIXA_F[f] && (t.i || t.s) ? `<br>${FAIXA_F[f]}: ${massaTxt(t.i * k)} a ${massaTxt(t.s * k)}` : "";
+    const fx = FAIXA_F[f] && temIC(t) ? `<br>${FAIXA_F[f]}: ${massaTxt(t.i * k)} a ${massaTxt(t.s * k)}` : "";
     return `<div class="card tile" style="--c:var(--s-${f})"><div class="label">${NOME_F[f]} · ${S.ano}</div><div class="value">${v}<small>${u}</small></div>
       <div class="tnote"><b>${isFinite(d) ? f1.format(d) : "—"} ${DENS}</b> em ${area(t.a)} com pixel · ${isFinite(dc) ? f1.format(dc) : "—"} ${DENS} na área toda (${area(t.ac)})${fx}</div></div>`;
   };

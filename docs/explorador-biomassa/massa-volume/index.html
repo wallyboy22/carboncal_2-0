@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Massa e volume · Explorador do carbono na biomassa</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="oficial">Página <strong>não oficial e exploratória</strong> · resultados dependem das hipóteses informadas.</div>
+  <header class="topbar"><div class="wrap topbar-inner">
+    <div class="brand"><span class="marca" aria-label="MapBiomas Carbono">MAP<strong>BIOMAS</strong><small>[CARBONO]</small></span>
+      <div class="brand-txt"><h1>Massa e volume da biomassa</h1><p>Uma leitura complementar do carbono acima do solo</p></div>
+    </div>
+    <a class="btn" href="../">← Voltar ao explorador</a>
+  </div></header>
+  <main class="wrap layout">
+    <aside class="painel" aria-label="Entradas da simulação">
+      <div><span class="eyebrow">Experiência</span><div class="seg" role="group" aria-label="Modo de apresentação">
+        <button type="button" data-mode="padrao" aria-pressed="true">Padrão</button>
+        <button type="button" data-mode="cientifico" aria-pressed="false">Científico</button>
+      </div><p class="hint">Os modos compartilham as mesmas entradas e os mesmos cálculos.</p></div>
+      <div><span class="eyebrow">Origem dos valores</span><p class="hint" id="transferencia-estado" role="status">Entrada manual. Aguardando verificação de snapshot da sessão.</p></div>
+      <button type="button" class="btn exemplo" id="exemplo">Usar exemplo ilustrativo</button>
+      <p class="hint">Opcional: 47 t C/ha em 1 ha. Valores fictícios, não dados do explorador. As hipóteses atuais de carbono e volume permanecem ativas; confira-as no resumo.</p>
+      <form id="form" novalidate>
+        <label for="origem">Como informar o carbono</label>
+        <select id="origem"><option value="massa">Massa total de carbono</option><option value="densidade">Densidade de carbono e área</option></select>
+        <div id="entrada-massa">
+        <label for="carbono">Massa de carbono <span>t C</span></label>
+        <input id="carbono" inputmode="decimal" type="text" placeholder="Ex.: informe um valor" aria-describedby="carbono-ajuda carbono-erro">
+        <p class="hint" id="carbono-ajuda">Informe uma massa total, não uma densidade em t C/ha.</p><p class="error" id="carbono-erro"></p>
+        </div>
+        <div id="entrada-densidade" hidden>
+          <p class="hint">A multiplicação só é aplicada nesta opção, usando a área declarada abaixo. Use uma área coerente com a densidade e seu denominador.</p>
+          <label for="densidade-carbono">Densidade de carbono <span>t C/ha</span></label>
+          <input id="densidade-carbono" inputmode="decimal" type="text" placeholder="Informe a densidade" aria-describedby="dc-erro"><p class="error" id="dc-erro"></p>
+          <label for="area">Área declarada <span>ha</span></label>
+          <input id="area" inputmode="decimal" type="text" placeholder="Informe a área" aria-describedby="area-erro"><p class="error" id="area-erro"></p>
+        </div>
+        <label for="fracao-carbono">Fração de carbono na biomassa seca <span>%</span></label>
+        <input id="fracao-carbono" inputmode="decimal" type="text" value="47" placeholder="Informe a hipótese" aria-describedby="fc-ajuda fc-erro">
+        <p class="hint" id="fc-ajuda">Hipótese inicial: 47% (IPCC 2006, conforme conversão usada no explorador). Pode ser alterada; avalie sua pertinência ao compartimento.</p><p class="error" id="fc-erro"></p>
+        <fieldset id="opcoes-volume" hidden><legend>Hipótese para volume <span>opcional · Científico</span></legend>
+          <p class="hint">Preencha os três campos para estimar o volume de um material específico.</p>
+          <label for="material">Material considerado</label>
+          <input id="material" type="text" placeholder="Ex.: material definido por você" aria-describedby="material-erro"><p class="error" id="material-erro"></p>
+          <label for="fracao-material">Fração da biomassa seca correspondente <span>%</span></label>
+          <input id="fracao-material" inputmode="decimal" type="text" placeholder="Informe a hipótese" aria-describedby="fm-erro"><p class="error" id="fm-erro"></p>
+          <label for="densidade">Densidade do material <span>t de matéria seca/m³</span></label>
+          <input id="densidade" inputmode="decimal" type="text" placeholder="Informe a hipótese" aria-describedby="densidade-ajuda densidade-erro">
+          <p class="hint" id="densidade-ajuda">Massa seca por volume, coerente com o material e o estado definidos.</p><p class="error" id="densidade-erro"></p>
+        </fieldset>
+      </form>
+      <a class="btn ir-resultados" href="#resultados">Ver resultados ↓</a>
+    </aside>
+    <div class="conteudo">
+      <p class="eyebrow">Da massa à hipótese</p>
+      <h2>O que o carbono representa?</h2>
+      <p class="intro">Parta de uma massa de carbono e explore a biomassa seca correspondente. Um volume só é calculado sob uma hipótese explícita para parte dessa biomassa.</p>
+      <div class="kpis" id="resultados" aria-live="polite" aria-atomic="true">
+        <section class="card tile"><h3>Massa de carbono</h3><p class="value" id="resultado-carbono">—</p><p class="hint" id="origem-nota">Massa total · entrada manual</p></section>
+        <section class="card tile"><h3>Biomassa seca estimada</h3><p class="value" id="resultado-biomassa">—</p><p class="hint">Depende da fração de carbono informada</p></section>
+        <section class="card tile"><h3>Volume hipotético</h3><p class="value" id="resultado-volume">—</p><p class="hint" id="volume-nota">Aguardando hipótese de material, fração e densidade.</p></section>
+      </div>
+      <section class="card bloco" aria-labelledby="suposicoes-titulo"><h3 id="suposicoes-titulo">Suposições desta leitura</h3>
+        <p id="resumo-origem"></p><p id="resumo-fracao"></p><p id="resumo-volume"></p>
+        <p class="hint">Os parâmetros de volume são ajustados no modo Científico; continuam ativos ao retornar ao Padrão.</p>
+      </section>
+      <div class="note"><strong>Antes de interpretar:</strong> biomassa acima do solo pode incluir folhas, galhos e outros componentes. Ela não é toda madeira. O volume estimado não é volume comercial, estoque de madeira nem autorização de uso.</div>
+      <section class="card bloco" aria-labelledby="visual-titulo"><h3 id="visual-titulo">Veja as proporções</h3>
+        <p>Esquemas de massa e volume usam escalas separadas; não compare o comprimento entre os dois.</p>
+        <div class="visual"><h4>Composição da massa seca</h4>
+          <p class="hint" id="massa-escala">Aguardando massa de carbono e fração de carbono válidas.</p>
+          <div class="mass-bar" aria-hidden="true"><div id="massa-carbono-bar"></div><div id="massa-resto-bar"></div></div>
+          <p id="massa-descricao">Sem dados suficientes para representar a composição.</p>
+          <p class="hint">A faixa verde representa a participação da massa de carbono na biomassa seca, não um bloco físico de carbono puro. O restante é a diferença de massa, não uma identificação de materiais.</p>
+        </div>
+        <div class="visual"><h4>Quanto pesa a biomassa seca?</h4>
+          <p class="hint" id="peso-escala">Aguardando biomassa seca válida.</p>
+          <div class="bar-row"><span>Biomassa seca</span><div class="track" aria-hidden="true"><div id="peso-bar"></div></div></div>
+          <div class="bar-row"><span>Referência: 1 t</span><div class="track" aria-hidden="true"><div id="peso-referencia-bar"></div></div></div>
+          <p id="peso-descricao">Sem dados suficientes para comparar massas.</p>
+          <p class="hint">Referência fixa de massa, não um objeto ou equivalência ecológica. Escala independente da composição e do volume.</p>
+        </div>
+        <div class="visual"><h4>Volume do material hipotético</h4>
+          <p class="hint" id="volume-escala">Aguardando hipótese completa de volume.</p>
+          <div class="bar-row"><span>Material hipotético</span><div class="track" aria-hidden="true"><div id="volume-bar"></div></div></div>
+          <div class="bar-row"><span>Referência: 1 m³</span><div class="track" aria-hidden="true"><div id="referencia-bar"></div></div></div>
+          <p id="volume-descricao">Sem dados suficientes para comparar volumes.</p>
+          <p class="hint">A referência é uma unidade de volume, não um objeto real. O volume calculado não representa necessariamente o volume total do estoque de biomassa; isso depende das hipóteses de material, fração e densidade.</p>
+        </div>
+      </section>
+      <section class="card bloco"><h3>Como interpretar</h3>
+        <p>Carbono é apenas uma parte da massa seca. A estimativa de biomassa divide a massa de carbono pela fração de carbono, expressa como proporção.</p>
+        <p>Para o volume, aplica-se à biomassa seca a fração atribuída ao material informado; essa massa é dividida pela densidade informada. As hipóteses devem corresponder ao mesmo material e compartimento.</p>
+        <p>O resultado é uma aproximação dependente dos dados e das hipóteses, sem quantificação de incerteza. Não representa medição direta, biodiversidade, integridade ecológica ou potencial de extração.</p>
+      </section>
+      <section class="card bloco" id="cientifico" hidden><h3>Memória de cálculo</h3>
+        <p><code>carbono (t C) = densidade de carbono (t C/ha) × área declarada (ha)</code>, somente na opção de densidade e área.</p>
+        <p><code>biomassa seca (t) = carbono (t C) ÷ (fração de carbono / 100)</code></p>
+        <p><code>massa do material (t) = biomassa seca (t) × (fração do material / 100)</code></p>
+        <p><code>volume (m³) = massa do material (t) ÷ densidade (t de matéria seca/m³)</code></p>
+        <p>Fração de material entre 0% e 100%; densidade positiva. Zero é um valor válido de massa ou fração de material, diferente de campo vazio. Valores e hipóteses são informados pela pessoa usuária, sem fonte atribuída automaticamente.</p>
+      </section>
+      <noscript><p class="note">Ative o JavaScript para calcular os resultados.</p></noscript>
+    </div>
+  </main>
+  <footer class="wrap">Página exploratória · snapshot da sessão, quando recebido, não acompanha alterações posteriores no explorador.</footer>
+</body>
+</html>

@@ -151,6 +151,7 @@ footer { padding-block: 20px 40px; font-size: 0.8rem; color: var(--muted); }
     </div>
     <div class="top-actions">
       <span class="tag">MVP · versão de trabalho</span>
+      <a class="btn" href="./massa-volume/">Massa e volume (entrada manual)</a>
       <button type="button" class="btn" id="btn-tema" aria-pressed="false">◐ Tema escuro</button>
     </div>
   </div>
@@ -178,6 +179,13 @@ footer { padding-block: 20px 40px; font-size: 0.8rem; color: var(--muted); }
 
   <div class="conteudo">
     <div id="aviso"></div>
+    <section class="card bloco" aria-labelledby="transferencia-titulo">
+      <h3 id="transferencia-titulo">Enviar para massa e volume</h3>
+      <p class="sub">Escolha uma única fonte para o recorte atual. Referências usam o ano nominal; fontes não são somadas. O snapshot em sessionStorage é local e não autenticado; confira os dados no destino.</p>
+      <label class="pgrupo"><span class="flabel">Fonte para transferência</span><select id="transferencia-fonte"><option value="">Escolha uma fonte…</option></select></label>
+      <p class="pnota" id="transferencia-estado" role="status"></p>
+      <button class="btn" type="button" id="transferencia-enviar" disabled>Enviar para massa e volume</button>
+    </section>
     <div class="kpis" id="kpis"></div>
 
     <section class="card bloco">
@@ -370,6 +378,58 @@ function nomeRecorte() {
 function nomeCob() {
   if (S.cob.startsWith("c:")) return nomeCl(+S.cob.slice(2));
   return (COB_CHIPS.find(([v]) => v === S.cob) || [0, ""])[1];
+}
+
+// Contrato de transferência v1: valores numéricos sem arredondamento de apresentação.
+function criarSnapshotTransferencia(dados, estado, fonte, data) {
+  if (!fonte || !dados.fontes.includes(fonte)) return null;
+  if (!Array.isArray(dados.ufs) || !dados.ufs.length ||
+      dados.ufs.some((u) => typeof u !== "string" || !/^[A-Z]{2}$/.test(u)) ||
+      new Set(dados.ufs).size !== dados.ufs.length ||
+      (estado.uf !== null && !dados.ufs.includes(estado.uf))) return null;
+  const referencia = fonte.startsWith("ref_"), anos = dados.anos[fonte];
+  if (!Array.isArray(anos) || !anos.length) return null;
+  const ano = referencia ? anos[0] : estado.ano;
+  if (!Number.isInteger(ano) || !anos.includes(ano)) return null;
+  const unidade = dados.unidade[fonte];
+  if (unidade !== "AGB" && unidade !== "C") return null;
+  const indice = dados.fontes.indexOf(fonte);
+  const selecionadas = estado.linhas.filter((l) => l[0] === indice && l[1] === ano);
+  if (!selecionadas.length || selecionadas.some((l) =>
+    !Number.isInteger(l[2]) || !dados.ufs[l[2]] || (estado.uf !== null && dados.ufs[l[2]] !== estado.uf) ||
+    !Number.isFinite(l[5]) || l[5] < 0 || !Number.isFinite(l[6]) || l[6] < 0 ||
+    !Number.isFinite(l[7]) || l[7] < 0 || (l[6] === 0 && l[7] !== 0))) return null;
+  const areaClasse = selecionadas.reduce((s, l) => s + l[5], 0);
+  const areaPixel = selecionadas.reduce((s, l) => s + l[6], 0);
+  const estoque = selecionadas.reduce((s, l) => s + l[7], 0) * (unidade === "AGB" ? 0.47 : 1);
+  if (!Number.isFinite(areaClasse) || !Number.isFinite(areaPixel) || areaPixel <= 0 || areaPixel > areaClasse ||
+      !Number.isFinite(estoque) || estoque < 0 || !Number.isFinite(estoque / areaPixel)) return null;
+  return {
+    versao: 1, tipo: "carboncal-biomassa-massa-volume",
+    autenticado: false, data: data,
+    fonte: { id: fonte, nome: estado.nomeFonte, tipo: referencia ? "referencia" : "gt", unidadeOriginal: unidade, fatorCarbono: unidade === "AGB" ? 0.47 : 1 },
+    ano: ano, anoSelecionado: estado.ano,
+    recorte: { bioma: estado.bioma, uf: estado.uf, cobertura: estado.cobertura },
+    coberturaGeografica: { ufsCadastradas: [...dados.ufs], ufsComPixel: dados.ufs.filter((u, i) => selecionadas.some((l) => l[2] === i && l[6] > 0)) },
+    areas: { classe: areaClasse, comPixel: areaPixel, unidade: "ha" },
+    carbono: { estoque: estoque, densidade: estoque / areaPixel, unidadeEstoque: "t C", unidadeDensidade: "t C/ha", compartimento: "biomassa viva acima do solo" }
+  };
+}
+function snapshotAtual(fonte) {
+  return criarSnapshotTransferencia(D, {
+    linhas: linhas(), ano: S.ano, nomeFonte: NOME_F[fonte] || fonte,
+    bioma: S.bioma === "" ? null : D.biomas[+S.bioma],
+    uf: S.uf === "" ? null : D.ufs[+S.uf],
+    cobertura: { codigo: S.cob, nome: nomeCob() }
+  }, fonte, new Date().toISOString());
+}
+function atualizarTransferencia() {
+  const fonte = document.getElementById("transferencia-fonte").value;
+  const snapshot = snapshotAtual(fonte);
+  document.getElementById("transferencia-enviar").disabled = !snapshot;
+  document.getElementById("transferencia-estado").textContent = !fonte ? "Escolha uma fonte." : !snapshot
+    ? "Sem valores válidos para esta fonte e recorte no ano aplicável; não é possível enviar."
+    : `${snapshot.fonte.nome} · ${snapshot.ano} · ${massaTxt(snapshot.carbono.estoque)} · área com pixel ${area(snapshot.areas.comPixel)}.`;
 }
 
 // ---------- gráficos ----------
@@ -627,6 +687,7 @@ function render() {
   document.getElementById("f-ano-val").textContent = S.ano;
   document.getElementById("titulo-recorte").textContent = nomeRecorte();
   A = agregar();
+  atualizarTransferencia();
   // chips de fonte sem pixel no recorte ficam desativados
   document.querySelectorAll("#f-gt .chip, #f-ref .chip").forEach((b) => { const sem = A.semPixel.includes(b.dataset.v); b.disabled = sem; b.title = sem ? "Sem pixel neste recorte" : `${DESC_F[b.dataset.v] || b.dataset.v} · clique para mostrar ou esconder`; });
   document.getElementById("ref-nota").textContent = A.REF.length ? "Pontos no ano nominal; forma identifica a referência." : "Nenhuma referência com pixel neste recorte.";
@@ -711,6 +772,19 @@ bt.onclick = () => { const escuro = root.dataset.theme !== "dark"; root.dataset.
 
 (async () => {
   if (!D) D = await (await fetch("dados.json")).json();
+  const seletor = document.getElementById("transferencia-fonte");
+  seletor.innerHTML += D.fontes.map((f) => `<option value="${esc(f)}">${esc(NOME_F[f] || f)}${ehRef(f) ? ` · ${esc(D.anos[f][0])}` : ""}</option>`).join("");
+  seletor.onchange = atualizarTransferencia;
+  document.getElementById("transferencia-enviar").onclick = () => {
+    const snapshot = snapshotAtual(seletor.value);
+    if (!snapshot) { atualizarTransferencia(); return; }
+    try {
+      sessionStorage.setItem("carboncal:biomassa-massa-volume:v1", JSON.stringify(snapshot));
+      window.location.href = "./massa-volume/";
+    } catch (e) {
+      document.getElementById("transferencia-estado").textContent = "Não foi possível salvar o snapshot nesta sessão; nenhum dado foi enviado.";
+    }
+  };
   montarFiltros();
   render();
 })();

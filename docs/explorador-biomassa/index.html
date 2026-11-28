@@ -230,11 +230,11 @@ footer { padding-block: 20px 40px; font-size: 0.8rem; color: var(--muted); }
       <dl>
         <dt>Predição Cerrado</dt><dd><code>projects/ee-redd-brazil/assets/AGB_IFN_CERRADO_sdarv_v1</code>: coleção de 9 tiles × 2013–2025, 30 m (EPSG:5880), AGB em Mg/ha a partir do Inventário Florestal Nacional (IFN), com IC 95% (<code>ic_inf</code>, <code>ic_sup</code>). Só tem valor sobre formação florestal e savânica.</dd>
         <dt>ESA CCI Biomass</dt><dd><code>…/esa_cci_agb_essay/agb_stack_esa_cci_2007_2022</code>: anos 2007, 2010 e 2015–2022, ~100 m, Mg/ha inteiro. Pixel com AGB 0 vem sem dado.</dd>
-        <dt>Desvio padrão ESA</dt><dd><code>…/agb_sd_stack_esa_cci_2007_2022</code>: mesmos anos; somado só onde há AGB. A faixa mostrada é Σ AGB ± Σ desvio.</dd>
+        <dt>Desvio padrão ESA</dt><dd><code>…/agb_sd_stack_esa_cci_2007_2022</code>: mesmos anos. Não entra nesta prévia: a faixa da ESA aparece como indisponível, nunca como zero.</dd>
         <dt>Agricultura</dt><dd><code>projects/ee-ipam/assets/MAPBIOMAS/CARBON/AGRICULTURE/C_agriculture_c11_2013_2025</code>: carbono na biomassa da agricultura (t C/ha), 2013–2025, 30 m. Só tem valor nas classes agrícolas da Col. 11 (lavouras e silvicultura); pastagem fica de fora.</dd>
         <dt>Pastagem e campos (GPP)</dt><dd>Fórmula do script do GT (tema CAMPESTRE-CARBONO), calculada nesta análise: GPP anual do Global Pasture Watch (<code>ggpp-30m/v1-1/ugpp_m</code>, gC/m² × 0,01 = t C/ha/ano) × fator da classe × 30/365 (estoque em pé de 30 dias). Fatores: pastagem 0,50; formação campestre 0,50 em RS/SC e 0,86 no resto; campo alagado 0,91. Mostrado em duas fontes: pastagem (classe 15) e campos nativos (classes 12 e 11). Sobrepõe-se às outras fontes onde elas também têm valor nessas classes; as somas não devem ser empilhadas.</dd>
         <dt>Referências</dt><dd>Mapas do mesmo compartimento (vivo acima do solo), do catálogo <code>projects/ee-ipam/assets/CCAL/DATASETS/Biomass_ref_maps/</code> e <code>…/CCAL/public/qcn/</code>: Zimbres et al. 2021 (AGB, ano nominal 2018), Baccini (AGB, 2000), Avitabile (AGB, 2008), Saatchi 2011 (AGB, 2000), TCN (carbono, 2002), QCN (carbono, 2016) e QCN-r (carbono, 1985). Cada uma é cruzada com a Col. 11 do seu ano nominal; o ano é aproximado. Ficam de fora mapas que incluem biomassa abaixo do solo.</dd>
-        <dt>Cobertura</dt><dd>MapBiomas Col. 11 do mesmo ano (<code>classification_AAAA</code>). A soma é feita na grade da Col. 11; o pixel de fontes mais grossas se repete nos pixels finos que caem nele.</dd>
+        <dt>Cobertura</dt><dd>MapBiomas Col. 11 do mesmo ano (<code>classification_AAAA</code>). <b>Nesta prévia, as somas são feitas a 500 m, sem máscara de bioma</b> (no DF, cerca de 1% da soma a 30 m); a divisão por classe é aproximada nessa escala. A rodada na grade nativa de cada fonte (ESA 100 m; demais 30 m) vai substituí-las.</dd>
         <dt>Limites</dt><dd>UFs IBGE 2025 e biomas IBGE (250 mil). “Fora” = área da UF sem bioma no limite.</dd>
         <dt>Unidade e compartimento</dt><dd>Tudo em carbono na biomassa viva acima do solo (t C e t C/ha). Fontes em biomassa seca (predição Cerrado, ESA, Zimbres, Baccini, Avitabile, Saatchi) são convertidas com C = 0,47 × AGB (IPCC 2006); agricultura, pastagem/campos, TCN e QCN já vêm em carbono. Ficam de fora biomassa abaixo do solo, madeira morta, serrapilheira e solo. 1 t C = 3,67 t CO₂.</dd>
         <dt>Densidade</dt><dd>Σ estoque ÷ Σ área do recorte, nunca média de médias. “Área com pixel” divide só pela área que tem valor na fonte; “área da classe” divide pela área toda da classe (equivale a tratar falta de pixel como zero).</dd>
@@ -552,7 +552,7 @@ function renderMultiplos() {
   const xmin = Math.min(...anos), xmax = Math.max(...anos);
   el.innerHTML = fs.length ? fs.map((f) => {
     const an = D.anos[f], faixa = an.length === an.at(-1) - an[0] + 1 ? `${an[0]}–${an.at(-1)}` : an.join(", ").replace("2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022", "2015–2022");
-    return `<div class="mini" style="--c:var(--s-${f})"><div class="mini-head"><div><h4>${esc(NOME_F[f])}</h4><p class="sub">${esc(DESC_F[f])} · ${faixa}${FAIXA_F[f] ? " · faixa: " + FAIXA_F[f] : ""}</p></div><div class="dl">${dlHtml("c-m-" + f)}</div></div>
+    return `<div class="mini" style="--c:var(--s-${f})"><div class="mini-head"><div><h4>${esc(NOME_F[f])}</h4><p class="sub">${esc(DESC_F[f])} · ${faixa}${FAIXA_F[f] ? " · faixa: " + FAIXA_F[f] + (Object.values(A.porAno[f] || {}).some(temIC) ? "" : " (indisponível)") : ""}</p></div><div class="dl">${dlHtml("c-m-" + f)}</div></div>
       <div class="chart"><canvas id="c-m-${f}" role="img" aria-label="${esc(NOME_F[f])}: série temporal"></canvas></div></div>`;
   }).join("") : `<p class="sub">Nenhuma fonte do GT visível neste recorte.</p>`;
   fs.forEach((f) => grafico(cartaoMini(f, xmin, xmax)));
@@ -560,7 +560,7 @@ function renderMultiplos() {
   document.getElementById("s-mult").textContent = (S.ser === "dens"
     ? "Densidade = Σ carbono ÷ Σ área com pixel da fonte. "
     : "Soma do carbono no recorte; cada gráfico tem sua própria escala. ")
-    + "Faixas: predição Cerrado = envelope do IC 95%; ESA = ± 1 desvio padrão (ambas supõem erros totalmente correlacionados). Ponto maior e linha pontilhada = ano escolhido.";
+    + "Faixas: predição Cerrado = envelope do IC 95%; ESA = ± 1 desvio padrão, quando houver (ambas supõem erros totalmente correlacionados; sem dado, a faixa fica indisponível, nunca zero). Ponto maior e linha pontilhada = ano escolhido.";
 }
 
 function cartaoComp() {
@@ -678,7 +678,7 @@ function kpis() {
     if (!A.tem[f] || !t) return `<div class="card tile" style="--c:var(--s-${f})"><div class="label">${NOME_F[f]} · ${S.ano}</div><div class="value">—</div><div class="tnote">sem dado neste ano</div></div>`;
     const [v, u] = massa(t.b * k);
     const d = t.a ? t.b * k / t.a : NaN, dc = t.ac ? t.b * k / t.ac : NaN;
-    const fx = FAIXA_F[f] && temIC(t) ? `<br>${FAIXA_F[f]}: ${massaTxt(t.i * k)} a ${massaTxt(t.s * k)}` : "";
+    const fx = !FAIXA_F[f] ? "" : temIC(t) ? `<br>${FAIXA_F[f]}: ${massaTxt(t.i * k)} a ${massaTxt(t.s * k)}` : `<br>${FAIXA_F[f]}: indisponível`;
     return `<div class="card tile" style="--c:var(--s-${f})"><div class="label">${NOME_F[f]} · ${S.ano}</div><div class="value">${v}<small>${u}</small></div>
       <div class="tnote"><b>${isFinite(d) ? f1.format(d) : "—"} ${DENS}</b> em ${area(t.a)} com pixel · ${isFinite(dc) ? f1.format(dc) : "—"} ${DENS} na área toda (${area(t.ac)})${fx}</div></div>`;
   };

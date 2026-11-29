@@ -155,6 +155,24 @@ tr.tot td { font-weight: 700; border-top: 1.5px solid var(--ink); }
 .method dl { display: grid; grid-template-columns: minmax(140px, 220px) minmax(0, 1fr); gap: 8px 16px; margin: 0; font-size: 0.9rem; }
 .method dt { font-weight: 700; } .method dd { margin: 0; color: var(--ink-2); }
 @media (max-width: 640px) { .method dl { grid-template-columns: minmax(0, 1fr); } }
+.faixa-t { font: 700 0.74rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 22px 0 10px; display: flex; gap: 10px; align-items: center; }
+.faixa-t:first-child { margin-top: 0; }
+.faixa-t::after { content: ""; flex: 1; height: 1px; background: var(--axis); }
+.faixa-t b { color: var(--ink); font-weight: 700; letter-spacing: 0.04em; }
+.cards-f { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); margin-bottom: 8px; }
+.cf { background: var(--surface); border: 1px solid var(--ring); border-left: 4px solid var(--c); border-radius: 10px; padding: 9px 12px; cursor: pointer; text-align: left; font: inherit; color: inherit; box-shadow: var(--shadow); }
+.cf:hover { border-color: var(--muted); }
+.cf[aria-pressed="true"] { outline: 2px solid var(--accent); }
+.cf .n { font-weight: 700; font-size: 0.84rem; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.cf .v { font: 700 1.2rem var(--ppt); margin-top: 3px; font-variant-numeric: tabular-nums; }
+.cf .v small { font-size: 0.75rem; margin-left: 3px; }
+.cf .s { font-size: 0.74rem; color: var(--muted); }
+.chip-grupo { width: 100%; font: 600 0.6rem var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
+.selo { font: 600 0.6rem var(--mono); padding: 1px 5px; border-radius: 5px; background: var(--paper-2); color: var(--ink-2); letter-spacing: 0.02em; }
+.chip[aria-pressed="true"] .selo { background: rgba(255,255,255,0.25); color: inherit; }
+tr.grp td { font-weight: 700; background: var(--paper-2); }
+.pg-tit { font: 700 1.2rem/1.3 var(--ppt); margin: 0 0 12px; letter-spacing: 0; }
+.pg-tit #titulo-recorte { color: var(--accent); }
 .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--page); padding: 8px 14px; border-radius: 8px; font-size: 0.85rem; z-index: 50; }
 footer { padding-block: 20px 40px; font-size: 0.8rem; color: var(--muted); }
 </style>
@@ -162,26 +180,8 @@ footer { padding-block: 20px 40px; font-size: 0.8rem; color: var(--muted); }
 <body>
 <div class="tema-claro" id="probe-claro" hidden></div><div class="tema-escuro" id="probe-escuro" hidden></div>
 <div class="tip" id="tip" role="tooltip"></div>
-<div class="oficial">Página <b>não oficial e exploratória</b> do GT Carbono do MapBiomas. Números preliminares, sujeitos a revisão.</div>
-<header class="topbar">
-  <div class="wrap topbar-inner">
-    <div class="brand">
-      <svg class="mosaico" viewBox="0 0 52 37" aria-hidden="true"><g id="mos"></g></svg>
-      <span class="wm" aria-label="MapBiomas Carbono"><span class="l1">MAP<b>BIOMAS</b></span><span class="l2">[CARBONO]</span></span>
-      <div class="brand-txt">
-        <h1><span id="titulo-pagina">Carbono na biomassa acima do solo</span> · <span id="titulo-recorte">Cerrado</span></h1>
-        <p id="subtitulo">Mapa integrado, fontes do GT Carbono e referências, por bioma, estado e cobertura (Col. 11), em t C/ha</p>
-      </div>
-    </div>
-    <nav class="top-actions" aria-label="Páginas">
-      <a class="btn" id="nav-exp" href="#">Explorador</a>
-      <a class="btn" id="nav-comp" href="#">Comparação</a>
-      <a class="btn" id="nav-herb" href="#">Herbáceas</a>
-      <a class="btn" id="nav-mv" href="#">Massa e volume</a>
-      <button type="button" class="btn" id="btn-tema" aria-pressed="false">◐ Tema escuro</button>
-    </nav>
-  </div>
-</header>
+<div id="mb-topo"></div>
+<script src="../topo.js" data-pagina="comparacao"></script>
 
 <main class="wrap layout">
   <aside class="painel" aria-label="Filtros">
@@ -272,6 +272,22 @@ const nomeF = (f) => (FM[f] || { nome: f }).nome;
 const tipoF = (f) => (FM[f] || { tipo: f.startsWith("ref_") ? "ref" : "gt" }).tipo;
 const fator = (f) => ((D.unidade || {})[f] === "C" ? 1 : FC);
 const ehPonto = (f) => !!(FM[f] && FM[f].forma);   // referência de um só ano/sem série: ponto com forma
+// referências que também entram no integrado como provisórias (onde falta entrega do GT)
+["esa", "ref_esa_v6", "ref_ifn_eba_2024"].forEach((f) => (FM[f].provis = true));
+// versões do integrado: "integrado" (alfa v0_1, nome antigo) ou "integrado_<etapa>_v<M>_<m>"; alfa < beta < final
+const ehIntegrado = (f) => f === "integrado" || f.startsWith("integrado_");
+const chaveVersao = (f) => { const m = /(alfa|beta|final)?_?v(\d+)_(\d+)/.exec(f) || []; return [{ alfa: 0, beta: 1, final: 2 }[m[1]] ?? 0, +m[2] || 0, +m[3] || 0]; };
+const cmpVersao = (a, b) => { const x = chaveVersao(a), y = chaveVersao(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; };
+let INTEGRADOS = [], MAIS_RECENTE = "";
+// grupos (decisão do usuário, 29/11): integrado · dados de entrada (o que o GT produz) · referências bibliográficas (terceiros)
+const GRUPOS_F = [["integrado", "Integrado"], ["entrada", "Dados de entrada (GT)"], ["ref", "Referências bibliográficas"]];
+const grupoF = (f) => (ehIntegrado(f) ? "integrado" : tipoF(f) === "ref" ? "ref" : "entrada");
+function registrarFontes() {
+  D.fontes.forEach((f) => { if (!FM[f] && ehIntegrado(f)) { const v = f.replace(/^integrado_?/, "").replace(/_v(\d+)_(\d+)$/, " v$1_$2");
+    FM[f] = { nome: "Integrado " + (v || "alfa v0_1"), desc: "Mapa integrado MapBiomas Carbono (30 m)", tipo: "integrado", mapa: IDX && IDX[f] ? f : f === "integrado_alfa_v0_1" ? "integrado" : f }; } });
+  INTEGRADOS = D.fontes.filter(ehIntegrado).sort(cmpVersao); MAIS_RECENTE = INTEGRADOS.at(-1) || "";
+}
+const anoUsado = (f) => { const an = D.anos[f] || []; return an.includes(S.ano) ? S.ano : anoMaisProximo(an, S.ano); };
 const GLIFO = {
   circle: ["M6 1.5a4.5 4.5 0 1 0 0.01 0Z", 0], triangle: ["M6 1.2L11 10.3H1Z", 0], rect: ["M1.8 1.8H10.2V10.2H1.8Z", 0], rectRot: ["M6 0.6L11.4 6L6 11.4L0.6 6Z", 0],
   star: ["M6 0.8V11.2M0.8 6H11.2M2.3 2.3L9.7 9.7M9.7 2.3L2.3 9.7", 1], crossRot: ["M1.8 1.8L10.2 10.2M10.2 1.8L1.8 10.2", 1],
@@ -342,6 +358,12 @@ function chips(el, itens, atual, aoMudar) {
   el.innerHTML = itens.map(([v, t, dis, tit]) => `<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="${v === atual}" ${dis ? "disabled" : ""} ${tit ? `title="${esc(tit)}"` : ""}>${t}</button>`).join("");
   el.onclick = (e) => { const b = e.target.closest("button"); if (!b || b.disabled) return; aoMudar(b.dataset.v); };
 }
+function chipsGrupos(el, fontes, atual, desativada, aoMudar) {
+  el.innerHTML = GRUPOS_F.map(([g, t]) => { const fs = fontes.filter((f) => grupoF(f) === g); if (!fs.length) return "";
+    return `<span class="chip-grupo">${t}</span>` + fs.map((f) => `<button type="button" class="chip" data-v="${esc(f)}" aria-pressed="${f === atual}" ${desativada(f) ? "disabled" : ""}
+      title="${esc(desativada(f) ? "sem pixel neste recorte" : (FM[f] && FM[f].desc) || "")}${FM[f] && FM[f].provis ? " · também usada como entrada provisória no integrado" : ""}">${marca(f)}${esc(nomeF(f))}${ehPonto(f) ? ` · ${D.anos[f][0]}` : ""}${f === MAIS_RECENTE ? ' <span class="selo">mais recente</span>' : ""}${FM[f] && FM[f].provis ? ' <span class="selo">prov.</span>' : ""}</button>`).join(""); }).join("");
+  el.onclick = (e) => { const b = e.target.closest("button"); if (!b || b.disabled) return; aoMudar(b.dataset.v); };
+}
 function segHtml(id, itens, atual) { return `<div class="seg" data-seg="${id}">${itens.map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${v === atual}">${t}</button>`).join("")}</div>`; }
 document.addEventListener("click", (e) => {
   const b = e.target.closest(".seg[data-seg] button"); if (!b) return;
@@ -350,7 +372,7 @@ document.addEventListener("click", (e) => {
 const glifo = (f, cor) => { const [d, linha] = GLIFO[FM[f].forma] || GLIFO.circle; return `<svg class="glifo" viewBox="0 0 12 12" aria-hidden="true"><path d="${d}" ${linha ? `fill="none" stroke="${cor}" stroke-width="1.6"` : `fill="${cor}"`}/></svg>`; };
 function marca(f) {
   if (ehPonto(f)) return glifo(f, "var(--ink-2)");
-  if (tipoF(f) === "integrado") return `<i class="sw" style="background:var(--ink)"></i>`;
+  if (tipoF(f) === "integrado") return `<i class="sw" style="background:var(--ink);opacity:${!MAIS_RECENTE || f === MAIS_RECENTE ? 1 : 0.4}"></i>`;
   const v = `var(--s-${FM[f] && FM[f].cor})`;
   return FM[f] && FM[f].traco ? `<i class="sw traco" style="--c:${v}"></i>` : `<i class="sw" style="background:${v}"></i>`;
 }
@@ -508,14 +530,18 @@ function porNo(f, ano, L) {
 }
 function porRegiao(f, ano, det) {
   const o = {};
-  linhasRecorte([f]).forEach((l) => { if (l[1] !== ano) return; const k = det === "uf" ? l[2] : l[3];
-    const x = (o[k] ??= Object.assign(vazio(), { k, bio: {} })); acum(x, l); x.bio[l[3]] = (x.bio[l[3]] || 0) + l[5]; });
+  linhasRecorte([f]).forEach((l) => { if (l[1] !== ano) return; const n = det === "cob" ? noC(l[4], S.nivel) : null, k = n ? n.k : det === "uf" ? l[2] : l[3];
+    const x = (o[k] ??= Object.assign(vazio(), { k, bio: {}, no: n })); acum(x, l); x.bio[l[3]] = (x.bio[l[3]] || 0) + l[5]; });
   return Object.values(o).map((x) => {
+    if (det === "cob") return Object.assign(x, { nome: x.no.nome, cor: x.no.cor });
     const bDom = +Object.entries(x.bio).sort((a, b) => b[1] - a[1])[0][0];
     return Object.assign(x, { nome: det === "uf" ? D.ufs[x.k] : D.biomas[x.k] === "fora" ? "Fora dos biomas" : D.biomas[x.k], cor: COR_BIOMA[det === "uf" ? bDom : x.k] });
   });
 }
 // automático: Brasil → biomas; um bioma → estados; um estado → biomas dentro dele
+const DET_OPC = [["auto", "Automático"], ["bioma", "Bioma"], ["uf", "Estado"], ["cob", "Cobertura"]];
+const nomeDet = (d) => (d === "uf" ? "estado" : d === "cob" ? `cobertura (nível ${S.nivel})` : "bioma");
+const corDet = (d) => (d === "uf" ? "bioma predominante" : d === "cob" ? "cobertura" : "bioma");
 const detAuto = (d) => (d !== "auto" ? d : S.uf !== "" ? "bioma" : S.bioma !== "" ? "uf" : "bioma");
 const dens = (t, f) => (t.a > 0 ? t.b * fator(f) / t.a : null);
 function valorUn(t, f, un) { return un === "area" ? t.ac : un === "estoque" ? t.b * fator(f) : dens(t, f); }
@@ -531,11 +557,14 @@ function temPixelRecorte(f) { return linhasRecorte([f]).some((l) => l[6] > 0); }
 // Explorador
 // =====================================================================
 function htmlExplorador() {
-  return `<div id="aviso"></div>
-  <div class="abas" role="tablist">${[["geral", "Visão geral"], ["cobertura", "Por cobertura"], ["regioes", "Por região"], ["fontes", "Fontes"], ["metodo", "Método"]]
+  return `<h1 class="pg-tit"><span id="titulo-pagina">Carbono na biomassa acima do solo</span> · <span id="titulo-recorte"></span></h1><div id="aviso"></div>
+  <div class="abas" role="tablist">${[["geral", "Visão geral"], ["cobertura", "Por cobertura"], ["regioes", "Por recorte"], ["fontes", "Fontes"], ["metodo", "Método"]]
     .map(([v, t]) => `<button type="button" role="tab" data-aba="${v}" aria-selected="${v === S.aba}">${t}</button>`).join("")}</div>
-  <div class="aba" data-aba="geral"><div class="kpis" id="kpis"></div>
-    <div class="grid2 mapa"><div id="card-mapa"></div><div id="card-serie"></div></div><div id="card-pares"></div></div>
+  <div class="aba" data-aba="geral"><h2 class="faixa-t" id="faixa-foco"></h2><div class="kpis" id="kpis"></div>
+    <div class="grid2 mapa"><div id="card-mapa"></div><div id="card-serie"></div></div>
+    <h2 class="faixa-t">Dados de entrada (GT)</h2><div class="cards-f" id="cards-entrada"></div>
+    <h2 class="faixa-t">Referências bibliográficas</h2><div class="cards-f" id="cards-ref"></div>
+    <h2 class="faixa-t">Tudo junto</h2><div id="card-tudo"></div><div id="card-tudo-tab"></div><div id="card-pares"></div></div>
   <div class="aba" data-aba="cobertura"><div id="card-cob"></div><div id="card-comp"></div><div id="card-tabcob"></div></div>
   <div class="aba" data-aba="regioes"><div id="card-reg"></div><div id="card-tabreg"></div></div>
   <div class="aba" data-aba="fontes"><div id="card-mult"></div><div id="card-dot"></div></div>
@@ -550,9 +579,11 @@ function renderExplorador() {
   if (t && temAno) {
     const c = t.b * fator(f), c0 = t0.b * fator(f), d = dens(t, f), d0 = dens(t0, f);
     const [v, u] = massa(c);
+    const iv = INTEGRADOS.indexOf(f), ant = iv > 0 ? INTEGRADOS[iv - 1] : null, ta2 = ant ? serieAnual(ant)[S.ano] : null;
+    const vsAnt = ta2 ? `<div class="delta">${sinal(ta2.b ? 100 * (c - ta2.b * fator(ant)) / (ta2.b * fator(ant)) : 0, (x) => f1.format(x))}% vs ${esc(nomeF(ant).replace("Integrado ", ""))}</div>` : "";
     $("kpis").innerHTML = `
-      <div class="card kpi"><div class="label">Carbono acima do solo · ${S.ano}</div><div class="value">${v}<small>${u}</small></div>
-        <div class="delta">${anos[0] < S.ano ? `${sinal(c - c0, massaTxt)} (${sinal(c0 ? 100 * (c - c0) / c0 : 0, (x) => f1.format(x))}%) desde ${anos[0]}` : "primeiro ano da série"}</div></div>
+      <div class="card kpi"><div class="label">Carbono acima do solo · ${S.ano}${f === MAIS_RECENTE ? ' <span class="selo">mais recente</span>' : ""}</div><div class="value">${v}<small>${u}</small></div>
+        ${vsAnt}<div class="delta">${anos[0] < S.ano ? `${sinal(c - c0, massaTxt)} (${sinal(c0 ? 100 * (c - c0) / c0 : 0, (x) => f1.format(x))}%) desde ${anos[0]}` : "primeiro ano da série"}</div></div>
       <div class="card kpi"><div class="label">Densidade média · ${S.ano}</div><div class="value">${d == null ? "—" : f1.format(d)}<small>t C/ha</small></div>
         <div class="delta">${d0 != null && anos[0] < S.ano ? `${f1.format(d0)} t C/ha em ${anos[0]}` : "Σ carbono ÷ área com pixel"}</div></div>
       <div class="card kpi"><div class="label">Área com dado · ${S.ano}</div><div class="value">${area(t.a).replace(/^([\d.,]+) (.+)$/, "$1<small>$2</small>")}</div>
@@ -567,24 +598,44 @@ function renderExplorador() {
   CARTOES["c-serie"] = { tipo: "chart", titulo: `${nomeF(f)} no tempo`, unidade: unS === "dens" ? DENS : "t C", metodo: unS === "dens" ? "Σ carbono ÷ Σ área com pixel" : "Σ carbono no recorte",
     legenda: () => [f], csv: () => [["ano", "carbono_t", "faixa_inf_t", "faixa_sup_t", "area_com_pixel_ha", "area_classe_ha", "densidade_t_C_ha"],
       ...anos.map((a) => { const x = sa[a], k = fator(f); return [a, x.b * k, x.i ? x.i * k : null, x.s ? x.s * k : null, x.a, x.ac, dens(x, f)]; })],
-    cfg: (T) => cfgSerie(f, sa, anos, unS, T) };
+    cfg: (T) => cfgSerie(f, sa, anos, unS, T, ehIntegrado(f) ? INTEGRADOS.filter((x) => x !== f).map((x) => (div) => {
+      const s2 = serieAnual(x), an2 = Object.keys(s2).map(Number).sort((a, b) => a - b), cz = alfa(T.ink, 0.35);
+      return Object.assign(dsLinha(x, T, an2.map((a) => ({ x: a, y: unS === "dens" ? dens(s2[a], x) : s2[a].b * fator(x) / div }))),
+        { borderColor: cz, backgroundColor: cz, borderWidth: 1.5, pointRadius: 0, segment: { borderDash: () => [5, 4] } }); }) : []) };
   $("card-serie").innerHTML = cardHtml("c-serie", `${nomeF(f)} no tempo`, `${esc(nomeRecorte())} · ${esc(nomeCob())}. ${FM[f] && FM[f].faixa ? "Faixa: " + FM[f].faixa + "." : ""} Linha pontilhada = ano escolhido.`,
-    segHtml("unSerie", [["estoque", "Toneladas"], ["dens", "t C/ha"]], unS), `<div class="chart"><canvas id="c-serie" role="img" aria-label="Série temporal"></canvas></div>`, { cls: "" });
+    segHtml("unSerie", [["estoque", "Toneladas"], ["dens", "t C/ha"]], unS), `${ehIntegrado(f) && INTEGRADOS.length > 1 ? `<div class="legend"><span><i class="sw" style="background:var(--ink)"></i>${esc(nomeF(f))}</span><span><i class="sw traco" style="--c:var(--muted)"></i>versões anteriores</span></div>` : ""}<div class="chart"><canvas id="c-serie" role="img" aria-label="Série temporal"></canvas></div>`, { cls: "" });
   grafico("c-serie");
+
+  // ---- faixa do foco, cartões das entradas e das referências
+  $("faixa-foco").innerHTML = ehIntegrado(f) ? `Integrado · <b>${esc(nomeF(f).replace("Integrado ", ""))}</b>${f === MAIS_RECENTE ? " (mais recente)" : ""}${INTEGRADOS.length > 1 ? ` · versões: ${INTEGRADOS.map((x) => esc(nomeF(x).replace("Integrado ", ""))).join(", ")}` : ""}`
+    : `Em foco · ${GRUPOS_F.find((g) => g[0] === grupoF(f))[1]}: <b>${esc(nomeF(f))}</b>${INTEGRADOS.length ? "" : " · integrado em processamento"}`;
+  const tFoco = sa[S.ano], dFoco = tFoco ? dens(tFoco, f) : null;
+  const cartaoF = (x) => {
+    const a = anoUsado(x), t2 = serieAnual(x)[a], d2 = t2 ? dens(t2, x) : null;
+    const cor = tipoF(x) === "integrado" ? "var(--ink)" : FM[x] && FM[x].cor ? `var(--s-${FM[x].cor})` : "var(--ink-2)";
+    return `<button type="button" class="cf" data-foco="${x}" aria-pressed="${x === f}" style="--c:${cor}" title="Pôr em foco">
+      <div class="n">${marca(x)}${esc(nomeF(x))}${FM[x] && FM[x].provis ? ' <span class="selo" title="também usada como entrada provisória no integrado">entrada provisória</span>' : ""}</div>
+      <div class="v">${t2 ? massa(t2.b * fator(x))[0] + `<small>${massa(t2.b * fator(x))[1]}</small>` : "—"}</div>
+      <div class="s">${a}${a !== S.ano ? " (ano mais próximo)" : ""} · ${d2 == null ? "—" : f1.format(d2) + " t C/ha"}${d2 != null && dFoco && x !== f ? ` · ${sinal(100 * (d2 - dFoco) / dFoco, (y) => f0.format(y))}% vs foco` : ""}</div></button>`;
+  };
+  const comPix = FONTES.filter(temPixelRecorte);
+  ["entrada", "ref"].forEach((g) => { const fs = comPix.filter((x) => grupoF(x) === g);
+    $(g === "ref" ? "cards-ref" : "cards-entrada").innerHTML = fs.length ? fs.map(cartaoF).join("") : `<p class="pnota">Nenhuma fonte deste grupo com pixel neste recorte${g === "ref" ? " (estatísticas das referências em processamento)" : ""}.</p>`; });
+  renderTudoJunto(f, comPix);
 
   // carbono (%) × área (%) por bioma/estado
   const det = detAuto(S.det), regs = porRegiao(f, S.ano, det).filter((r) => r.ac > 0);
   const tb = regs.reduce((s, r) => s + r.b * fator(f), 0), ta = regs.reduce((s, r) => s + r.ac, 0);
   const linhasP = regs.sort((a, b) => b.b - a.b).map((r) => { const c = r.b * fator(f), d = dens(r, f);
     return { nome: r.nome, cor: r.cor, a: { v: tb ? 100 * c / tb : 0, txt: `${pct(tb ? 100 * c / tb : 0)} (${massaTxt(c)}${d != null ? " · " + f1.format(d) + " t/ha" : ""})` }, b: { v: ta ? 100 * r.ac / ta : 0, txt: `${pct(ta ? 100 * r.ac / ta : 0)} (${area(r.ac)})` } }; });
-  const titP = `Carbono (%) × Área (%) por ${det === "uf" ? "estado" : "bioma"} · ${S.ano}`;
+  const titP = `Carbono (%) × Área (%) por ${nomeDet(det)} · ${S.ano}`;
   CARTOES["c-pares"] = { tipo: "canvas", titulo: titP, unidade: "% do total do recorte", metodo: `${nomeF(f)}; área = área das classes escolhidas`,
-    legenda: () => [{ nome: `% do carbono (${massaTxt(tb)}) — cor do ${det === "uf" ? "bioma predominante" : "bioma"}`, cor: (linhasP[0] || {}).cor || "#1f8d49" }, { nome: `% da área (${area(ta)})`, hach: true }],
+    legenda: () => [{ nome: `% do carbono (${massaTxt(tb)}) — cor do ${corDet(det)}`, cor: (linhasP[0] || {}).cor || "#1f8d49" }, { nome: `% da área (${area(ta)})`, hach: true }],
     spec: () => ({ tipo: "pares", linhas: linhasP, eixo: "Participação no total do recorte (%)", rot: { a: "carbono", b: "área" } }),
     csv: () => [[det, "carbono_t", "pct_carbono", "area_ha", "pct_area", "densidade_t_C_ha"], ...regs.map((r) => [r.nome, r.b * fator(f), tb ? 100 * r.b * fator(f) / tb : null, r.ac, ta ? 100 * r.ac / ta : null, dens(r, f)])] };
   $("card-pares").innerHTML = cardHtml("c-pares", titP, `${esc(nomeF(f))} · ${esc(nomeRecorte())} · ${esc(nomeCob())}. Barra cheia: participação no carbono; hachurada: na área.`,
-    segHtml("det", [["auto", "Automático"], ["bioma", "Bioma"], ["uf", "Estado"]], S.det),
-    `<div class="legend"><span><i class="sw" style="background:${(linhasP[0] || {}).cor || "#1f8d49"}"></i>% do carbono (${massaTxt(tb)}) — cor do ${det === "uf" ? "bioma predominante" : "bioma"}</span><span><i class="sw hach"></i>% da área (${area(ta)})</span></div><div class="cv"><canvas id="c-pares" role="img" aria-label="${esc(titP)}"></canvas></div>`);
+    segHtml("det", DET_OPC, S.det),
+    `<div class="legend"><span><i class="sw" style="background:${(linhasP[0] || {}).cor || "#1f8d49"}"></i>% do carbono (${massaTxt(tb)}) — cor do ${corDet(det)}</span><span><i class="sw hach"></i>% da área (${area(ta)})</span></div><div class="cv"><canvas id="c-pares" role="img" aria-label="${esc(titP)}"></canvas></div>`);
   grafico("c-pares");
 
   // por cobertura
@@ -637,16 +688,16 @@ function renderExplorador() {
   const totR = regs2.reduce((s, r) => Object.assign(s, { ac: s.ac + r.ac, a: s.a + r.a, b: s.b + r.b }), vazio()), dR = dens(totR, f);
   const linhasR = regs2.map((r) => ({ r, v: valorUn(r, f, unR) })).filter((o) => o.v != null && o.v > 0).sort((a, b) => b.v - a.v).map(({ r, v }) => ({
     nome: r.nome, cor: r.cor, v, txt: unR === "dens" ? f1.format(v) : txtUn(v, unR), sub: unR === "dens" ? area(r.a) + " com pixel" : `${pct(100 * v / (unR === "area" ? totR.ac : totR.b * fator(f)))} do total` }));
-  const titR = `${unR === "area" ? "Área" : unR === "estoque" ? "Carbono" : "Densidade"} por ${detR === "uf" ? "estado" : "bioma"} · ${S.ano}`;
+  const titR = `${unR === "area" ? "Área" : unR === "estoque" ? "Carbono" : "Densidade"} por ${nomeDet(detR)} · ${S.ano}`;
   CARTOES["c-reg"] = { tipo: "canvas", titulo: titR, unidade: nomeUn[unR], metodo: unR === "dens" ? "Σ carbono ÷ Σ área com pixel" : unR === "estoque" ? "Σ carbono" : "área das classes escolhidas",
     legenda: () => [], spec: () => ({ tipo: "barras", linhas: linhasR, ref: unR === "dens" && dR != null ? { v: dR, txt: `média do recorte: ${f1.format(dR)} t C/ha` } : null }),
     csv: () => [[detR, "area_classe_ha", "area_com_pixel_ha", "carbono_t", "densidade_t_C_ha"], ...regs2.map((r) => [r.nome, r.ac, r.a, r.b * fator(f), dens(r, f)])] };
-  $("card-reg").innerHTML = cardHtml("c-reg", titR, `${esc(nomeF(f))} · ${esc(nomeRecorte())} · ${esc(nomeCob())}. Cor: ${detR === "uf" ? "bioma predominante no estado" : "bioma"}.`,
-    segHtml("det", [["auto", "Automático"], ["bioma", "Bioma"], ["uf", "Estado"]], S.det) + unSeg("unReg", unR), `<div class="cv"><canvas id="c-reg" role="img" aria-label="${esc(titR)}"></canvas></div>`);
+  $("card-reg").innerHTML = cardHtml("c-reg", titR, `${esc(nomeF(f))} · ${esc(nomeRecorte())} · ${esc(nomeCob())}. Cor: ${corDet(detR)}.`,
+    segHtml("det", DET_OPC, S.det) + unSeg("unReg", unR), `<div class="cv"><canvas id="c-reg" role="img" aria-label="${esc(titR)}"></canvas></div>`);
   grafico("c-reg");
-  CARTOES["tabreg"] = { titulo: `Tabela por ${detR === "uf" ? "estado" : "bioma"} · ${S.ano}`, unidade: "ha, t C e t C/ha", metodo: "densidade = carbono ÷ área com pixel", csv: CARTOES["c-reg"].csv };
+  CARTOES["tabreg"] = { titulo: `Tabela por ${nomeDet(detR)} · ${S.ano}`, unidade: "ha, t C e t C/ha", metodo: "densidade = carbono ÷ área com pixel", csv: CARTOES["c-reg"].csv };
   $("card-tabreg").innerHTML = cardHtml("tabreg", CARTOES.tabreg.titulo, `${esc(nomeF(f))} · ${esc(nomeRecorte())}`, "",
-    `<div class="scroll"><table><thead><tr><th>${detR === "uf" ? "Estado" : "Bioma"}</th><th>Área</th><th>Área com pixel</th><th>Carbono</th><th>t C/ha</th></tr></thead><tbody>${regs2.sort((a, b) => b.b - a.b).map((r) =>
+    `<div class="scroll"><table><thead><tr><th>${nomeDet(detR).replace(/^./, (c) => c.toUpperCase())}</th><th>Área</th><th>Área com pixel</th><th>Carbono</th><th>t C/ha</th></tr></thead><tbody>${regs2.sort((a, b) => b.b - a.b).map((r) =>
       `<tr><td><i class="sw" style="background:${r.cor}"></i>${esc(r.nome)}</td><td>${area(r.ac)}</td><td>${area(r.a)}</td><td>${massaTxt(r.b * fator(f))}</td><td>${dens(r, f) == null ? "—" : f1.format(dens(r, f))}</td></tr>`).join("")}
       <tr class="tot"><td>Total</td><td>${area(totR.ac)}</td><td>${area(totR.a)}</td><td>${massaTxt(totR.b * fator(f))}</td><td>${dR == null ? "—" : f1.format(dR)}</td></tr></tbody></table></div>`, { soCsv: true });
 
@@ -673,6 +724,52 @@ function cfgSerie(f, sa, anos, un, T, extras = []) {
   return { type: "line", data: { datasets: ds }, options: o };
 }
 
+// ---------- "tudo junto": integrado, entradas e referências no mesmo gráfico e na mesma tabela ----------
+document.addEventListener("click", (e) => { const b = e.target.closest(".cf[data-foco]"); if (b) { S.foco = b.dataset.foco; render(); } });
+function renderTudoJunto(f, comPix) {
+  const det = S.detTudo || "cob";
+  const fs = GRUPOS_F.flatMap(([g]) => comPix.filter((x) => grupoF(x) === g));
+  const por = Object.fromEntries(fs.map((x) => [x, porRegiao(x, anoUsado(x), det)]));
+  const chaves = {}; Object.values(por).flat().forEach((r) => { const c = (chaves[r.k] ??= { k: r.k, nome: r.nome, cor: r.cor, ac: 0 }); c.ac = Math.max(c.ac, r.ac); });
+  const lista = Object.values(chaves).filter((c) => c.ac >= 1000).sort((a, b) => b.ac - a.ac).slice(0, 14);
+  const val = (x, k) => { const r = por[x].find((y) => y.k === k); return r ? dens(r, x) : null; };
+  const comDado = fs.filter((x) => lista.some((c) => val(x, c.k) != null));
+  const tit = `Tudo junto: densidade por ${nomeDet(det)} · ${S.ano}`;
+  CARTOES["c-tudo"] = { tipo: "chart", titulo: tit, unidade: DENS, metodo: `Σ carbono ÷ Σ área com pixel de cada fonte; barra = ${nomeF(f)}; referências no ano nominal ou no mais próximo`,
+    legenda: () => comDado, csv: () => [[det, "fonte", "grupo", "ano", "densidade_t_C_ha", "carbono_t", "area_com_pixel_ha"],
+      ...lista.flatMap((c) => comDado.map((x) => { const r = por[x].find((y) => y.k === c.k); return r ? [c.nome, nomeF(x), grupoF(x), anoUsado(x), dens(r, x), r.b * fator(x), r.a] : null; }).filter(Boolean))],
+    cfg: (T) => {
+      const o = base(T); o.indexAxis = "y"; o.interaction = { mode: "index", axis: "y", intersect: false };
+      o.scales = { y: { type: "category", offset: true, grid: { color: T.grid }, border: { color: T.axis }, ticks: { color: T.ink2 } },
+        x: { beginAtZero: true, grid: { color: T.grid }, border: { display: false }, ticks: { color: T.ink2 }, title: { display: true, text: DENS, color: T.ink2 } } };
+      o.plugins.tooltip.filter = (it) => it.parsed.x != null;
+      o.plugins.tooltip.callbacks = { label: (cx) => `${cx.dataset.label} (${anoUsado(cx.dataset.fonte)}): ${f1.format(cx.parsed.x)} ${DENS}` };
+      const ds = comDado.map((x) => {
+        const data = lista.map((c) => val(x, c.k));
+        if (x === f) return { type: "bar", label: nomeF(x), fonte: x, data, backgroundColor: alfa(tipoF(x) === "integrado" ? T.ink : T.s(x), 0.22), borderColor: tipoF(x) === "integrado" ? T.ink : T.s(x), borderWidth: 1.5, borderSkipped: false, borderRadius: 4, barPercentage: 0.75, categoryPercentage: 0.9, order: 9 };
+        if (tipoF(x) === "integrado") return { type: "line", showLine: false, label: nomeF(x), fonte: x, data, pointStyle: "circle", pointRadius: 6, backgroundColor: "transparent", borderColor: alfa(T.ink, 0.5), borderWidth: 2 };
+        return Object.assign(ehPonto(x) ? dsPonto(x, T, []) : dsLinha(x, T, []), { type: "line", showLine: false, data, pointStyle: ehPonto(x) ? FM[x].forma : FM[x] && FM[x].traco ? "rectRot" : "circle", pointRadius: ehPonto(x) ? 7 : 6, order: 1 });
+      });
+      return { type: "bar", data: { labels: lista.map((c) => c.nome), datasets: ds }, options: o };
+    } };
+  const legGrupos = GRUPOS_F.map(([g, t]) => { const xs = comDado.filter((x) => grupoF(x) === g); return xs.length ? `<span style="font-weight:700">${t}:</span>${legendaFontes(xs)}` : ""; }).join("");
+  $("card-tudo").innerHTML = cardHtml("c-tudo", tit, `${esc(nomeRecorte())} · ${esc(nomeCob())}. Barra = fonte em foco (${esc(nomeF(f))}); pontos = as outras fontes. Fontes do GT em ${S.ano}; referências no ano nominal ou no mais próximo.`,
+    segHtml("detTudo", [["cob", "Cobertura"], ["bioma", "Bioma"], ["uf", "Estado"]], det),
+    `<div class="legend">${legGrupos}</div><div class="chart" style="height:${Math.max(260, 70 + lista.length * 34)}px"><canvas id="c-tudo" role="img" aria-label="${esc(tit)}"></canvas></div>`);
+  grafico("c-tudo");
+  // tabela única, agrupada
+  const sf = serieAnual(f)[anoUsado(f)], dF = sf ? dens(sf, f) : null;
+  const linhas = fs.map((x) => { const a = anoUsado(x), t = serieAnual(x)[a], d = t ? dens(t, x) : null; return { x, a, t, d, vs: d != null && dF && x !== f ? 100 * (d - dF) / dF : null }; });
+  CARTOES["tudo-tab"] = { titulo: `Tudo junto: totais do recorte · ${S.ano}`, unidade: "t C, t C/ha e ha", metodo: "totais no recorte e nas classes escolhidas; cada fonte no seu ano",
+    csv: () => [["grupo", "fonte", "ano", "carbono_t", "densidade_t_C_ha", "area_com_pixel_ha", "dif_densidade_vs_foco_pct", "entrada_provisoria"],
+      ...linhas.map((l) => [grupoF(l.x), nomeF(l.x), l.a, l.t ? l.t.b * fator(l.x) : null, l.d, l.t ? l.t.a : null, l.vs, FM[l.x] && FM[l.x].provis ? "sim" : ""])] };
+  $("card-tudo-tab").innerHTML = cardHtml("tudo-tab", CARTOES["tudo-tab"].titulo, `${esc(nomeRecorte())} · ${esc(nomeCob())}. Diferença em relação à densidade da fonte em foco (${esc(nomeF(f))}).`, "",
+    `<div class="scroll"><table><thead><tr><th>Fonte</th><th>Ano</th><th>Carbono</th><th>t C/ha</th><th>Área com pixel</th><th>vs foco</th></tr></thead><tbody>${GRUPOS_F.map(([g, tg]) => {
+      const ls = linhas.filter((l) => grupoF(l.x) === g); if (!ls.length) return "";
+      return `<tr class="grp"><td colspan="6">${tg}</td></tr>` + ls.map((l) => `<tr${l.x === f ? ' style="font-weight:700"' : ""}><td>${marca(l.x)} ${esc(nomeF(l.x))}${FM[l.x] && FM[l.x].provis ? " *" : ""}</td><td>${l.a}</td><td>${l.t ? massaTxt(l.t.b * fator(l.x)) : "—"}</td><td>${l.d == null ? "—" : f1.format(l.d)}</td><td>${l.t ? area(l.t.a) : "—"}</td><td>${l.x === f ? "foco" : l.vs == null ? "—" : sinal(l.vs, (y) => f0.format(y)) + "%"}</td></tr>`).join("");
+    }).join("")}</tbody></table></div><p class="pnota">* referência que também entra no integrado como provisória, onde falta entrega do GT.</p>`, { soCsv: true });
+}
+
 // ---------- mapa pré-gerado ----------
 let IDX = null; // mapas/indice.json: { camada: ["BR_2020", ...] }
 const CAMADAS_MAPA = { integrado: "Integrado alfa v0_1", ref_esa_v6: "ESA CCI v6", ref_ifn_cerrado_v1: "IFN Cerrado v1", ref_avitabile: "Avitabile 2016", ref_zimbres: "Zimbres 2021", ref_ometto: "Ometto 2023", ref_ifn_eba_2024: "IFN + EBA 2024" };
@@ -691,7 +788,7 @@ function cardMapa() {
   const disp = Object.keys(CAMADAS_MAPA).filter((c) => anosMapa(c).length);
   if (!S.mapa || !disp.includes(S.mapa)) S.mapa = disp.includes((FM[S.foco] || {}).mapa) ? FM[S.foco].mapa : disp[0] || "integrado";
   const m = imgMapa(S.mapa, S.ano, recorteMapa());
-  return `<section class="card"><div class="card-head"><div><h3>Mapa · ${esc(CAMADAS_MAPA[S.mapa] || "")}</h3><p class="sub">${esc(nomeRecorte())}${m.ano && m.ano !== S.ano ? ` · ano mais próximo com mapa: ${m.ano}` : ""}. Contornos: ${recorteMapa() === "BR" ? "biomas" : recorteMapa().startsWith("b") ? "estados" : "biomas"}.${notaMapa()}</p></div>
+  return `<section class="card"><div class="card-head"><div><h3>Mapa · ${esc(CAMADAS_MAPA[S.mapa] || "")}</h3><p class="sub">${esc(nomeRecorte())}${m.ano && m.ano !== S.ano ? ` · ano mais próximo com mapa: ${m.ano}` : ""}${ehIntegrado(S.foco) && FM[S.foco].mapa !== S.mapa ? ` · ${esc(nomeF(S.foco))} ainda sem mapa próprio; mostrando ${esc(CAMADAS_MAPA[S.mapa] || S.mapa)}` : ""}. Contornos: ${recorteMapa() === "BR" ? "biomas" : recorteMapa().startsWith("b") ? "estados" : "biomas"}.${notaMapa()}</p></div>
     <div class="acoes">${m.src ? `<div class="dl"><a class="btn" style="padding:2px 8px;font:600 0.68rem var(--mono)" href="${m.src}" download>PNG</a></div>` : ""}</div></div>
     <label class="pgrupo" style="margin-bottom:8px"><select data-mapa="1" aria-label="Camada do mapa">${disp.map((c) => `<option value="${c}" ${c === S.mapa ? "selected" : ""}>${esc(CAMADAS_MAPA[c])}</option>`).join("")}</select></label>
     <div class="mapa-box">${m.html}</div>${barraLegenda()}</section>`;
@@ -737,7 +834,7 @@ function renderFontes() {
 // Comparação (integrado no centro, referências como base)
 // =====================================================================
 function htmlComparacao() {
-  return `<div id="aviso"></div><div class="kpis" id="kpis"></div><div id="card-mapas"></div><div id="card-cserie"></div>
+  return `<h1 class="pg-tit"><span id="titulo-pagina">Comparação: integrado × referências</span> · <span id="titulo-recorte"></span></h1><div id="aviso"></div><div class="kpis" id="kpis"></div><div id="card-mapas"></div><div id="card-cserie"></div>
     <div class="grid2"><div id="card-pcob"></div><div id="card-preg"></div></div><div id="card-ctab"></div>
     <section class="card method bloco">${metodoHtml(true)}</section>`;
 }
@@ -787,10 +884,10 @@ function renderComparacao() {
       csv: () => [[chaveNome, `foco_${f}_${af}`, `base_${b}_${ab}`, "diferenca", "razao"], ...linhas.map((l) => [l.nome, l.vf, l.vb, l.vf != null && l.vb != null ? l.vf - l.vb : null, l.vf != null && l.vb ? l.vf / l.vb : null])] };
   };
   mk("c-pcob", `Foco × base por cobertura (nível ${S.nivel})`, lc, "cobertura");
-  mk("c-preg", `Foco × base por ${det === "uf" ? "estado" : "bioma"}`, lr, det);
+  mk("c-preg", `Foco × base por ${nomeDet(det)}`, lr, det);
   $("card-pcob").innerHTML = cardHtml("c-pcob", CARTOES["c-pcob"].titulo, `${esc(nomeRecorte())} · ${esc(nomeCob())}`, segHtml("unPar", [["dens", "t C/ha"], ["estoque", "Toneladas"]], un),
     leg + `<div class="cv"><canvas id="c-pcob" role="img" aria-label="Foco e base por cobertura"></canvas></div>`, { cls: "" });
-  $("card-preg").innerHTML = cardHtml("c-preg", CARTOES["c-preg"].titulo, `${esc(nomeRecorte())} · ${esc(nomeCob())}`, segHtml("detComp", [["auto", "Automático"], ["bioma", "Bioma"], ["uf", "Estado"]], S.detComp),
+  $("card-preg").innerHTML = cardHtml("c-preg", CARTOES["c-preg"].titulo, `${esc(nomeRecorte())} · ${esc(nomeCob())}`, segHtml("detComp", DET_OPC, S.detComp),
     leg + `<div class="cv"><canvas id="c-preg" role="img" aria-label="Foco e base por região"></canvas></div>`, { cls: "" });
   // pares de linhas com valores numéricos usam escalas próprias: desenhar com a escala da unidade
   ["c-pcob", "c-preg"].forEach((id) => {
@@ -824,6 +921,7 @@ function metodoHtml(curto) {
 // ---------- filtros e render ----------
 function montarFiltros() {
   FI = Object.fromEntries(D.fontes.map((f, i) => [f, i]));
+  registrarFontes();
   FONTES = D.fontes.slice();
   const temBioma = new Set(D.linhas.map((l) => l[3]));
   const aoBioma = (v) => { S.bioma = v; render(); };
@@ -850,19 +948,20 @@ function render() {
   $("nivel-nota").textContent = ["0: natural × antrópica (convenção da página)", "1: Floresta, herbácea, agropecuária…", "2: classes (agricultura agrupada)", "3: lavoura temporária × perene", "4: todas as classes (soja, cana…)"][S.nivel];
   // fontes com pixel no recorte
   const comPixel = FONTES.filter(temPixelRecorte);
-  FOCOS = comPixel.filter((f) => ["integrado", "gt", "alt"].includes(tipoF(f)) || (MODO === "explorador" && f === "esa"));
+  const podeFoco = (f) => MODO === "explorador" || grupoF(f) !== "ref";
+  FOCOS = comPixel.filter(podeFoco);
   BASES = comPixel.filter((f) => tipoF(f) === "ref" || tipoF(f) === "alt");
-  if (!FOCOS.includes(S.foco)) S.foco = ["integrado", "gt_cerrado", "esa"].find((f) => FOCOS.includes(f)) || FOCOS[0] || comPixel[0] || FONTES[0];
-  chips($("f-foco"), FONTES.filter((f) => ["integrado", "gt", "alt"].includes(tipoF(f)) || (MODO === "explorador" && f === "esa"))
-    .map((f) => [f, marca(f) + esc(nomeF(f)), !comPixel.includes(f), comPixel.includes(f) ? FM[f] && FM[f].desc : "sem pixel neste recorte"]), S.foco, (v) => { S.foco = v; render(); });
+  // padrão: a versão mais recente do integrado
+  if (!FOCOS.includes(S.foco)) S.foco = [MAIS_RECENTE, "gt_cerrado", "esa"].find((f) => f && FOCOS.includes(f)) || FOCOS[0] || comPixel[0] || FONTES[0];
+  chipsGrupos($("f-foco"), FONTES.filter(podeFoco), S.foco, (f) => !comPixel.includes(f), (v) => { S.foco = v; render(); });
   if (MODO === "comparacao") {
     $("g-base").hidden = false;
     const bases = BASES.filter((x) => x !== S.foco);
     if (!bases.includes(S.base)) S.base = ["ref_esa_v6", "esa", "ref_zimbres", "cerrado"].find((x) => bases.includes(x)) || bases[0] || "";
-    chips($("f-base"), FONTES.filter((f) => (tipoF(f) === "ref" || tipoF(f) === "alt") && f !== S.foco).map((f) => [f, marca(f) + esc(nomeF(f)) + (ehPonto(f) ? ` · ${D.anos[f][0]}` : ""), !bases.includes(f)]), S.base, (v) => { S.base = v; render(); });
+    chipsGrupos($("f-base"), FONTES.filter((f) => (tipoF(f) === "ref" || tipoF(f) === "alt") && f !== S.foco), S.base, (f) => !bases.includes(f), (v) => { S.base = v; render(); });
   }
   // aviso de dados
-  const faltam = ["integrado"].filter((f) => !FONTES.includes(f));
+  const faltam = INTEGRADOS.length ? [] : ["integrado"];
   $("aviso").innerHTML = (D.meta && D.meta.aviso_html ? D.meta.aviso_html : "")
     + (faltam.length ? `<p class="note"><b>Em processamento:</b> as estatísticas a 30 m do mapa integrado alfa v0_1 e das referências públicas ainda estão sendo calculadas. Enquanto isso, o foco é ${esc(nomeF(S.foco))}${MODO === "comparacao" ? " e a base é uma das fontes já calculadas" : ""}; os mapas do integrado e das referências já estão disponíveis.</p>` : "");
   if (MODO === "comparacao") renderComparacao(); else renderExplorador();
@@ -941,18 +1040,8 @@ document.addEventListener("click", async (e) => {
 });
 
 // ---------- logo, navegação e tema ----------
-(function mosaico() { // grade 3×2 de losangos em 4 triângulos (MapBiomas)
-  let h = ""; for (const cy of [10, 27]) for (const cx of [9, 26, 43]) h += `<path d="M${cx} ${cy}L${cx - 8.5} ${cy}L${cx} ${cy - 8.5}Z" fill="var(--brand-2)"/><path d="M${cx} ${cy}L${cx} ${cy - 8.5}L${cx + 8.5} ${cy}Z" fill="var(--brand)"/><path d="M${cx} ${cy}L${cx + 8.5} ${cy}L${cx} ${cy + 8.5}Z" fill="var(--brand)"/><path d="M${cx} ${cy}L${cx} ${cy + 8.5}L${cx - 8.5} ${cy}Z" fill="var(--brand-2)"/>`;
-  $("mos").innerHTML = h;
-})();
-$("nav-exp").href = BASE || "./"; $("nav-comp").href = BASE + "comparacao/"; $("nav-mv").href = BASE + "massa-volume/"; $("nav-herb").href = BASE + "herbaceas/";
-(MODO === "comparacao" ? $("nav-comp") : $("nav-exp")).setAttribute("aria-current", "page");
-if (MODO === "comparacao") { $("titulo-pagina").textContent = "Comparação: integrado × referências"; $("subtitulo").textContent = "O mapa integrado no centro e as referências públicas como base, por cobertura, bioma e estado (t C/ha)"; }
-// tema compartilhado com as subpáginas (herbaceas/ lê a mesma chave)
-const bt = $("btn-tema");
-function aplicarTema(t) { const escuro = t === "dark"; root.dataset.theme = escuro ? "dark" : "light"; bt.setAttribute("aria-pressed", escuro); bt.textContent = escuro ? "◐ Tema claro" : "◐ Tema escuro"; }
-try { aplicarTema(localStorage.getItem("carboncal:tema") || "light"); } catch { aplicarTema("light"); }
-bt.onclick = () => { const t = root.dataset.theme === "dark" ? "light" : "dark"; aplicarTema(t); try { localStorage.setItem("carboncal:tema", t); } catch {} render(); };
+// tema: o botão fica no topo compartilhado (topo.js), que grava "carboncal:tema" e avisa com "mb:tema"
+addEventListener("mb:tema", () => { if (D) render(); });
 
 (async () => {
   if (!D) D = await (await fetch(BASE + "dados.json")).json();

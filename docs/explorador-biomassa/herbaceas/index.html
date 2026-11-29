@@ -181,14 +181,8 @@ section { margin-block: 22px; }
 </style>
 </head>
 <body>
-<div class="oficial">Página <b>não oficial e exploratória</b> do GT Carbono do MapBiomas. Análise preliminar, sujeita a revisão.</div>
-<header class="topbar"><div class="wrap topbar-inner">
-  <div class="brand"><svg class="mosaico" viewBox="0 0 52 37" aria-hidden="true"><g id="mos"></g></svg>
-    <span class="wm" aria-label="MapBiomas Carbono"><span class="l1">MAP<b>BIOMAS</b></span><span class="l2">[CARBONO]</span></span>
-    <div class="brand-txt"><h1>Herbáceas: <span>campo × modelo</span></h1><p>Biomassa aérea do estrato herbáceo medida em campo, contra a equação da Eliana Fonseca e modelos candidatos</p></div>
-  </div>
-  <div class="top-actions"><a class="btn" href="../">← Voltar ao explorador</a><button type="button" class="btn" id="btn-tema" aria-pressed="false">◐ Tema escuro</button></div>
-</div></header>
+<div id="mb-topo"></div>
+<script src="../topo.js" data-pagina="herbaceas"></script>
 <main class="wrap">
 <section class="prosa">
   <h2>O que os dados de campo dizem</h2>
@@ -290,11 +284,8 @@ function tabelas() {
     [...D.modelos].sort((a,b) => a.rmse - b.rmse).map(m => `<tr><td>${m.id} ${m.nome}</td><td>${m.mapeavel ? '<span class="pill ok">sim</span>' : '<span class="pill">não</span>'}</td><td class="n">${fmt(m.rmse)}</td><td class="n">${fmt(m.ic[0])}–${fmt(m.ic[1])}</td><td class="n">${fmt(m.vies)}</td><td class="n">${fmt(m.r2,2)}</td><td class="n">${m.id === "C1" ? "–" : fmt(m.p,2)}</td></tr>`).join("") + "</tbody>";
 }
 function desenhar() { G.forEach(g => g.destroy()); G = []; g1(); g2(); g3(); }
-const bt = document.getElementById("btn-tema");
-function tema(t) { document.documentElement.dataset.theme = t; bt.setAttribute("aria-pressed", t === "dark"); localStorage.setItem("carboncal:tema", t); desenhar(); }
-bt.addEventListener("click", () => tema(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+addEventListener("mb:tema", () => desenhar());  // tema vem do topo compartilhado (topo.js)
 kpis(); tabelas();
-document.documentElement.dataset.theme = localStorage.getItem("carboncal:tema") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
 desenhar();
 </script>
 </body>

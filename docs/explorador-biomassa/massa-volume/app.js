@@ -247,7 +247,7 @@ function iniciar(doc, win) {
     desenharCima(r, e);
     desenharLado(r);
     // a paisagem 3D (paisagem.js) escuta este evento
-    const estado = { eco: S.ponto ? S.ponto.eco : null, grade: S.ponto ? S.ponto.grade || null : null, attrs: S.ponto ? S.ponto.attrs || null : null, bioma: S.ponto ? S.ponto.bioma : null, classePixel: S.ponto ? S.ponto.classePixel : null, lugar: lug ? lug.id : null, nome: lug ? lug.nome : null, dens: S.dens, area: S.area, A, B: r.B, obj: S.obj, objNome: O.varios, objUm: O.um, m3d: O.m3d || null, n: e.n };
+    const estado = { px: S.ponto && S.ponto.pxIx != null ? { ix: S.ponto.pxIx, iy: S.ponto.pxIy } : null, eco: S.ponto ? S.ponto.eco : null, grade: S.ponto ? S.ponto.grade || null : null, attrs: S.ponto ? S.ponto.attrs || null : null, bioma: S.ponto ? S.ponto.bioma : null, classePixel: S.ponto ? S.ponto.classePixel : null, lugar: lug ? lug.id : null, nome: lug ? lug.nome : null, dens: S.dens, area: S.area, A, B: r.B, obj: S.obj, objNome: O.varios, objUm: O.um, m3d: O.m3d || null, n: e.n };
     win.MV_ESTADO = estado;
     try { win.dispatchEvent(new win.CustomEvent("mv:estado", { detail: estado })); } catch (_) {}
 

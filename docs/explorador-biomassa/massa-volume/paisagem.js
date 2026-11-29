@@ -125,7 +125,7 @@ function montar(est) {
   // chão: entorno neutro e a área com a cor do solo do ecossistema
   const entorno = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshStandardMaterial({ color: escuro() ? 0x3b4034 : 0xb9b59c, roughness: 1 }));
   entorno.rotation.x = -Math.PI / 2; entorno.position.y = -0.05; entorno.receiveShadow = true; mundo.add(entorno);
-  if (est.grade) textoGrade = plantarGrade(est, lx, wz, km, r, legenda, por);
+  if (est.grade) { textoGrade = plantarGrade(est, lx, wz, km, r, legenda, por); if (est.px) { marcarJanela(est, lx, wz, km); textoGrade += " Moldura amarela: o pixel clicado; brancas: os 8 vizinhos (no chão e repetidas acima da copa)."; } }
   else {
   const chao = new THREE.Mesh(new THREE.PlaneGeometry(lx, wz), new THREE.MeshStandardMaterial({ color: eco.solo, roughness: 1 }));
   chao.rotation.x = -Math.PI / 2; chao.receiveShadow = true; mundo.add(chao);
@@ -299,12 +299,16 @@ function desenharBotoes(leg, nomes) {
   const comp = alvos.get("__comparacao");
   const bt = (k, rot, tit) => `<button type="button" class="chip" data-alvo="${k}" aria-pressed="${k === foco}" title="${tit}">${rot}</button>`;
   leg.innerHTML = bt("__paisagem", "Paisagem", "Volta à vista da paisagem inteira") +
+    (alvos.get("__janela") ? bt("__janela", "Pixels 3 × 3", "Mostra de cima os 9 pixels da janela: amarelo é o pixel clicado") : "") +
+    (alvos.get("__funcao") ? bt("__funcao", "Carbono na linha", "Mostra o painel com o carbono ao longo da linha do pixel clicado") : "") +
     (comp ? bt("__comparacao", `Comparação: ${comp.nome}`, "Mostra os objetos estacionados ao lado; toque de novo para ir de um em um") : "") +
     nomes.map((n) => { const a = alvos.get(n); return a && a.ps.length ? bt(n, `${n} <small>${a.ps.length.toLocaleString("pt-BR")}</small>`, a.ps.length > 1 ? "Toque para aproximar; toque de novo para ir à próxima unidade" : "Toque para aproximar") : `<span>${n}</span>`; }).join("");
   leg.querySelectorAll("[data-alvo]").forEach((b) => (b.onclick = () => focar(b.dataset.alvo, leg)));
 }
 function focar(k, leg) {
   if (k === "__paisagem") { foco = k; voo = null; irCamera("iso"); }
+  else if (k === "__funcao") { const j = alvos.get(k); voar(new THREE.Vector3(0, j.h / 2, j.cz), Math.max(22, j.lado * 0.62), new THREE.Vector3(0, 0.15, 1)); foco = k; }
+  else if (k === "__janela") { const j = alvos.get(k); voar(new THREE.Vector3(j.cx, 0, j.cz), Math.max(30, j.lado * 1.6 + j.h), new THREE.Vector3(0.35, 1, 0.55)); foco = k; }
   else {
     const a = alvos.get(k); if (!a) return;
     if (k === "__comparacao" && foco !== k) {
@@ -323,6 +327,138 @@ function focar(k, leg) {
     const a = alvos.get(b.dataset.alvo), sm = b.querySelector("small");
     if (sm && a) sm.textContent = b.dataset.alvo === foco && a.i >= 0 ? `${a.i + 1}/${a.ps.length.toLocaleString("pt-BR")}` : a.ps.length.toLocaleString("pt-BR");
   });
+}
+
+// molduras dos 9 pixels da janela 3 × 3: no chão e repetidas logo acima da copa mais alta (para aparecer sobre as árvores).
+// Amarelo = pixel clicado; branco = os 8 vizinhos. Pixels fora da área desenhada aparecem sobre o entorno.
+function marcarJanela(est, lx, wz, km) {
+  const G = est.grade, cx = G.celX || G.cel, cy = G.celY || G.cel;
+  let nx = G.nx, nz = G.nz, x0 = 0, z0 = 0;
+  if (km) { nx = Math.min(G.nx, Math.max(1, Math.round(100 / cx))); nz = Math.min(G.nz, Math.max(1, Math.round(100 / cy))); x0 = Math.floor((G.nx - nx) / 2); z0 = Math.floor((G.nz - nz) / 2); }
+  const cel = (ix, iy) => { const q = ix - G.ix0 - x0, r = G.iyN - iy - z0; return { x: -lx / 2 + q * cx, z: -wz / 2 + r * cy }; };
+  const a = cel(est.px.ix - 1, est.px.iy + 1), lado = 3 * Math.max(cx, cy);
+  // altura da copa mais alta dentro da janela
+  let hTop = 2;
+  for (const [k, v] of alvos) if (!k.startsWith("__")) for (const p of v.ps) if (p.x >= a.x && p.x <= a.x + 3 * cx && p.z >= a.z && p.z <= a.z + 3 * cy) hTop = Math.max(hTop, p.h);
+  const g = new THREE.Group(), esp = Math.max(0.4, cx / 32);
+  const branco = new THREE.MeshBasicMaterial({ color: 0xffffff }), amarelo = new THREE.MeshBasicMaterial({ color: 0xffcf33 });
+  const moldura = (x, z, y, mat, e) => {
+    for (const [px, pz, sx, sz] of [[x + cx / 2, z, cx + e, e], [x + cx / 2, z + cy, cx + e, e], [x, z + cy / 2, e, cy + e], [x + cx, z + cy / 2, e, cy + e]]) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(sx, e * 0.6, sz), mat); m.position.set(px, y, pz); g.add(m);
+    }
+  };
+  const yAlto = hTop + 1.5;
+  for (let dy = 1; dy >= -1; dy--) for (let dx = -1; dx <= 1; dx++) {
+    if (!dx && !dy) continue;
+    const c = cel(est.px.ix + dx, est.px.iy + dy);
+    moldura(c.x, c.z, 0.12, branco, esp); moldura(c.x, c.z, yAlto, branco, esp * 0.8);
+  }
+  const c0 = cel(est.px.ix, est.px.iy);
+  moldura(c0.x, c0.z, 0.16, amarelo, esp * 1.6); moldura(c0.x, c0.z, yAlto + 0.05, amarelo, esp * 1.6);
+  // o pixel clicado ganha um "teto" amarelo translúcido, visível de cima e de lado
+  const teto = new THREE.Mesh(new THREE.PlaneGeometry(cx, cy), new THREE.MeshBasicMaterial({ color: 0xffcf33, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false }));
+  teto.rotation.x = -Math.PI / 2; teto.position.set(c0.x + cx / 2, yAlto, c0.z + cy / 2); g.add(teto);
+  // postes finos nos 4 cantos da janela, ligando o chão à moldura do alto
+  for (const [px, pz] of [[a.x, a.z], [a.x + 3 * cx, a.z], [a.x, a.z + 3 * cy], [a.x + 3 * cx, a.z + 3 * cy]]) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(esp * 0.7, yAlto, esp * 0.7), branco); m.position.set(px, yAlto / 2, pz); g.add(m);
+  }
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.renderOrder = 2; } });
+  mundo.add(g);
+  alvos.set("__janela", { ps: [], cx: a.x + 1.5 * cx, cz: a.z + 1.5 * cy, lado, h: yAlto });
+  anotarPlanta(est, { lx, wz, cx, cy, x0, z0, cel, a, c0, yAlto, G });
+}
+
+// ---------- anotações de planta (arquiteto) e de função (matemático) ----------
+// texto num plano: deitado (planta) ou em pé (painel); largura em metros
+function rotulo(linhas, larg, { cor = "#1f1a14", fundo = "rgba(255,255,255,0.86)", deitado = true, negrito = true, altMax = Infinity } = {}) {
+  // o quadro do texto se ajusta ao comprimento das linhas; larg e altMax são os limites em metros
+  linhas = [].concat(linhas);
+  const fonte = (i) => `${negrito && i === 0 ? 800 : 600} ${i === 0 ? 70 : 54}px "Source Sans 3", system-ui, sans-serif`;
+  const med = document.createElement("canvas").getContext("2d");
+  const W = Math.ceil(Math.max(...linhas.map((t, i) => { med.font = fonte(i); return med.measureText(t).width; })) + 48), lh = 92, H = lh * linhas.length + 24;
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d");
+  if (fundo) { ctx.fillStyle = fundo; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(0, 0, W, H, 26) : ctx.rect(0, 0, W, H); ctx.fill(); }
+  ctx.fillStyle = cor; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  linhas.forEach((t, i) => { ctx.font = fonte(i); ctx.fillText(t, W / 2, 12 + lh * (i + 0.5)); });
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  let w = larg, h = (larg * H) / W;
+  if (h > altMax) { h = altMax; w = (altMax * W) / H; }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  if (deitado) m.rotation.x = -Math.PI / 2;
+  m.renderOrder = 3;
+  return m;
+}
+const barra = (x1, z1, x2, z2, y, e, mat) => {
+  const dx = x2 - x1, dz = z2 - z1, L = Math.hypot(dx, dz);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(L, e * 0.5, e), mat);
+  m.position.set((x1 + x2) / 2, y, (z1 + z2) / 2); m.rotation.y = -Math.atan2(dz, dx); return m;
+};
+const fmt = (n, d = 3) => new Intl.NumberFormat("pt-BR", { maximumSignificantDigits: d }).format(n);
+
+function anotarPlanta(est, o) {
+  const { lx, wz, cx, cy, x0, z0, cel, a, c0, yAlto, G } = o;
+  const g = new THREE.Group(), tinta = new THREE.MeshBasicMaterial({ color: 0xffffff }), tintaEsc = new THREE.MeshBasicMaterial({ color: 0x2a2119 });
+  const e = Math.max(0.35, cx / 40), haPix = (cx * cy) / 1e4;
+  // 1) rótulo de cada um dos 9 pixels, deitado sobre a moldura do alto: t C/ha e total no pixel
+  for (let dy = 1; dy >= -1; dy--) for (let dx = -1; dx <= 1; dx++) {
+    const ix = est.px.ix + dx, iy = est.px.iy + dy, q = ix - G.ix0, r = G.iyN - iy;
+    const v = q >= 0 && r >= 0 && q < G.nx && r < G.nz ? G.cmid[r * G.nx + q] : null;
+    if (v == null) continue;
+    const t = v * haPix, p = cel(ix, iy);
+    const rt = rotulo([`${fmt(v)} t C/ha`, t >= 1 ? `${fmt(t)} t C no pixel` : `${fmt(t * 1000)} kg C no pixel`], cx * 0.85, dx || dy ? { altMax: cy * 0.4 } : { fundo: "rgba(255,207,51,0.92)", altMax: cy * 0.4 });
+    rt.position.set(p.x + cx / 2, yAlto + 0.3, p.z + cy / 2); g.add(rt);
+  }
+  // 2) cotas da janela 3 × 3 (lado oeste e lado norte), como numa planta
+  const yC = yAlto + 0.2, off = Math.max(3, cx * 0.18);
+  const cotaX = (zLinha) => {
+    g.add(barra(a.x, zLinha, a.x + 3 * cx, zLinha, yC, e, tinta));
+    for (let i = 0; i <= 3; i++) g.add(barra(a.x + i * cx, zLinha - off * 0.35, a.x + i * cx, zLinha + off * 0.35, yC, e, tinta));
+    const rt = rotulo([`${fmt(3 * cx)} m · 3 pixels de ${fmt(cx)} m`], 3 * cx * 0.8, { altMax: Math.max(3, cx * 0.16) }); rt.position.set(a.x + 1.5 * cx, yC + 0.1, zLinha - off * 1.1); g.add(rt);
+  };
+  const cotaZ = (xLinha) => {
+    g.add(barra(xLinha, a.z, xLinha, a.z + 3 * cy, yC, e, tinta));
+    for (let i = 0; i <= 3; i++) g.add(barra(xLinha - off * 0.35, a.z + i * cy, xLinha + off * 0.35, a.z + i * cy, yC, e, tinta));
+    const rt = rotulo([`${fmt(3 * cy)} m`], cy * 0.8, { altMax: Math.max(3, cx * 0.16) }); rt.rotation.z = Math.PI / 2; rt.position.set(xLinha - off * 1.1, yC + 0.1, a.z + 1.5 * cy); g.add(rt);
+  };
+  cotaX(a.z - off); cotaZ(a.x - off);
+  // 3) norte e escala gráfica no chão, fora da área (entorno), no canto noroeste
+  const nx0 = -lx / 2 - 10, nz0 = -wz / 2 + 2;
+  const seta = new THREE.Mesh(new THREE.ConeGeometry(2.2, 6, 3), tintaEsc); seta.rotation.x = -Math.PI / 2; seta.position.set(nx0, 0.4, nz0 - 1); g.add(seta);
+  const rn = rotulo(["N"], 5, { fundo: null }); rn.position.set(nx0, 0.2, nz0 - 7.5); g.add(rn);
+  const esc = lx > 150 ? 50 : 20, ex0 = -lx / 2, ez = -wz / 2 - 6;
+  for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(esc / 4, 0.25, 1.4), i % 2 ? tinta : tintaEsc); m.position.set(ex0 + (i + 0.5) * (esc / 4), 0.15, ez); g.add(m); }
+  const re = rotulo([`0 — ${esc / 2} — ${esc} m`], esc * 0.9, {}); re.position.set(ex0 + esc / 2, 0.2, ez - 3.2); g.add(re);
+  // 4) função: carbono ao longo da linha (oeste → leste) que passa pelo pixel clicado, num painel em pé na borda sul
+  const rC = G.iyN - est.px.iy, cols = [];
+  const nxV = Math.round(lx / cx);
+  for (let i = 0; i < nxV; i++) { const q = x0 + i; cols.push(q >= 0 && q < G.nx && rC >= 0 && rC < G.nz ? G.cmid[rC * G.nx + q] : null); }
+  const vals = cols.filter((v) => v != null);
+  if (vals.length >= 2) {
+    const zP = wz / 2 + 1.5, alt = Math.max(8, Math.min(18, lx * 0.14)), vmax = Math.max(...vals) * 1.1 || 1;
+    const k = alt / vmax, mat = new THREE.MeshBasicMaterial({ color: 0x1a7f37 }), eL = Math.max(0.3, cx / 45);
+    const fundoP = new THREE.Mesh(new THREE.PlaneGeometry(lx, alt + 4), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+    fundoP.position.set(0, (alt + 4) / 2, zP - 0.05); g.add(fundoP);
+    // eixos e marcas (0 e máximo)
+    const vbar = (x1, y1, x2, y2, m, ee) => { const L = Math.hypot(x2 - x1, y2 - y1), b = new THREE.Mesh(new THREE.BoxGeometry(L, ee, 0.1), m); b.position.set((x1 + x2) / 2, (y1 + y2) / 2, zP); b.rotation.z = Math.atan2(y2 - y1, x2 - x1); return b; };
+    g.add(vbar(-lx / 2, 1, lx / 2, 1, tintaEsc, eL * 0.7));
+    for (const f of [0.5, 1]) { const y = 1 + (vmax / 1.1) * f * k; g.add(vbar(-lx / 2, y, lx / 2, y, new THREE.MeshBasicMaterial({ color: 0xcbbca4 }), eL * 0.35)); const rt = rotulo([`${fmt((vmax / 1.1) * f, 2)} t C/ha`], 12, { deitado: false, fundo: null, altMax: 1.8 }); rt.position.set(-lx / 2 + 5, y + 1.1, zP + 0.05); g.add(rt); }
+    // a função em degraus: um patamar por pixel, como o dado é (constante dentro do pixel)
+    let ant = null;
+    cols.forEach((v, i) => {
+      if (v == null) { ant = null; return; }
+      const xa = -lx / 2 + i * cx, xb = xa + cx, y = 1 + v * k;
+      g.add(vbar(xa, y, xb, y, mat, eL));
+      if (ant != null) g.add(vbar(xa, 1 + ant * k, xa, y, mat, eL));
+      if (x0 + i === est.px.ix - G.ix0) { const dot = new THREE.Mesh(new THREE.SphereGeometry(eL * 2.2, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffcf33 })); dot.position.set(xa + cx / 2, y, zP + 0.1); g.add(dot); }
+      ant = v;
+    });
+    const tit = rotulo(["Carbono ao longo da linha do pixel clicado (oeste → leste)"], lx * 0.8, { deitado: false, fundo: null, altMax: 2.6 });
+    tit.position.set(0, alt + 2.6, zP + 0.05); g.add(tit);
+    alvos.set("__funcao", { ps: [], cx: 0, cz: zP, lado: lx, h: alt });
+  }
+  g.traverse((m) => { if (m.isMesh) m.castShadow = false; });
+  mundo.add(g);
 }
 
 function irCamera(modo, d) {

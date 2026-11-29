@@ -171,6 +171,8 @@ input[type="range"] { flex:1; min-width:0; width:100%; accent-color:var(--accent
 .pt-casa:hover rect, .pt-casa:focus-visible rect { stroke:var(--accent); stroke-width:3; }
 .pt-casa-v { font:700 16px var(--mono); fill:#fff; letter-spacing:-.02em; }
 .pt-casa-un { font:600 7.5px var(--body); letter-spacing:0; opacity:.85; }
+.pt-casa-tot { font:600 8px var(--body); fill:rgba(255,255,255,.9); }
+.pt-casa-tot.escuro { fill:#2a2119; }
 .pt-casa-num { font:700 10.5px var(--mono); fill:rgba(255,255,255,.95); }
 .pt-casa-sg { font-family:var(--body); font-weight:700; font-size:12px; }
 .pt-casa-n { font:600 9px var(--body); fill:rgba(255,255,255,.9); }

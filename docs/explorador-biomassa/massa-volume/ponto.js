@@ -77,7 +77,15 @@
   let fontesP = null;
   function fontes() {
     if (!fontesP) fontesP = (async () => {
-      const [ts, ss] = await Promise.all([pedir(PRJ + "/themes?page=1&pageSize=100"), pedir(PRJ + "/themes/subthemes?page=1&pageSize=200")]);
+      // a lista de camadas muda pouco: fica guardada no navegador por um dia (a plataforma às vezes demora a responder)
+      const CHL = "carboncal:massa-volume:camadas:v1";
+      let ts, ss, g = null;
+      try { g = JSON.parse(localStorage.getItem(CHL) || "null"); } catch (_) {}
+      if (g && Date.now() - g.t < 864e5) ({ ts, ss } = g);
+      else {
+        [ts, ss] = await Promise.all([pedir(PRJ + "/themes?page=1&pageSize=100"), pedir(PRJ + "/themes/subthemes?page=1&pageSize=200")]);
+        try { localStorage.setItem(CHL, JSON.stringify({ t: Date.now(), ts: { themes: (ts.themes || []).map((t) => ({ id: t.id, key: t.key })) }, ss: { subthemes: (ss.subthemes || []).map((x) => ({ key: x.key, name: x.name, themeId: x.themeId, visibility: x.visibility, asset: x.asset ? { years: x.asset.years || [] } : null })) } })); } catch (_) {}
+      }
       const tema = new Map((ts.themes || []).map((t) => [t.id, t.key]));
       const ordem = (k) => { const m = k.match(/(alfa|beta|final)?-?v(\d+)-(\d+)/) || []; return ({ alfa: 1, beta: 2, final: 3 }[m[1]] || 0) * 1e6 + (+m[2] || 0) * 1e3 + (+m[3] || 0); };
       const out = [];
@@ -313,7 +321,7 @@
     $("pt-attrs").innerHTML = textoAtributos(at, classe);
     // janela 3 × 3
     const nove = V.nove.map((p, i) => ({ ...p, v: f.anos.length ? valorEm(V.h[i], ano, f.fator) : undefined }));
-    const base = { lat: AREA.centroDe(px.ix, px.iy).lat, lon: AREA.centroDe(px.ix, px.iy).lon, ano: ano || null, fonteSlug: f.chave.replace(/-[a-z0-9]{6}$/, ""), dens, densPixel: dens, eco, media, local, bioma: T.bioma,
+    const base = { pxIx: px.ix, pxIy: px.iy, lat: AREA.centroDe(px.ix, px.iy).lat, lon: AREA.centroDe(px.ix, px.iy).lon, ano: ano || null, fonteSlug: f.chave.replace(/-[a-z0-9]{6}$/, ""), dens, densPixel: dens, eco, media, local, bioma: T.bioma,
       classePixel: classe, classe: nomeClasse(classe), versao: f.nome, fonteNome: f.nome, attrs: at };
     const escreverValor = () => { $("pt-valor").innerHTML = base.dens != null
       ? `<span class="pt-num">${F(base.dens)}</span> t C/ha${ano ? " em " + ano : ""} <span class="pt-fonte-nome">· ${esc(f.nome)}</span>` + (base.pelaCor ? ` <span class="aviso">pela cor do mapa (faixa)</span>` : "")
@@ -393,13 +401,15 @@
   // o carbono no meio, o nome curto embaixo e uma faixa com a cor oficial da classe
   function desenharJanela(nove, g, L, f, ctx) {
     const s = 84, gap = 5, W = 3 * s + 2 * gap, D = ctx.D, ano = ctx.ano;
+    const haPixel = (iy) => { const lat = AREA.centroDe(0, iy).lat, m = AREA.PASSO * 111320; return (m * m * Math.cos((lat * Math.PI) / 180)) / 1e4; };
+    const total = (t) => (t >= 1 ? F(t, 3) + " t C" : F(t * 1000, 3) + " kg C");
     const naGrade = (p, arr) => { if (!g) return null; const q = p.ix - g.ix0, r = g.iyN - p.iy; return q >= 0 && r >= 0 && q < g.nx && r < g.nz ? arr[r * g.nx + q] : null; };
     const corCob = (c) => { const it = D.cob && D.cob.itens.find((x) => x.v === c); return it ? it.cor : "#999"; };
     const legiveis = [];
     $("pt-janela").innerHTML = nove.map((p, i) => {
       const x = (i % 3) * (s + gap), y = Math.floor(i / 3) * (s + gap), centro = i === 4;
       const exato = p.v !== undefined && p.v !== null, v = exato ? p.v : g ? naGrade(p, g.cmid) : null;
-      const cls = centro ? ctx.classeC : g ? naGrade(p, g.cls) : null, [sg, nm] = simbolo(cls);
+      const cls = centro ? ctx.classeC : g ? naGrade(p, g.cls) : null, [sg, nm] = cls == null && !g ? ["…", "lendo…"] : simbolo(cls);
       const fogo = (D.fogoViz && D.fogoViz.get(pxk(p.ix, p.iy))) || null;
       const queimas = fogo ? fogo.filter((h) => h[1] === 1 && h[0] <= ano).map((h) => h[0]) : [];
       const ult = queimas.length ? queimas[queimas.length - 1] : null, recente = ult != null && ano - ult <= 1;
@@ -411,7 +421,7 @@
       const linha2 = [];
       if (borda) linha2.push("↔");
       if (idade != null) linha2.push("🌱" + idade);
-      const desc = [`${cls != null ? cls + " " + sg + " · " + nm : "classe sem dado"}`, v != null ? F(v) + " t C/ha" + (exato ? "" : " (faixa do mapa)") : "carbono sem dado",
+      const desc = [`${cls != null ? cls + " " + sg + " · " + nm : "classe sem dado"}`, v != null ? F(v) + " t C/ha" + (exato ? "" : " (faixa do mapa)") + ` = ${total(v * haPixel(p.iy))} no pixel de ${F(haPixel(p.iy) * 1e4, 3)} m²` : "carbono sem dado",
         ult != null ? `última queima em ${ult} (${queimas.length} desde 1985)` : fogo ? "sem queima desde 1985" : "", borda ? "na borda com uso humano" : "", idade != null ? `vegetação secundária com ${idade} anos` : ""].filter(Boolean).join("; ");
       legiveis.push(desc);
       return `<g class="pt-casa${centro ? " centro" : ""}" data-i="${i}" tabindex="0" role="button" aria-label="${centro ? "Pixel clicado" : "Pixel vizinho"}: ${esc(desc)}"><title>${esc(desc)}</title>` +
@@ -420,8 +430,9 @@
         `<text x="${x + 6}" y="${y + 14}" class="pt-casa-num ${tc}">${cls != null ? cls : "–"} <tspan class="pt-casa-sg">${sg}</tspan></text>` +
         (flags.length ? `<text x="${x + s - 5}" y="${y + 14}" text-anchor="end" class="pt-casa-num ${tc}">${flags.join("")}</text>` : "") +
         (linha2.length ? `<text x="${x + s - 5}" y="${y + 30}" text-anchor="end" class="pt-casa-num pt-flag2 ${tc}">${linha2.join(" ")}</text>` : "") +
-        `<text x="${x + s / 2}" y="${y + s / 2 + 6}" text-anchor="middle" class="pt-casa-v ${tc}">${v != null ? (exato ? "" : "≈") + F(v, 3) + '<tspan class="pt-casa-un" dx="2">tC/ha</tspan>' : p.v === undefined ? "…" : "—"}</text>` +
-        `<text x="${x + s / 2}" y="${y + s - 15}" text-anchor="middle" class="pt-casa-n ${tc}">${esc(nm)}</text></g>`;
+        (v != null ? `<text x="${x + s / 2}" y="${y + s / 2 + 16}" text-anchor="middle" class="pt-casa-tot ${tc}">= ${total(v * haPixel(p.iy))} no pixel</text>` : "") +
+        `<text x="${x + s / 2}" y="${y + s / 2 + 3}" text-anchor="middle" class="pt-casa-v ${tc}">${v != null ? (exato ? "" : "≈") + F(v, 3) + '<tspan class="pt-casa-un" dx="2">tC/ha</tspan>' : p.v === undefined ? "…" : "—"}</text>` +
+        `<text x="${x + s / 2}" y="${y + s - 13}" text-anchor="middle" class="pt-casa-n ${tc}">${esc(nm)}</text></g>`;
     }).join("");
     $("pt-janela").setAttribute("viewBox", `-2 -2 ${W + 4} ${W + 4}`);
     $("pt-janela").querySelectorAll(".pt-casa").forEach((el) => {

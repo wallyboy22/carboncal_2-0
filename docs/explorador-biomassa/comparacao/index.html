@@ -750,7 +750,7 @@ function renderCodigos(f) {
   const cods = Object.keys(por).map(Number).filter((c) => por[c].a >= 1).sort((a, b) => por[b].t - por[a].t || por[b].a - por[a].a);
   const tT = cods.reduce((s, c) => s + por[c].t, 0), tA = cods.reduce((s, c) => s + por[c].a, 0);
   const conf = new Set(IF.a_confirmar || []), nomeC = (c) => (IF.codigos[c] || "código " + c).replace(" (provisório)", "");
-  const selos = (c) => (c >= 100 ? ' <span class="selo" title="no lugar de uma entrega do GT que ainda falta">provisório</span>' : "") + (conf.has(c) ? ' <span class="selo" title="significado do código em confirmação com a equipe do mapa único">a confirmar</span>' : "");
+  const selos = (c) => (c >= 100 ? ' <span class="selo" title="no lugar de uma entrega do GT que ainda falta">provisório</span>' : "") + (conf.has(c) ? ' <span class="selo" title="em verificação com a equipe do mapa único">a confirmar</span>' : "");
   const tit = `De onde vem o carbono do integrado · ${ano}`;
   CARTOES["c-codigos"] = { titulo: tit, unidade: "t C, ha e t C/ha", metodo: "banda fonte_{ano} do integrado: soma por código no recorte (não segue o filtro de cobertura)",
     csv: () => [["codigo", "fonte", "a_confirmar", "carbono_t", "pct_carbono", "area_com_pixel_ha", "densidade_t_C_ha"],
@@ -760,7 +760,7 @@ function renderCodigos(f) {
       const p = tT ? 100 * por[c].t / tT : 0;
       return `<tr><td>${c}</td><td>${esc(nomeC(c))}${selos(c)}</td><td><span class="barra-in" style="display:inline-block;vertical-align:middle;height:10px;border-radius:3px;background:var(--ink-2);opacity:.55;width:${Math.max(p, p > 0 ? 1 : 0) * 1.2}px"></span> ${pct(p)}</td><td>${massaTxt(por[c].t)}</td><td>${area(por[c].a)}</td><td>${por[c].a ? f1.format(por[c].t / por[c].a) : "—"}</td></tr>`; }).join("")}
     <tr class="grp"><td></td><td>Total</td><td></td><td>${massaTxt(tT)}</td><td>${area(tA)}</td><td>${tA ? f1.format(tT / tA) : "—"}</td></tr></tbody></table></div>
-    <p class="pnota">Códigos +100 = fonte provisória no lugar de uma entrega do GT que ainda falta. ${conf.size ? `Os códigos ${[...conf].join(", ")} estão marcados “a confirmar”: o significado vem dos metadados do asset e ainda está sendo confirmado com a equipe do mapa único.` : ""}</p>`, { soCsv: true });
+    <p class="pnota">Códigos +100 = fonte provisória no lugar de uma entrega do GT que ainda falta. Zero por regra (99) é diferente de “sem dado” (0). ${conf.size ? esc(IF.nota_confirmar || `Códigos ${[...conf].join(", ")} em verificação.`) : ""}</p>`, { soCsv: true });
 }
 
 // ---------- "tudo junto": integrado, entradas e referências no mesmo gráfico e na mesma tabela ----------

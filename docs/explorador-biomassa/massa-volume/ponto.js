@@ -166,6 +166,8 @@
     62: ["Ad", "Algodão"], 41: ["Lt", "Lav. temporária"], 46: ["Cf", "Café"], 47: ["Ct", "Citrus"], 35: ["Dd", "Dendê"], 48: ["Lp", "Lav. perene"],
     24: ["Ur", "Urbano"], 30: ["Mn", "Mineração"], 25: ["Nv", "Não vegetada"], 23: ["Pr", "Praia"], 33: ["Ag", "Água"], 31: ["Aq", "Aquicultura"], 75: ["Fv", "Fotovoltaica"] };
   const simbolo = (c) => SIMB[c] || [c != null ? "?" : "–", c != null ? "classe " + c : "sem dado"];
+  const num2 = (c) => (c == null ? "–" : String(c).padStart(2, "0"));
+  const rotuloClasse = (c) => (c == null ? "sem dado" : `${num2(c)} - ${simbolo(c)[1]}`);
 
   // ---------- estado ----------
   const E = { fonte: null, fontes: [], ano: null, px: null, dados: null, tocando: false, laco: null };
@@ -306,7 +308,7 @@
     $("pt-status").textContent = "";
     $("pt-res").hidden = false;
     $("pt-local").innerHTML = `<b>${esc(local || "Fora dos limites do Brasil")}</b>${T.regiao ? ` <span>· ${esc(T.regiao)}</span>` : ""}`;
-    $("pt-classe").innerHTML = classe != null ? `Cobertura em ${anoCob}: <b>${esc(nomeClasse(classe))}</b> (Coleção 11)` : "Cobertura: sem resposta da Coleção 11.";
+    $("pt-classe").innerHTML = classe != null ? `Cobertura em ${anoCob}: <b>${num2(classe)} - ${esc(nomeClasse(classe))}</b> (Coleção 11)` : "Cobertura: sem resposta da Coleção 11.";
     desenharSerie(serie, ano, L, (a) => { parar(); irAno(a); }, D);
     desenharHistorico(D, anoCob, f);
     $("pt-serie-box").hidden = !serie.length;
@@ -423,7 +425,7 @@
       const linha2 = [];
       if (borda) linha2.push("↔");
       if (idade != null) linha2.push("🌱" + idade);
-      const desc = [`${cls != null ? cls + " " + sg + " · " + nm : "classe sem dado"}`, v != null ? F(v) + " t C/ha" + (exato ? "" : " (faixa do mapa)") + ` = ${total(v * haPixel(p.iy))} no pixel de ${F(haPixel(p.iy) * 1e4, 3)} m²` : "carbono sem dado",
+      const desc = [`${cls != null ? rotuloClasse(cls) : "classe sem dado"}`, v != null ? F(v) + " t C/ha" + (exato ? "" : " (faixa do mapa)") + ` = ${total(v * haPixel(p.iy))} no pixel de ${F(haPixel(p.iy) * 1e4, 3)} m²` : "carbono sem dado",
         ult != null ? `última queima em ${ult} (${queimas.length} desde 1985)` : fogo ? "sem queima desde 1985" : "", borda ? "na borda com uso humano" : "", idade != null ? `vegetação secundária com ${idade} anos` : ""].filter(Boolean).join("; ");
       legiveis.push(desc);
       return `<g class="pt-casa${centro ? " centro" : ""}" data-i="${i}" tabindex="0" role="button" aria-label="${centro ? "Pixel clicado" : "Pixel vizinho"}: ${esc(desc)}"><title>${esc(desc)}</title>` +
@@ -433,7 +435,7 @@
         (flags.length ? `<text x="${x + s - 5}" y="${y + 14}" text-anchor="end" class="pt-casa-num ${tc}">${flags.join("")}</text>` : "") +
         (linha2.length ? `<text x="${x + s - 5}" y="${y + 30}" text-anchor="end" class="pt-casa-num pt-flag2 ${tc}">${linha2.join(" ")}</text>` : "") +
         `<text x="${x + s / 2}" y="${y + s / 2 + 2}" text-anchor="middle" class="pt-casa-v ${tc}">${v != null ? (exato ? "" : "≈") + F(v, 3) + '<tspan class="pt-casa-un" dx="2">tC/ha</tspan>' : p.v === undefined ? "…" : "—"}</text>` +
-        `<text x="${x + s / 2}" y="${y + s - 5}" text-anchor="middle" class="pt-casa-faixa">${cls != null ? `${cls} ${sg} · ${esc(nm)}` : esc(nm)}</text></g>`;
+        `<text x="${x + s / 2}" y="${y + s - 5}" text-anchor="middle" class="pt-casa-faixa">${cls != null ? esc(rotuloClasse(cls)) : esc(nm)}</text></g>`;
     }).join("");
     $("pt-janela").setAttribute("viewBox", `-2 -2 ${W + 4} ${W + 4}`);
     $("pt-janela").querySelectorAll(".pt-casa").forEach((el) => {
@@ -443,7 +445,7 @@
     });
     const vs = nove.map((p) => (p.v !== undefined && p.v !== null ? p.v : g ? naGrade(p, g.cmid) : null)).filter((v) => v != null);
     $("pt-janela-nota").innerHTML = (vs.length ? `Média dos ${vs.length} pixels: <b>${F(vs.reduce((a, b) => a + b, 0) / vs.length)} t C/ha</b> (cerca de 0,7 ha). ` : "") +
-      `Canto: carbono total no pixel; faixa de baixo: número, sigla e nome da classe da Col. 11 em ${ano}, na cor da classe. 🔥 ano da última queima (forte se foi no ano ou no anterior), ↔ borda com uso humano, 🌱 idade da vegetação secundária; ≈ valor pela faixa do mapa. Toque num vizinho para ir até ele.`;
+      `Canto: carbono total no pixel; faixa de baixo: número e nome da classe da Col. 11 em ${ano}, na cor da classe. 🔥 ano da última queima (forte se foi no ano ou no anterior), ↔ borda com uso humano, 🌱 idade da vegetação secundária; ≈ valor pela faixa do mapa. Toque num vizinho para ir até ele.`;
   }
   // faixa do uso e cobertura do pixel (Col. 11, 1985–2025): um ano por coluna, cor e sigla da classe, e os períodos em texto
   function desenharHistorico(D, anoSel, f) {
@@ -455,16 +457,16 @@
     // períodos seguidos da mesma classe
     const per = [];
     for (const [a, c] of H) { const u = per[per.length - 1]; if (u && u.c === c) u.fim = a; else per.push({ c, ini: a, fim: a }); }
-    let svg = H.map(([a, c], i) => `<rect class="pt-hcob${a === anoSel ? " sel" : ""}" data-ano="${a}" x="${(i * bw).toFixed(2)}" y="0" width="${(bw + 0.3).toFixed(2)}" height="${alt}" fill="${cor(c)}"><title>${a}: ${c != null ? c + " " + simbolo(c)[0] + " · " + simbolo(c)[1] : "sem dado"}</title></rect>`).join("");
+    let svg = H.map(([a, c], i) => `<rect class="pt-hcob${a === anoSel ? " sel" : ""}" data-ano="${a}" x="${(i * bw).toFixed(2)}" y="0" width="${(bw + 0.3).toFixed(2)}" height="${alt}" fill="${cor(c)}"><title>${a}: ${rotuloClasse(c)}</title></rect>`).join("");
     // sigla no meio de cada período largo o bastante
     svg += per.map((p) => { const i0 = H.findIndex((h) => h[0] === p.ini), i1 = H.findIndex((h) => h[0] === p.fim), w = (i1 - i0 + 1) * bw;
-      return w >= 26 ? `<text x="${(i0 * bw + w / 2).toFixed(1)}" y="${alt / 2 + 4}" text-anchor="middle" class="pt-hcob-sg">${p.c != null ? p.c + " " + simbolo(p.c)[0] : "–"}</text>` : ""; }).join("");
+      return w >= 26 ? `<text x="${(i0 * bw + w / 2).toFixed(1)}" y="${alt / 2 + 4}" text-anchor="middle" class="pt-hcob-sg">${num2(p.c)}</text>` : ""; }).join("");
     const iSel = H.findIndex((h) => h[0] === anoSel);
     if (iSel >= 0) svg += `<rect x="${(iSel * bw).toFixed(2)}" y="-1" width="${bw.toFixed(2)}" height="${alt + 2}" class="pt-hcob-marca"/>`;
     for (const a of [H[0][0], 1990, 2000, 2010, 2020, H[n - 1][0]]) { const i = H.findIndex((h) => h[0] === a); if (i >= 0) svg += `<text x="${(i * bw + bw / 2).toFixed(1)}" y="${alt + 13}" text-anchor="middle" class="pt-ano">${a}</text>`; }
     $("pt-hist").innerHTML = svg;
     $("pt-hist").querySelectorAll(".pt-hcob").forEach((r) => r.addEventListener("click", () => { const a = +r.dataset.ano; if (f.anos.includes(a)) { parar(); irAno(a); } }));
-    $("pt-hist-per").innerHTML = per.map((p) => `<span><i class="sw" style="background:${cor(p.c)}"></i>${p.ini === p.fim ? p.ini : p.ini + "–" + p.fim} <b>${p.c != null ? p.c + " " + simbolo(p.c)[0] : "–"}</b> ${esc(p.c != null ? simbolo(p.c)[1] : "sem dado")}</span>`).join('<span class="pt-seta">→</span>');
+    $("pt-hist-per").innerHTML = per.map((p) => `<span><i class="sw" style="background:${cor(p.c)}"></i>${p.ini === p.fim ? p.ini : p.ini + "–" + p.fim} <b>${esc(rotuloClasse(p.c))}</b></span>`).join('<span class="pt-seta">→</span>');
   }
 
   function desenharSerie(serie, ano, L, escolher, D) {
@@ -477,8 +479,8 @@
       return `<g class="pt-barra${h.ano === ano ? " sel" : ""}" data-ano="${h.ano}" tabindex="0" role="button" aria-label="${h.ano}: ${h.v != null ? F(h.v) + " t C/ha" : "sem dado"}">` +
         `<rect x="${x + 2}" y="0" width="${bw - 4}" height="${H - b + fx + 8}" class="pt-alvo"/>` +
         `<rect x="${x + 3}" y="${H - b - hh}" width="${bw - 6}" height="${hh}" rx="2" fill="${corDe(L, h.v)}"/>` +
-        (() => { const c = classeAno(h.ano); return `<rect x="${x + 3}" y="${H - b + 4}" width="${bw - 6}" height="${fx}" rx="2" fill="${corCls(c)}"><title>${h.ano}: ${c != null ? c + " " + simbolo(c)[0] + " · " + simbolo(c)[1] : "sem dado"}</title></rect>` +
-          (c != null && bw >= 22 ? `<text x="${x + bw / 2}" y="${H - b + 4 + fx / 2 + 3.5}" text-anchor="middle" class="pt-serie-cls">${simbolo(c)[0]}</text>` : ""); })() +
+        (() => { const c = classeAno(h.ano); return `<rect x="${x + 3}" y="${H - b + 4}" width="${bw - 6}" height="${fx}" rx="2" fill="${corCls(c)}"><title>${h.ano}: ${rotuloClasse(c)}</title></rect>` +
+          (c != null && bw >= 22 ? `<text x="${x + bw / 2}" y="${H - b + 4 + fx / 2 + 3.5}" text-anchor="middle" class="pt-serie-cls">${num2(c)}</text>` : ""); })() +
         `<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle" class="pt-ano">${String(h.ano).slice(2)}</text>` +
         (h.ano === ano && h.v != null ? `<text x="${x + bw / 2}" y="${H - b - hh - 4}" text-anchor="middle" class="pt-rot">${F(h.v)}</text>` : "") + `</g>`;
     }).join("");

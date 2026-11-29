@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Herbáceas: campo × modelo · Explorador do carbono na biomassa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Mono:wght@500;600&family=Josefin+Sans:wght@300;600&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Explorador v2 (29/11/2026): abas, gráficos no estilo do PPT do MapBiomas Solo, níveis da legenda Col. 11, bioma/estado,
+   mapas pré-gerados por recorte e ano. Tokens também em .tema-claro/.tema-escuro (o PNG sai sempre no tema claro). */
+:root, .tema-claro {
+  color-scheme: light;
+  --page: #f3ede2; --surface: #fbf8f2; --paper-2: #ece4d6;
+  --ink: #2a2119; --ink-2: #5b4a3b; --muted: #7d6b58;
+  --grid: #e6dccb; --axis: #cbbca4; --ring: rgba(70,50,30,0.12);
+  --accent: #1a7f37; --accent-weak: #d9eedd; --brand: #23b14d; --brand-2: #8fd3a0; --on-accent: #fbf8f2; --map-grey: #8a8a8a;
+  --destaque: #b5562f;
+  /* paleta categórica validada (dataviz/validate_palette.js) nos dois temas; variantes da mesma família = traço/hachura */
+  --s-cerrado: #b5562f; --s-esa: #1f72a8; --s-agricultura: #8a6d00; --s-pastagem_gpp: #7a4fa0; --s-campos_gpp: #2f8a5a;
+  --warn-bg: #f5e8cc; --warn-line: #c39d33;
+  --shadow: 0 1px 2px rgba(70,50,30,0.05), 0 8px 24px rgba(70,50,30,0.07);
+  --display: "Fraunces", Georgia, serif;
+  --body: "Source Sans 3", system-ui, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --logo: "Josefin Sans", system-ui, sans-serif;
+  --ppt: "Montserrat", "Source Sans 3", system-ui, sans-serif;
+}
+:root[data-theme="dark"], .tema-escuro {
+  color-scheme: dark;
+  --page: #16120e; --surface: #201b16; --paper-2: #2a231c;
+  --ink: #f2ece2; --ink-2: #cdbfac; --muted: #9c8c78;
+  --grid: #2f2821; --axis: #463b30; --ring: rgba(255,240,220,0.10);
+  --accent: #5fcf7c; --accent-weak: #1f3a26; --brand: #3fc463; --brand-2: #2f7a45; --on-accent: #16120e; --map-grey: #b5ada3;
+  --destaque: #e08a5a;
+  --s-cerrado: #d06e40; --s-esa: #4a9ad4; --s-agricultura: #a98b1c; --s-pastagem_gpp: #a27fd0; --s-campos_gpp: #3f9c6c;
+  --warn-bg: #3d3122; --warn-line: #e2c56a;
+  --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.25);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 var(--body); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+.wrap { max-width: 1400px; margin: 0 auto; padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3, h4 { font-family: var(--display); font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+a { color: var(--accent); }
+code { font: 0.84em var(--mono); background: var(--paper-2); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+button { font: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.topbar { background: var(--surface); border-bottom: 1px solid var(--ring); }
+.topbar-inner { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; padding-block: 12px; flex-wrap: wrap; }
+.mosaico { width: 52px; height: 40px; flex: none; display: block; }
+.oficial { background: var(--paper-2); color: var(--ink-2); font-size: 0.78rem; text-align: center; padding: 5px 12px; }
+.brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.wm { font-family: var(--logo); line-height: 1; flex: none; }
+.wm .l1 { display: block; font-size: 1.55rem; letter-spacing: 0.04em; font-weight: 300; color: var(--map-grey); }
+.wm .l1 b { font-weight: 600; color: var(--brand); }
+.wm .l2 { display: block; font-size: 0.95rem; letter-spacing: 0.08em; color: var(--brand); margin-top: 3px; font-weight: 300; }
+.brand-txt { border-left: 1px solid var(--grid); padding-left: 14px; min-width: 0; }
+.brand-txt h1 { margin: 0; font-size: 1.15rem; }
+.brand-txt h1 span { color: var(--accent); }
+.brand-txt p { margin: 0; font-size: 0.82rem; color: var(--ink-2); }
+@media (max-width: 640px) { .brand-txt { border: 0; padding: 0; } }
+.top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--axis); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: 6px 12px; font-size: 0.8rem; font-weight: 600; cursor: pointer; white-space: nowrap; text-decoration: none; }
+.btn:hover { color: var(--ink); border-color: var(--muted); }
+.btn[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.tag { font: 600 0.7rem var(--mono); letter-spacing: 0.04em; padding: 5px 10px; border-radius: 999px; background: var(--accent-weak); color: var(--ink-2); white-space: nowrap; }
+
+.layout { display: grid; grid-template-columns: 268px minmax(0, 1fr); gap: 20px; align-items: start; padding-top: 18px; }
+.painel { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; background: var(--surface); border: 1px solid var(--ring); border-radius: 14px; box-shadow: var(--shadow); padding: 14px 14px 16px; display: flex; flex-direction: column; gap: 15px; }
+@media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } .painel { position: static; max-height: none; } }
+.pgrupo { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.flabel { font: 600 0.66rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--axis); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: 4px 10px; font-size: 0.8rem; font-weight: 600; cursor: pointer; line-height: 1.3; }
+.chip:hover:not(:disabled) { border-color: var(--muted); color: var(--ink); }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.chip:disabled { opacity: 0.4; cursor: not-allowed; }
+select { appearance: none; width: 100%; min-width: 0; padding: 7px 30px 7px 11px; border: 1px solid var(--axis); border-radius: 9px; color: var(--ink); font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer;
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%239c8c78' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 11px center; }
+.year-row { display: flex; align-items: center; gap: 10px; }
+.year-row output { font: 600 1.3rem/1 var(--display); min-width: 3.2ch; font-variant-numeric: tabular-nums; }
+input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; }
+.range-scale { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--muted); }
+.pnota { font-size: 0.76rem; color: var(--muted); margin: 0; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 3px; border-radius: 10px; background: var(--paper-2); }
+.seg button { border: 0; background: transparent; padding: 5px 10px; border-radius: 7px; font-size: 0.78rem; font-weight: 600; color: var(--ink-2); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+
+.abas { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--axis); margin-bottom: 16px; }
+.abas button { border: 0; background: transparent; padding: 9px 14px; font-size: 0.92rem; font-weight: 600; color: var(--ink-2); cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.abas button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.aba[hidden] { display: none; }
+
+.legend { display: flex; gap: 4px 16px; flex-wrap: wrap; margin: 0 0 8px; font-size: 0.82rem; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 11px; height: 11px; border-radius: 3px; display: inline-block; flex: none; }
+.sw.hach { background-image: repeating-linear-gradient(135deg, var(--muted) 0 1.5px, transparent 1.5px 5px) !important; background-color: var(--paper-2) !important; border: 1px solid var(--ink-2); }
+.sw.traco { height: 3px; width: 16px; border-radius: 0; background: repeating-linear-gradient(90deg, var(--c) 0 4px, transparent 4px 7px) !important; }
+.glifo { width: 13px; height: 13px; flex: none; }
+
+.kpis { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); margin-bottom: 16px; }
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 16px 18px; min-width: 0; box-shadow: var(--shadow); }
+.bloco { margin-bottom: 16px; }
+/* cartões no estilo do PPT do Solo: rótulo pequeno, número grande, variação colorida */
+.kpi { border: 1px solid var(--ring); border-radius: 12px; }
+.kpi .label { font: 500 0.82rem var(--ppt); color: var(--ink-2); letter-spacing: 0.01em; }
+.kpi .value { font: 700 2.3rem/1.1 var(--ppt); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.kpi .value small { font: 700 1.05rem var(--ppt); margin-left: 6px; }
+.kpi .delta { font: 500 0.95rem var(--ppt); color: var(--destaque); margin-top: 6px; }
+.kpi .tnote { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+.grid2 { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin-bottom: 16px; align-items: start; }
+.grid2.mapa { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); }
+@media (max-width: 1180px) { .grid2, .grid2.mapa { grid-template-columns: minmax(0, 1fr); } }
+.card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 10px; }
+.card-head > div:first-child { flex: 1 1 260px; min-width: 0; }
+.acoes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.card h3 { margin: 0; font: 700 1.05rem/1.3 var(--ppt); letter-spacing: 0; }
+.card .sub { margin: 3px 0 0; font-size: 0.82rem; color: var(--muted); max-width: 80ch; }
+.chart { position: relative; height: 340px; }
+.cv { position: relative; }
+.cv canvas { display: block; width: 100%; }
+.tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--page); padding: 7px 10px; border-radius: 7px; font-size: 0.8rem; z-index: 40; max-width: 320px; display: none; }
+.multiplos { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
+.mini { border: 1px solid var(--ring); border-top: 3px solid var(--c); border-radius: 10px; padding: 10px 12px 8px; min-width: 0; }
+.mini-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.mini h4 { margin: 0; font-size: 0.95rem; }
+.mini .sub { font-size: 0.76rem; }
+.mini .chart { height: 200px; margin-top: 4px; }
+.dl { display: inline-flex; gap: 4px; flex: none; }
+.dl button { border: 1px solid var(--axis); background: var(--surface); color: var(--ink-2); border-radius: 6px; padding: 2px 8px; font: 600 0.68rem var(--mono); letter-spacing: 0.04em; cursor: pointer; }
+.dl button:hover { color: var(--ink); border-color: var(--muted); }
+.note { margin: 0 0 16px; background: var(--warn-bg); border-left: 4px solid var(--warn-line); padding: 10px 14px; border-radius: 0 10px 10px 0; font-size: 0.86rem; }
+.scroll { overflow: auto; max-height: 520px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.84rem; }
+th, td { padding: 6px 10px; border-bottom: 1px solid var(--grid); text-align: right; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { position: sticky; top: 0; background: var(--surface); color: var(--ink-2); font: 600 0.66rem var(--mono); letter-spacing: 0.05em; text-transform: uppercase; }
+td { font-variant-numeric: tabular-nums; }
+td .sw { margin-right: 6px; vertical-align: -1px; }
+tr.tot td { font-weight: 700; border-top: 1.5px solid var(--ink); }
+/* mapa */
+.mapa-box { position: relative; background: var(--paper-2); border-radius: 10px; min-height: 260px; display: flex; align-items: center; justify-content: center; padding: 8px; }
+.mapa-box img { max-width: 100%; max-height: 520px; display: block; }
+.mapa-ano { position: absolute; top: 8px; left: 12px; font: 500 1.6rem var(--ppt); color: var(--ink); }
+.mapa-vazio { color: var(--muted); font-size: 0.86rem; text-align: center; padding: 30px; }
+.barra-leg { display: grid; grid-template-columns: repeat(13, 1fr); margin-top: 8px; }
+.barra-leg i { height: 12px; display: block; }
+.barra-leg span { font: 500 0.66rem var(--mono); color: var(--ink-2); text-align: left; }
+.mapas-lado { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
+@media (max-width: 760px) { .mapas-lado { grid-template-columns: 1fr; } }
+.mapas-lado h4 { margin: 0 0 6px; font: 700 0.9rem var(--ppt); }
+.method dl { display: grid; grid-template-columns: minmax(140px, 220px) minmax(0, 1fr); gap: 8px 16px; margin: 0; font-size: 0.9rem; }
+.method dt { font-weight: 700; } .method dd { margin: 0; color: var(--ink-2); }
+@media (max-width: 640px) { .method dl { grid-template-columns: minmax(0, 1fr); } }
+.toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--page); padding: 8px 14px; border-radius: 8px; font-size: 0.85rem; z-index: 50; }
+footer { padding-block: 20px 40px; font-size: 0.8rem; color: var(--muted); }
+
+.prosa { max-width: 78ch; }
+.prosa p, .prosa li { color: var(--ink-2); }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
+@media (max-width: 520px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--surface); border-radius: 12px; box-shadow: var(--shadow); padding: 16px 18px; min-width: 0; }
+.card h3 { margin: 0 0 2px; font-size: 1.05rem; } .card .sub { margin: 0 0 10px; color: var(--muted); font-size: 0.85rem; }
+.cv { position: relative; height: 340px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-block: 14px; }
+.kpi { background: var(--surface); border-radius: 12px; box-shadow: var(--shadow); padding: 12px 14px; }
+.kpi .lab { font-size: 0.8rem; color: var(--muted); } .kpi .val { font: 600 1.6rem/1.15 var(--display); font-variant-numeric: tabular-nums; }
+.kpi .det { font-size: 0.8rem; color: var(--ink-2); }
+.pill { display: inline-block; font-size: 0.75rem; padding: 1px 8px; border-radius: 99px; background: var(--paper-2); color: var(--ink-2); }
+.pill.ok { background: var(--accent-weak); color: var(--accent); }
+table.t { border-collapse: collapse; width: 100%; font-size: 0.86rem; }
+table.t th, table.t td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+table.t td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+section { margin-block: 22px; }
+.mapa { border-left: 3px solid var(--grid); padding-left: 12px; margin-block: 10px; }
+.mapa.prop { border-left-color: var(--accent); }
+.mapa h4 { margin: 0 0 4px; font-size: 1rem; }
+.mapa p { margin: 0; color: var(--ink-2); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<div class="oficial">Página <b>não oficial e exploratória</b> do GT Carbono do MapBiomas. Análise preliminar, sujeita a revisão.</div>
+<header class="topbar"><div class="wrap topbar-inner">
+  <div class="brand"><svg class="mosaico" viewBox="0 0 52 37" aria-hidden="true"><g id="mos"></g></svg>
+    <span class="wm" aria-label="MapBiomas Carbono"><span class="l1">MAP<b>BIOMAS</b></span><span class="l2">[CARBONO]</span></span>
+    <div class="brand-txt"><h1>Herbáceas: <span>campo × modelo</span></h1><p>Biomassa aérea do estrato herbáceo medida em campo, contra a equação da Eliana Fonseca e modelos candidatos</p></div>
+  </div>
+  <div class="top-actions"><a class="btn" href="../">← Voltar ao explorador</a><button type="button" class="btn" id="btn-tema" aria-pressed="false">◐ Tema escuro</button></div>
+</div></header>
+<main class="wrap">
+<section class="prosa">
+  <h2>O que os dados de campo dizem</h2>
+  <p>Juntamos <b>255 medições de biomassa aérea herbácea</b> em <b>30 sítios</b>: a pesquisa bibliográfica aberta do GT (29/11/2026) e a base <b>Fogo FAPESP, da Alessandra Fidelis</b> (exclusiva; aqui só em agregados). Em cada ponto extraímos o Landsat a 30 m com o mesmo pré-processamento da v1 e calculamos o que a equação da Eliana daria ali. Os modelos foram avaliados <b>deixando um sítio de fora por vez</b>, para medir o erro em lugares que o modelo nunca viu.</p>
+  <ul>
+    <li><b>A equação da Eliana funciona onde foi feita.</b> Nas 15 áreas da tese (Bagé, nov e jan) ela dá ~595 kg/ha contra 650–690 medidos. Em março o campo chega a ~1.800 kg/ha e ela não acompanha.</li>
+    <li><b>Fora do Pampa ela erra o nível.</b> No Cerrado o campo tem 6.6× o que a equação prevê, sem correlação entre sítios; nos campos gerais do Paraná, ~60×; na Caatinga ela superestima (~2×).</li>
+    <li><b>A maior parte da variação está entre sítios</b> (82% em ln), não entre parcelas do mesmo sítio. É o que o mapa precisa acertar.</li>
+    <li><b>Só o Cerrado tem sítios suficientes</b> (26) para ajustar e validar um modelo próprio. Pampa, Mata Atlântica e Caatinga têm um sítio cada; Pantanal e Amazônia, nenhum com coordenada.</li>
+    <li><b>No Cerrado, um modelo espectral próprio, que dá para mapear</b> (média da estação chuvosa + composto da seca, jun–set), erra ~20% menos que uma constante por sítio. Um modelo único para o Brasil não supera a constante.</li>
+  </ul>
+</section>
+<div class="kpis" id="kpis"></div>
+<section class="grid2">
+  <div class="card"><h3>Campo × equação da Eliana</h3><p class="sub">Biomassa aérea herbácea (kg/ha, escala log). Cada ponto é uma medição da bibliografia aberta. A linha é 1:1.</p><div class="cv"><canvas id="g1" role="img" aria-label="Dispersão campo contra equação"></canvas></div><p class="sub" id="g1-nota"></p></div>
+  <div class="card"><h3>Erro dos modelos no Cerrado</h3><p class="sub">Erro quadrático médio por sítio, validação deixando um sítio de fora (26 sítios). Verde = dá para mapear; cinza = só comparação. O intervalo de 90% (reamostragem de sítios) está no tooltip e na tabela abaixo.</p><div class="cv" style="height:420px"><canvas id="g2" role="img" aria-label="Erro dos modelos com intervalo"></canvas></div></div>
+</section>
+<section class="grid2">
+  <div class="card"><h3>Por região</h3><p class="sub">Mediana de campo e da equação, razão campo/equação e correlação de Spearman entre sítios.</p><div style="overflow-x:auto"><table class="t" id="tab-reg"></table></div></div>
+  <div class="card"><h3>Cerrado: biomassa e tempo desde o último fogo</h3><p class="sub">Mediana de campo por classe de anos desde o último fogo (MapBiomas Fogo 5.1). "6+" inclui pontos sem fogo registrado desde 1985.</p><div class="cv"><canvas id="g3" role="img" aria-label="Biomassa por tempo desde o fogo"></canvas></div></div>
+</section>
+<section class="card">
+  <h3>Todos os modelos testados no Cerrado</h3><p class="sub">RMSE e viés em kg/ha por sítio; R² entre sítios; P = proporção das reamostragens em que o modelo erra menos que a constante.</p>
+  <div style="overflow-x:auto"><table class="t" id="tab-mod"></table></div>
+</section>
+<section class="card prosa" style="max-width:none">
+  <h3>Mapas: os que já existem e os propostos</h3>
+  <div class="mapa"><h4>A · v1 global, equação da Eliana <span class="pill">rodando</span></h4><p>Válida no Pampa, nos meses de crescimento. Nos outros biomas é extrapolação: subestima o Cerrado ~7× e os campos de altitude muito mais. Fica como referência e linha de base.</p></div>
+  <div class="mapa"><h4>B · Cerrado, valores da base Fogo FAPESP <span class="pill">rodando</span></h4><p>Mediana por classe (~3,7 t/ha). Nesta validação, por classe e constante empatam (RMSE ~1.840–1.870 kg/ha): é uma boa linha de base, sem variação espacial.</p></div>
+  <div class="mapa prop"><h4>C · proposta: Cerrado v2 espectral <span class="pill ok">recomendado</span></h4><p>ln-linear com a média da estação chuvosa e o composto da seca (jun–set), ajustado nos 26 sítios do Cerrado. RMSE por sítio ~1502 kg/ha contra ~1874 da constante (P = 0.92). Não incluir tempo desde o fogo nem classe: não melhoraram fora da amostra.</p></div>
+  <div class="mapa prop"><h4>D · proposta: Brasil v2 híbrido por bioma <span class="pill ok">recomendado</span></h4><p>Pampa com a equação da Eliana; Cerrado com o modelo C; Caatinga, Mata Atlântica, Pantanal e Amazônia com valor de referência da literatura por bioma, marcado como baixa confiança, até haver mais sítios. Cada pixel leva a fonte do valor numa banda.</p></div>
+  <div class="mapa"><h4>Não recomendado agora · modelo único para o Brasil</h4><p>Regressão ou floresta aleatória com todos os biomas juntos não superou a constante (R² entre sítios ≤ 0,07). Com um sítio por bioma fora do Cerrado, não há como separar bioma de sítio.</p></div>
+  <p><b>Para expandir:</b> o que mais ajuda é ganhar sítios com coordenada e data em Pampa, Pantanal, Caatinga, Mata Atlântica e Amazônia (não mais parcelas no mesmo sítio). A tese da Eliana e Fonseca et al. 2007 têm as variáveis espectrais por unidade; pedir as coordenadas das 15 unidades de Bagé deixaria o Pampa validável.</p>
+</section>
+<section class="card method">
+  <h3>Método e ressalvas</h3>
+  <dl>
+    <dt>Dados de campo</dt><dd>Bibliografia aberta (Canastra/UFU 2021, Le Stradic et al. 2018, Tombador, Jalapão, Seger et al. 2012–13, tese de Fonseca 2002–03, Conrado et al. 2016, Calabozo 1986 e outros) e base Fogo FAPESP (Alessandra Fidelis, 14 sítios, 92 unidades; só agregados nesta página). Biomassa total em pé (viva + morta), em kg/ha de matéria seca.</dd>
+    <dt>Satélite</dt><dd>Landsat 5/7/8/9 Coleção 2 nível 2, harmonização OLI→ETM+ (Roy et al. 2016), mesma máscara de nuvem e filtros da v1, a 30 m no ponto. Estação de crescimento do bioma (a mais recente antes da coleta), 60 dias antes da coleta e composto da seca (jun–set).</dd>
+    <dt>Validação</dt><dd>Deixa um sítio de fora (agrupamento ~0,1° por fonte). Métricas por sítio (mediana do sítio), para que sítios com muitas parcelas não dominem; intervalos de 90% por reamostragem de sítios (2.000 vezes). Regressões ln-lineares com ridge e correção de retransformação (smearing); floresta aleatória com 400 árvores.</dd>
+    <dt>Ressalvas</dt><dd>Coordenadas aproximadas na tese de Fonseca (estação de Bagé) e no Tombador/Zupo. Em Le Stradic a biomassa viva inclui arbustos. O tempo desde o fogo é censurado em 1985. Os modelos com "60 dias antes da coleta" não dão mapa anual e servem só de comparação. Uma única fonte por bioma fora do Cerrado.</dd>
+    <dt>Código</dt><dd><code>analises/herbaceas_brasil/modelo_regional/</code> (extrair_pontos.py, extrair_seca.py, analisar.py, gerar_aba.py).</dd>
+  </dl>
+</section>
+<footer>MapBiomas Carbono · GT Carbono · gerado em 29/11/2026</footer>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const D = {"modelos": [{"id": "C0", "nome": "equação da Eliana (v1)", "mapeavel": true, "rmse": 4346.879429150237, "ic": [3711.7886707424504, 4978.100611670365], "vies": -3938.8915261762336, "r2": -5.092833368596241, "p": 0.0, "rmse_ln": 2.0201865297059034}, {"id": "C1", "nome": "constante (mediana do Cerrado)", "mapeavel": true, "rmse": 1874.290197696367, "ic": [1352.7932683698798, 2338.0650010484114], "vies": -474.3021153846151, "r2": -0.13275967514262232, "p": 0.0, "rmse_ln": 0.4755043312329919}, {"id": "C2", "nome": "mediana por classe da Col. 11 (ensaio Fogo FAPESP)", "mapeavel": true, "rmse": 1839.7871693956868, "ic": [1368.3865247876574, 2262.5435235914306], "vies": -360.32826923076897, "r2": -0.09143853719665795, "p": 0.6245, "rmse_ln": 0.4678572769359734}, {"id": "C3", "nome": "tempo desde o fogo (ln) + classe", "mapeavel": true, "rmse": 2060.427673696826, "ic": [1593.4247942598975, 2470.639996612933], "vies": 98.87409378516021, "r2": -0.36892249784056297, "p": 0.0575, "rmse_ln": 0.52317823389655}, {"id": "C4", "nome": "ln-linear espectral (estação + 60 dias)", "mapeavel": false, "rmse": 1444.7219731945522, "ic": [1176.3681427220201, 1676.7925818750848], "vies": 312.6954030559493, "r2": 0.3269727187011976, "p": 0.9475, "rmse_ln": 0.4663468156477984}, {"id": "C5", "nome": "ln-linear espectral + fogo + classe", "mapeavel": false, "rmse": 1561.2563190925505, "ic": [1290.471221109824, 1803.682520189967], "vies": 124.89680038726972, "r2": 0.2140181256278112, "p": 0.9025, "rmse_ln": 0.4581165687758646}, {"id": "C6", "nome": "floresta aleatória (espectral + fogo + classe)", "mapeavel": false, "rmse": 1714.8271334537587, "ic": [1278.844324118804, 2094.556974626376], "vies": -157.96724935640754, "r2": 0.051789400276565645, "p": 0.921, "rmse_ln": 0.46381660678847725}, {"id": "C7", "nome": "ln-linear espectral só da estação (mapeável)", "mapeavel": true, "rmse": 1680.044983465226, "ic": [1299.6968246255503, 2025.074693853493], "vies": 305.73916349359337, "r2": 0.08986475475835753, "p": 0.847, "rmse_ln": 0.4669615679338208}, {"id": "C8", "nome": "ln-linear estação + fogo + classe (mapeável)", "mapeavel": true, "rmse": 1799.6713636126983, "ic": [1404.9379485798481, 2160.6383890854145], "vies": 74.58174626318458, "r2": -0.04436071025925492, "p": 0.6485, "rmse_ln": 0.47087874365596066}, {"id": "C9", "nome": "ln-linear só bandas da estação (red, nir, swir1, swir2)", "mapeavel": true, "rmse": 1891.679122389214, "ic": [1416.7199025376317, 2308.449001148955], "vies": 254.52567681880504, "r2": -0.15387577061073676, "p": 0.446, "rmse_ln": 0.479886769859617}, {"id": "C10", "nome": "ln-linear estação seca jun–set (mapeável)", "mapeavel": true, "rmse": 1754.1374753787068, "ic": [1361.5661527536702, 2102.4101596708238], "vies": 207.3165119351093, "r2": 0.007817948672985464, "p": 0.6805, "rmse_ln": 0.47657413612296184}, {"id": "C11", "nome": "ln-linear estação chuvosa + seca (mapeável)", "mapeavel": true, "rmse": 1502.0094263284393, "ic": [1198.1927213942417, 1781.798695025426], "vies": 210.0393269584039, "r2": 0.2725394795855066, "p": 0.9215, "rmse_ln": 0.4767206998310299}, {"id": "C12", "nome": "ln-linear chuvosa + seca + fogo + classe (mapeável)", "mapeavel": true, "rmse": 1577.1246311837212, "ic": [1265.8545762312815, 1863.4631336161608], "vies": 67.61569000433737, "r2": 0.19795979095250327, "p": 0.8725, "rmse_ln": 0.44918655482130726}], "regioes": [{"regiao": "Caatinga", "n_pontos": 6, "n_sitios": 1, "obs_mediana": 982.65, "obs_p25": 834.125, "obs_p75": 1366.0, "eq_mediana": 1839.320931704513, "razao_obs_eq": 0.5282877084260158, "spearman_pontos": NaN, "spearman_sitios": null}, {"regiao": "Cerrado", "n_pontos": 168, "n_sitios": 26, "obs_mediana": 4647.6, "obs_p25": 3614.5, "obs_p75": 6100.5, "eq_mediana": 692.7027949511332, "razao_obs_eq": 6.6078328301510565, "spearman_pontos": 0.012923151270349594, "spearman_sitios": -0.031794871794871796}, {"regiao": "Llanos (Venezuela)", "n_pontos": 2, "n_sitios": 1, "obs_mediana": 6425.0, "obs_p25": 6252.5, "obs_p75": 6597.500000000001, "eq_mediana": 327.407496609498, "razao_obs_eq": 19.59555213030373, "spearman_pontos": NaN, "spearman_sitios": null}, {"regiao": "Mata Atlântica", "n_pontos": 19, "n_sitios": 1, "obs_mediana": 13899.999999999998, "obs_p25": 13095.0, "obs_p75": 14890.0, "eq_mediana": 225.73446946567825, "razao_obs_eq": 59.67187922998195, "spearman_pontos": 0.22213082915965965, "spearman_sitios": null}, {"regiao": "Pampa", "n_pontos": 60, "n_sitios": 1, "obs_mediana": 738.0, "obs_p25": 588.2, "obs_p75": 1192.4, "eq_mediana": 594.7971777519542, "razao_obs_eq": 1.2396211448846395, "spearman_pontos": NaN, "spearman_sitios": null}], "pts": [{"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 4059, "e": 809, "t": 1.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 6102, "e": 900, "t": 7.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 4787, "e": 668, "t": 1.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 3159, "e": 1182, "t": 1.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 3372, "e": 868, "t": 1.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 3816, "e": 603, "t": 1.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 5026, "e": 1047, "t": 1.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 7656, "e": 1125, "t": 3.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 10424, "e": 968, "t": 1.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 4800, "e": 1102, "t": 1.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 4804, "e": 673, "t": 1.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 3579, "e": 551, "t": 1.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 3972, "e": 1040, "t": 1.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 5626, "e": 928, "t": 1.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 1390, "e": 563, "t": 2.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 4665, "e": 524, "t": 5.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 5012, "e": 278, "t": 5.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 3156, "e": 612, "t": 5.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 2337, "e": 358, "t": 5.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 6050, "e": 251, "t": 2.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 5877, "e": 525, "t": 5.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 5249, "e": 694, "t": 1.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 7488, "e": 488, "t": 7.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 2486, "e": 485, "t": 11.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 11158, "e": 446, "t": 11.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 3566, "e": 970, "t": 1.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 5603, "e": 708, "t": 7.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 9992, "e": 485, "t": 3.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 4240, "e": 964, "t": 1.0, "tok": 1}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 5676, "e": 970, "t": 37.0, "tok": 0}, {"f": "UFU_NASCIMENTO_2022_CANASTRA", "r": "Cerrado", "a": 2021, "m": 10, "o": 2916, "e": 1228, "t": 37.0, "tok": 0}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 2, "o": 8001, "e": 532, "t": 34.0, "tok": 0}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 2, "o": 5467, "e": 532, "t": 34.0, "tok": 0}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 2, "o": 4429, "e": 532, "t": 34.0, "tok": 0}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 2, "o": 4620, "e": 532, "t": 34.0, "tok": 0}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 2, "o": 5945, "e": 521, "t": 34.0, "tok": 0}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 2, "o": 6059, "e": 521, "t": 34.0, "tok": 0}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 2, "o": 9238, "e": 521, "t": 34.0, "tok": 0}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 2, "o": 6709, "e": 521, "t": 34.0, "tok": 0}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 2, "o": 6982, "e": 521, "t": 34.0, "tok": 0}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 2, "o": 5477, "e": 615, "t": 17.0, "tok": 1}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 2, "o": 5751, "e": 615, "t": 17.0, "tok": 1}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 2, "o": 7372, "e": 615, "t": 17.0, "tok": 1}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 2, "o": 4296, "e": 615, "t": 17.0, "tok": 1}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 2, "o": 4972, "e": 615, "t": 17.0, "tok": 1}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 2, "o": 4557, "e": 706, "t": 34.0, "tok": 0}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 2, "o": 7045, "e": 706, "t": 34.0, "tok": 0}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 2, "o": 5612, "e": 706, "t": 34.0, "tok": 0}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 2, "o": 3776, "e": 706, "t": 34.0, "tok": 0}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 2, "o": 4374, "e": 706, "t": 34.0, "tok": 0}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 1, "o": 5130, "e": 801, "t": 7.0, "tok": 1}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 1, "o": 4361, "e": 801, "t": 7.0, "tok": 1}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 1, "o": 3676, "e": 801, "t": 7.0, "tok": 1}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 1, "o": 4401, "e": 801, "t": 7.0, "tok": 1}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 1, "o": 3160, "e": 801, "t": 7.0, "tok": 1}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 1, "o": 3429, "e": 718, "t": 2.0, "tok": 1}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 1, "o": 3928, "e": 718, "t": 2.0, "tok": 1}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 1, "o": 4445, "e": 718, "t": 2.0, "tok": 1}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 1, "o": 3569, "e": 718, "t": 2.0, "tok": 1}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 1, "o": 4322, "e": 718, "t": 2.0, "tok": 1}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 1, "o": 2074, "e": 873, "t": 10.0, "tok": 1}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 1, "o": 2948, "e": 873, "t": 10.0, "tok": 1}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 1, "o": 3791, "e": 873, "t": 10.0, "tok": 1}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 1, "o": 3852, "e": 873, "t": 10.0, "tok": 1}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 1, "o": 2571, "e": 873, "t": 10.0, "tok": 1}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 1, "o": 4432, "e": 695, "t": 18.0, "tok": 1}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 1, "o": 4925, "e": 695, "t": 18.0, "tok": 1}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 1, "o": 6678, "e": 695, "t": 18.0, "tok": 1}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 1, "o": 3739, "e": 695, "t": 18.0, "tok": 1}, {"f": "ZENODO_LESTRADIC_2020_SP", "r": "Cerrado", "a": 2018, "m": 1, "o": 7690, "e": 695, "t": 18.0, "tok": 1}, {"f": "CHIARI_2014_TOMBADOR", "r": "Cerrado", "a": 2013, "m": 3, "o": 6204, "e": 760, "t": 2.0, "tok": 1}, {"f": "CHIARI_2014_TOMBADOR", "r": "Cerrado", "a": 2013, "m": 3, "o": 3429, "e": 760, "t": 2.0, "tok": 1}, {"f": "SANTOS_2025_FLORESTA_JALAPAO", "r": "Cerrado", "a": 2017, "m": 7, "o": 2090, "e": 181, "t": 7.0, "tok": 1}, {"f": "SEGER2016_PALMEIRA", "r": "Mata Atlântica", "a": 2012, "m": 9, "o": 14900, "e": 236, "t": 28.0, "tok": 0}, {"f": "SEGER2016_PALMEIRA", "r": "Mata Atlântica", "a": 2012, "m": 12, "o": 11200, "e": 226, "t": 28.0, "tok": 0}, {"f": "SEGER2016_PALMEIRA", "r": "Mata Atlântica", "a": 2013, "m": 2, "o": 13050, "e": 226, "t": 29.0, "tok": 0}, {"f": "SEGER2016_PALMEIRA", "r": "Mata Atlântica", "a": 2013, "m": 4, "o": 14950, "e": 226, "t": 29.0, "tok": 0}, {"f": "SEGER2016_PALMEIRA", "r": "Mata Atlântica", "a": 2013, "m": 6, "o": 14880, "e": 226, "t": 29.0, "tok": 0}, {"f": "SEGER2016_PALMEIRA", "r": "Mata Atlântica", "a": 2013, "m": 8, "o": 13690, "e": 226, "t": 29.0, "tok": 0}, {"f": "SEGER2016_PALMEIRA", "r": "Mata Atlântica", "a": 2013, "m": 10, "o": 14290, "e": 357, "t": 29.0, "tok": 0}, {"f": "SEGER2016_PALMEIRA", "r": "Mata Atlântica", "a": 2012, "m": 12, "o": 11280, "e": 226, "t": 28.0, "tok": 0}, {"f": "SEGER2016_PALMEIRA", "r": "Mata Atlântica", "a": 2013, "m": 2, "o": 12960, "e": 226, "t": 29.0, "tok": 0}, {"f": "SEGER2016_PALMEIRA", "r": "Mata Atlântica", "a": 2013, "m": 4, "o": 14870, "e": 226, "t": 29.0, "tok": 0}, {"f": "SEGER2016_PALMEIRA", "r": "Mata Atlântica", "a": 2013, "m": 6, "o": 14420, "e": 226, "t": 29.0, "tok": 0}, {"f": "SEGER2016_PALMEIRA", "r": "Mata Atlântica", "a": 2013, "m": 8, "o": 13470, "e": 226, "t": 29.0, "tok": 0}, {"f": "SEGER2016_PALMEIRA", "r": "Mata Atlântica", "a": 2013, "m": 10, "o": 14920, "e": 357, "t": 29.0, "tok": 0}, {"f": "SEGER2016_PALMEIRA", "r": "Mata Atlântica", "a": 2012, "m": 12, "o": 11120, "e": 226, "t": 28.0, "tok": 0}, {"f": "SEGER2016_PALMEIRA", "r": "Mata Atlântica", "a": 2013, "m": 2, "o": 13140, "e": 226, "t": 29.0, "tok": 0}, {"f": "SEGER2016_PALMEIRA", "r": "Mata Atlântica", "a": 2013, "m": 4, "o": 15030, "e": 226, "t": 29.0, "tok": 0}, {"f": "SEGER2016_PALMEIRA", "r": "Mata Atlântica", "a": 2013, "m": 6, "o": 15340, "e": 226, "t": 29.0, "tok": 0}, {"f": "SEGER2016_PALMEIRA", "r": "Mata Atlântica", "a": 2013, "m": 8, "o": 13900, "e": 226, "t": 29.0, "tok": 0}, {"f": "SEGER2016_PALMEIRA", "r": "Mata Atlântica", "a": 2013, "m": 10, "o": 13670, "e": 357, "t": 29.0, "tok": 0}, {"f": "CAA_CONRADO2019_RCAAT", "r": "Caatinga", "a": 2016, "m": 2, "o": 1129, "e": 1839, "t": 32.0, "tok": 0}, {"f": "CAA_CONRADO2019_RCAAT", "r": "Caatinga", "a": 2016, "m": 5, "o": 1974, "e": 1839, "t": 32.0, "tok": 0}, {"f": "CAA_CONRADO2019_RCAAT", "r": "Caatinga", "a": 2016, "m": 2, "o": 833, "e": 1839, "t": 32.0, "tok": 0}, {"f": "CAA_CONRADO2019_RCAAT", "r": "Caatinga", "a": 2016, "m": 5, "o": 836, "e": 1839, "t": 32.0, "tok": 0}, {"f": "CAA_CONRADO2019_RCAAT", "r": "Caatinga", "a": 2016, "m": 2, "o": 1445, "e": 1839, "t": 32.0, "tok": 0}, {"f": "CAA_CONRADO2019_RCAAT", "r": "Caatinga", "a": 2016, "m": 2, "o": 773, "e": 1839, "t": 32.0, "tok": 0}, {"f": "ORNL_NPP_CLB_CALABOZO_VE", "r": "Llanos (Venezuela)", "a": 1986, "m": 3, "o": 6770, "e": 327, "t": 2.0, "tok": 0}, {"f": "ORNL_NPP_CLB_CALABOZO_VE", "r": "Llanos (Venezuela)", "a": 1986, "m": 4, "o": 6080, "e": 327, "t": 2.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 10, "o": 835, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 11, "o": 706, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 1, "o": 511, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 3, "o": 1203, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 10, "o": 454, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 11, "o": 802, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 1, "o": 806, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 3, "o": 1776, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 10, "o": 655, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 11, "o": 513, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 1, "o": 641, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 3, "o": 1622, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 10, "o": 544, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 11, "o": 691, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 1, "o": 579, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 3, "o": 1764, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 10, "o": 547, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 11, "o": 522, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 1, "o": 474, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 3, "o": 1087, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 10, "o": 458, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 11, "o": 1078, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 1, "o": 591, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 3, "o": 1707, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 10, "o": 1024, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 11, "o": 653, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 1, "o": 858, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 3, "o": 2990, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 10, "o": 651, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 11, "o": 558, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 1, "o": 667, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 3, "o": 2919, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 10, "o": 612, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 11, "o": 641, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 1, "o": 770, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 3, "o": 2999, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 10, "o": 325, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 11, "o": 383, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 1, "o": 1150, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 3, "o": 3350, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 10, "o": 770, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 11, "o": 1226, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 1, "o": 1189, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 3, "o": 3633, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 10, "o": 668, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 11, "o": 938, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 1, "o": 886, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 3, "o": 1921, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 10, "o": 660, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 11, "o": 614, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 1, "o": 695, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 3, "o": 1754, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 10, "o": 503, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 11, "o": 1016, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 1, "o": 547, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 3, "o": 1632, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 10, "o": 675, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2002, "m": 11, "o": 933, "e": 595, "t": 18.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 1, "o": 414, "e": 595, "t": 19.0, "tok": 0}, {"f": "FONSECA_2004_TESE", "r": "Pampa", "a": 2003, "m": 3, "o": 2060, "e": 595, "t": 19.0, "tok": 0}, {"f": "ZUPO_2022_TOMBADOR", "r": "Cerrado", "a": 2015, "m": 8, "o": 5400, "e": 494, "t": 15.0, "tok": 1}, {"f": "ZUPO_2022_TOMBADOR", "r": "Cerrado", "a": 2015, "m": 8, "o": 8600, "e": 494, "t": 15.0, "tok": 1}, {"f": "ZUPO_2022_TOMBADOR", "r": "Cerrado", "a": 2015, "m": 8, "o": 10600, "e": 494, "t": 15.0, "tok": 1}], "fid": {"n_pontos": 92, "n_sitios": 14, "obs_quantis": {"0.1": 3104.02, "0.25": 3592.094666666667, "0.5": 4511.660256410256, "0.75": 6240.0, "0.9": 8282.4225}, "eq_quantis": {"0.1": 444.7266465416756, "0.25": 499.2502815289262, "0.5": 652.2605187823044, "0.75": 1038.694321203313, "0.9": 1291.3267031218734}}, "fon": {"1": {"o": 667.2, "e": 594.7971777519542}, "3": {"o": 1776.0, "e": 594.7971777519542}, "10": {"o": 651.1999999999999, "e": 594.7971777519542}, "11": {"o": 691.2, "e": 594.7971777519542}}, "tsf": {"1": {"n_pontos": 19, "n_sitios": 6, "mediana": 4239.6}, "2": {"n_pontos": 29, "n_sitios": 7, "mediana": 5415.839999999999}, "3": {"n_pontos": 13, "n_sitios": 4, "mediana": 5716.666666666667}, "4-5": {"n_pontos": 10, "n_sitios": 3, "mediana": 5800.9}, "6+": {"n_pontos": 97, "n_sitios": 19, "mediana": 4393.320512820512}}, "var": {"total": 0.8940374081554557, "entre_sitios": 0.734397931963263, "dentro": 0.15963947619219224}, "n": 255, "ns": 30, "ncs": 26, "nc": 168, "geral": {"n_pontos": 255, "n_sitios": 30, "obs_mediana": 3896.0, "obs_p25": 2016.8, "obs_p75": 6069.299999999999, "eq_mediana": 594.7971777519542, "razao_obs_eq": 5.850954733317448, "spearman_pontos": -0.1315220916992869, "spearman_sitios": -0.2293659621802002}};
+const fmt = (x, d=0) => x == null || isNaN(x) ? "–" : Number(x).toLocaleString("pt-BR", {maximumFractionDigits: d, minimumFractionDigits: d});
+const COR = { "Cerrado": "--s-cerrado", "Pampa": "--s-esa", "Mata Atlântica": "--s-agricultura", "Caatinga": "--s-pastagem_gpp", "Llanos (Venezuela)": "--s-campos_gpp" };
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+let G = [];
+function kpis() {
+  const c = D.regioes.find(r => r.regiao === "Cerrado"), m = Object.fromEntries(D.modelos.map(x => [x.id, x]));
+  const k = [
+    ["Medições / sítios", `${D.n} / ${D.ns}`, `${D.ncs} sítios no Cerrado`],
+    ["Cerrado: campo ÷ equação", `${fmt(c.razao_obs_eq,1)}×`, `mediana ${fmt(c.obs_mediana)} contra ${fmt(c.eq_mediana)} kg/ha`],
+    ["Variância entre sítios", `${fmt(100*D.var.entre_sitios/D.var.total)}%`, "do total, em ln(biomassa)"],
+    ["Melhor modelo mapeável (Cerrado)", `−${fmt(100*(1-m.C11.rmse/m.C1.rmse))}%`, `erro por sítio: ${fmt(m.C11.rmse)} contra ${fmt(m.C1.rmse)} kg/ha`]];
+  document.getElementById("kpis").innerHTML = k.map(([a,b,c]) => `<div class="kpi"><div class="lab">${a}</div><div class="val">${b}</div><div class="det">${c}</div></div>`).join("");
+}
+function base(extra) {
+  const ink = css("--ink-2"), grid = css("--grid");
+  Chart.defaults.color = ink; Chart.defaults.font.family = css("--body"); Chart.defaults.borderColor = grid;
+  return extra;
+}
+function g1() {
+  const regs = [...new Set(D.pts.map(p => p.r))];
+  const ds = regs.map(r => ({ label: r, data: D.pts.filter(p => p.r === r).map(p => ({x: p.e, y: p.o, p})),
+    backgroundColor: css(COR[r] || "--ink-2"), borderColor: css("--surface"), borderWidth: 2, pointRadius: 5, pointHoverRadius: 7 }));
+  ds.push({ label: "1:1", type: "line", data: [{x: 50, y: 50}, {x: 30000, y: 30000}], borderColor: css("--axis"), borderWidth: 1.5, borderDash: [4,4], pointRadius: 0 });
+  G.push(new Chart(document.getElementById("g1"), base({ type: "scatter", data: { datasets: ds }, options: { maintainAspectRatio: false,
+    scales: { x: { type: "logarithmic", min: 50, max: 30000, title: { display: true, text: "equação da Eliana (kg/ha)" } },
+              y: { type: "logarithmic", min: 50, max: 30000, title: { display: true, text: "medido em campo (kg/ha)" } } },
+    plugins: { legend: { position: "bottom", labels: { filter: i => i.text !== "1:1", usePointStyle: true } },
+      tooltip: { callbacks: { label: c => c.raw.p ? `${c.raw.p.f} · ${c.raw.p.a}/${c.raw.p.m} · campo ${fmt(c.raw.p.o)} · equação ${fmt(c.raw.p.e)} kg/ha` : "" } } } } })));
+  const f = D.fid;
+  document.getElementById("g1-nota").textContent = `Base Fogo FAPESP (não mostrada ponto a ponto): ${f.n_pontos} unidades em ${f.n_sitios} sítios do Cerrado; mediana de campo ${fmt(f.obs_quantis["0.5"])} kg/ha (p25–p75 ${fmt(f.obs_quantis["0.25"])}–${fmt(f.obs_quantis["0.75"])}), equação ${fmt(f.eq_quantis["0.5"])} kg/ha.`;
+}
+function g2() {
+  const ms = [...D.modelos].sort((a,b) => a.rmse - b.rmse);
+  G.push(new Chart(document.getElementById("g2"), base({ type: "bar", data: { labels: ms.map(m => m.id + " " + (m.nome.length > 40 ? m.nome.slice(0, 39) + "…" : m.nome)),
+    datasets: [{ label: "RMSE por sítio (kg/ha)", data: ms.map(m => m.rmse), backgroundColor: ms.map(m => m.mapeavel ? css("--accent") : css("--muted")), borderRadius: 4, maxBarThickness: 14 }] },
+    options: { indexAxis: "y", maintainAspectRatio: false, scales: { x: { min: 0, title: { display: true, text: "RMSE por sítio (kg/ha)" } }, y: { ticks: { font: { size: 11 } } } },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => { const m = ms[c.dataIndex]; return [`RMSE ${fmt(m.rmse)} kg/ha (IC90 ${fmt(m.ic[0])}–${fmt(m.ic[1])})`, `viés ${fmt(m.vies)} · R² ${fmt(m.r2,2)} · ${m.mapeavel ? "dá para mapear" : "não dá mapa anual"}`]; } } } } } })));
+}
+function g3() {
+  const ks = Object.keys(D.tsf);
+  G.push(new Chart(document.getElementById("g3"), base({ type: "bar", data: { labels: ks.map(k => k + (k === "1" ? " ano" : " anos")),
+    datasets: [{ label: "mediana de campo (kg/ha)", data: ks.map(k => D.tsf[k].mediana), backgroundColor: css("--s-cerrado"), borderRadius: 4, maxBarThickness: 46 }] },
+    options: { maintainAspectRatio: false, scales: { y: { min: 0, title: { display: true, text: "kg/ha" } }, x: { title: { display: true, text: "anos desde o último fogo" } } },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => { const t = D.tsf[ks[c.dataIndex]]; return `${fmt(t.mediana)} kg/ha · ${t.n_pontos} medições em ${t.n_sitios} sítios`; } } } } } })));
+}
+function tabelas() {
+  document.getElementById("tab-reg").innerHTML = "<thead><tr><th>Região</th><th>Sítios</th><th>Medições</th><th>Campo (mediana)</th><th>Equação (mediana)</th><th>Campo ÷ equação</th><th>Spearman entre sítios</th></tr></thead><tbody>" +
+    D.regioes.sort((a,b) => b.n_sitios - a.n_sitios).map(r => `<tr><td>${r.regiao}</td><td class="n">${r.n_sitios}</td><td class="n">${r.n_pontos}</td><td class="n">${fmt(r.obs_mediana)}</td><td class="n">${fmt(r.eq_mediana)}</td><td class="n">${fmt(r.razao_obs_eq,1)}×</td><td class="n">${r.spearman_sitios == null ? "1 sítio" : fmt(r.spearman_sitios,2)}</td></tr>`).join("") + "</tbody>";
+  document.getElementById("tab-mod").innerHTML = "<thead><tr><th>Modelo</th><th>Mapeável</th><th>RMSE por sítio</th><th>IC 90%</th><th>Viés</th><th>R² entre sítios</th><th>P (melhor que constante)</th></tr></thead><tbody>" +
+    [...D.modelos].sort((a,b) => a.rmse - b.rmse).map(m => `<tr><td>${m.id} ${m.nome}</td><td>${m.mapeavel ? '<span class="pill ok">sim</span>' : '<span class="pill">não</span>'}</td><td class="n">${fmt(m.rmse)}</td><td class="n">${fmt(m.ic[0])}–${fmt(m.ic[1])}</td><td class="n">${fmt(m.vies)}</td><td class="n">${fmt(m.r2,2)}</td><td class="n">${m.id === "C1" ? "–" : fmt(m.p,2)}</td></tr>`).join("") + "</tbody>";
+}
+function desenhar() { G.forEach(g => g.destroy()); G = []; g1(); g2(); g3(); }
+const bt = document.getElementById("btn-tema");
+function tema(t) { document.documentElement.dataset.theme = t; bt.setAttribute("aria-pressed", t === "dark"); localStorage.setItem("carboncal:tema", t); desenhar(); }
+bt.addEventListener("click", () => tema(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+kpis(); tabelas();
+document.documentElement.dataset.theme = localStorage.getItem("carboncal:tema") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+desenhar();
+</script>
+</body>
+</html>

@@ -746,7 +746,7 @@ function renderCodigos(f) {
   const anos = [...new Set(IF.linhas.map((l) => l[0]))], ano = anos.includes(S.ano) ? S.ano : anoMaisProximo(anos, S.ano);
   const por = {};
   IF.linhas.forEach((l) => { if (l[0] !== ano || (ib >= 0 && l[2] !== ib) || (iu >= 0 && l[1] !== iu)) return; const o = (por[l[3]] ??= { a: 0, t: 0 }); o.a += l[4]; o.t += l[5]; });
-  const cods = Object.keys(por).map(Number).filter((c) => por[c].a >= 1 || por[c].t >= 1).sort((a, b) => por[b].t - por[a].t || por[b].a - por[a].a);
+  const cods = Object.keys(por).map(Number).filter((c) => por[c].a >= 1).sort((a, b) => por[b].t - por[a].t || por[b].a - por[a].a);
   const tT = cods.reduce((s, c) => s + por[c].t, 0), tA = cods.reduce((s, c) => s + por[c].a, 0);
   const conf = new Set(IF.a_confirmar || []), nomeC = (c) => (IF.codigos[c] || "código " + c).replace(" (provisório)", "");
   const selos = (c) => (c >= 100 ? ' <span class="selo" title="no lugar de uma entrega do GT que ainda falta">provisório</span>' : "") + (conf.has(c) ? ' <span class="selo" title="significado do código em confirmação com a equipe do mapa único">a confirmar</span>' : "");

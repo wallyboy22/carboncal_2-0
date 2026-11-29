@@ -176,6 +176,7 @@ footer { padding-block: 20px 40px; font-size: 0.8rem; color: var(--muted); }
     <nav class="top-actions" aria-label="Páginas">
       <a class="btn" id="nav-exp" href="#">Explorador</a>
       <a class="btn" id="nav-comp" href="#">Comparação</a>
+      <a class="btn" id="nav-herb" href="#">Herbáceas</a>
       <a class="btn" id="nav-mv" href="#">Massa e volume</a>
       <button type="button" class="btn" id="btn-tema" aria-pressed="false">◐ Tema escuro</button>
     </nav>
@@ -943,11 +944,14 @@ document.addEventListener("click", async (e) => {
   let h = ""; for (const cy of [10, 27]) for (const cx of [9, 26, 43]) h += `<path d="M${cx} ${cy}L${cx - 8.5} ${cy}L${cx} ${cy - 8.5}Z" fill="var(--brand-2)"/><path d="M${cx} ${cy}L${cx} ${cy - 8.5}L${cx + 8.5} ${cy}Z" fill="var(--brand)"/><path d="M${cx} ${cy}L${cx + 8.5} ${cy}L${cx} ${cy + 8.5}Z" fill="var(--brand)"/><path d="M${cx} ${cy}L${cx} ${cy + 8.5}L${cx - 8.5} ${cy}Z" fill="var(--brand-2)"/>`;
   $("mos").innerHTML = h;
 })();
-$("nav-exp").href = BASE || "./"; $("nav-comp").href = BASE + "comparacao/"; $("nav-mv").href = BASE + "../explorador-biomassa/massa-volume/";
+$("nav-exp").href = BASE || "./"; $("nav-comp").href = BASE + "comparacao/"; $("nav-mv").href = BASE + "massa-volume/"; $("nav-herb").href = BASE + "herbaceas/";
 (MODO === "comparacao" ? $("nav-comp") : $("nav-exp")).setAttribute("aria-current", "page");
 if (MODO === "comparacao") { $("titulo-pagina").textContent = "Comparação: integrado × referências"; $("subtitulo").textContent = "O mapa integrado no centro e as referências públicas como base, por cobertura, bioma e estado (t C/ha)"; }
+// tema compartilhado com as subpáginas (herbaceas/ lê a mesma chave)
 const bt = $("btn-tema");
-bt.onclick = () => { const escuro = root.dataset.theme !== "dark"; root.dataset.theme = escuro ? "dark" : "light"; bt.setAttribute("aria-pressed", escuro); bt.textContent = escuro ? "◐ Tema claro" : "◐ Tema escuro"; render(); };
+function aplicarTema(t) { const escuro = t === "dark"; root.dataset.theme = escuro ? "dark" : "light"; bt.setAttribute("aria-pressed", escuro); bt.textContent = escuro ? "◐ Tema claro" : "◐ Tema escuro"; }
+try { aplicarTema(localStorage.getItem("carboncal:tema") || "light"); } catch { aplicarTema("light"); }
+bt.onclick = () => { const t = root.dataset.theme === "dark" ? "light" : "dark"; aplicarTema(t); try { localStorage.setItem("carboncal:tema", t); } catch {} render(); };
 
 (async () => {
   if (!D) D = await (await fetch(BASE + "dados.json")).json();

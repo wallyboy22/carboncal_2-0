@@ -97,9 +97,12 @@
                 <svg id="pt-janela" class="pt-janela" viewBox="0 0 200 200" role="group" aria-label="Janela de 3 por 3 pixels de 30 m em volta do ponto"></svg>
                 <p class="sub" id="pt-janela-nota"></p></div>
               <div id="pt-serie-box"><p class="pt-area-tit">No tempo</p>
-                <svg id="pt-serie" class="pt-serie" viewBox="0 0 560 120" role="group" aria-label="Série do carbono no pixel; escolha um ano"></svg>
-                <p class="sub">Toque num ano, ou use o play.</p></div>
+                <svg id="pt-serie" class="pt-serie" viewBox="0 0 560 140" role="group" aria-label="Série do carbono no pixel; escolha um ano"></svg>
+                <p class="sub">Em cima, o carbono; embaixo, a classe de cada ano. Toque num ano, ou use o play.</p></div>
             </div>
+            <div id="pt-hist-box" class="pt-hist-box" hidden><p class="pt-area-tit">Uso e cobertura do pixel, 1985–2025 (Coleção 11)</p>
+              <svg id="pt-hist" class="pt-hist" viewBox="0 -2 560 44" role="group" aria-label="Classe de uso e cobertura do pixel em cada ano"></svg>
+              <div class="pt-hist-per" id="pt-hist-per"></div></div>
             <p class="note pt-saltos" id="pt-saltos" hidden></p>
             <ul class="pt-attrs" id="pt-attrs"></ul>
             <div id="pt-area"></div>
@@ -109,6 +112,12 @@
           <div class="pt-cena-head"><div><p class="pt-area-tit" id="pais-tit">A paisagem</p><p class="sub" id="pais-sub">Uma representação do lugar escolhido. Arraste para girar, use a roda ou dois dedos para aproximar.</p></div>
             <div class="seg" role="group" aria-label="Câmera"><button type="button" data-cam="iso" aria-pressed="true">Por cima</button><button type="button" data-cam="rente" aria-pressed="false">Rente ao chão</button></div></div>
           <div class="cena" id="cena"><p class="cena-msg" id="cena-msg">Carregando a paisagem 3D…</p></div>
+          <div class="pt-cena-tog" role="group" aria-label="Camadas da paisagem">
+            <label class="tog"><input type="checkbox" data-camada3d="grade" checked> Grade e medidas dos pixels</label>
+            <label class="tog"><input type="checkbox" data-camada3d="valores" checked> Valores de cada pixel</label>
+            <label class="tog"><input type="checkbox" data-camada3d="parede" checked> Parede de carbono na linha</label>
+            <label class="tog"><input type="checkbox" data-camada3d="comp" checked> Elementos de comparação</label>
+          </div>
           <p class="sub" id="pais-nota"></p>
         </div>
       </div>

@@ -17,9 +17,12 @@ const K = {
 
 // áreas (m): lx = comprimento, wz = largura
 const AREAS = {
-  pixel: { nome: "Pixel Landsat", rot: "30 × 30 m", lx: 30, wz: 30 },
-  campo: { nome: "Campo de futebol", rot: "105 × 68 m", lx: 105, wz: 68 },
+  // áreas em pixels Landsat (30 m nominais; com um ponto inspecionado, as contas usam a área real dos pixels da grade)
+  pixel: { nome: "1 pixel", rot: "1 pixel Landsat, 30 × 30 m", lx: 30, wz: 30, px: 1 },
+  px9: { nome: "9 pixels", rot: "3 × 3 pixels Landsat, 90 × 90 m", lx: 90, wz: 90, px: 3 },
+  px16: { nome: "16 pixels", rot: "4 × 4 pixels Landsat, 120 × 120 m", lx: 120, wz: 120, px: 4 },
   ha: { nome: "1 hectare", rot: "100 × 100 m", lx: 100, wz: 100 },
+  campo: { nome: "Campo de futebol", rot: "105 × 68 m", lx: 105, wz: 68 },
   km2: { nome: "1 km²", rot: "1.000 × 1.000 m", lx: 1000, wz: 1000 },
 };
 const areaHa = (a) => (a.lx * a.wz) / 1e4;
@@ -50,6 +53,7 @@ const LUGARES = [
   { id: "caatinga", nome: "Caatinga (savana)", bioma: "Caatinga", classe: 4, fonte: "esa", dens: 14.2 , pt: [-8.999875, -42.549875] },
   { id: "savana", nome: "Savana do Cerrado", bioma: "Cerrado", classe: 4, fonte: "gt_cerrado", dens: 8.3 , pt: [-10.499875, -46.599875] },
   { id: "soja", nome: "Soja (Cerrado)", bioma: "Cerrado", classe: 39, fonte: "agricultura", dens: 4.7 , pt: [-17.799875, -50.999875] },
+  { id: "umido", nome: "Campo úmido (Cerrado)", bioma: "Cerrado", classe: 11, fonte: "campos_gpp", dens: 0.92, pt: [-15.559875, -47.598875] },
   { id: "pantanal", nome: "Campo do Pantanal", bioma: "Pantanal", classe: 12, fonte: "campos_gpp", dens: 0.8 , pt: [-18.999875, -57.299875] },
   { id: "pastagem", nome: "Pastagem (Cerrado)", bioma: "Cerrado", classe: 15, fonte: "pastagem_gpp", dens: 0.5 , pt: [-16.599875, -49.599875] },
   { id: "pampa", nome: "Campo nativo do Pampa", bioma: "Pampa", classe: 12, fonte: "pampa_campo", dens: 0.4 , pt: [-30.499875, -55.499875] },
@@ -205,7 +209,9 @@ function iniciar(doc, win) {
   $("rho").addEventListener("input", (e) => { S.rho = +e.target.value; render(); });
   $("repor").addEventListener("click", () => { S.fc = K.fc; S.rho = K.rhoMadeira; render(); });
 
-  const calcAtual = () => calcular(S.dens, areaHa(AREAS[S.area]), { fc: S.fc, rhoMadeira: S.rho });
+  // área usada nas contas: a real dos pixels da grade quando há um ponto inspecionado e a área é em pixels
+  const haUsada = () => { const A = AREAS[S.area], g = S.ponto && S.ponto.grade; return A.px && g && g.nx === A.px && g.nz === A.px ? g.resumo.areaHa : areaHa(A); };
+  const calcAtual = () => calcular(S.dens, haUsada(), { fc: S.fc, rhoMadeira: S.rho });
 
   function render(origem) {
     if (!S.ponto) S.lugarChip = null;
@@ -227,10 +233,10 @@ function iniciar(doc, win) {
       : `<b>Valor livre</b>: ${num(S.dens)} t C/ha escolhidos por você.`;
 
     // cartões da cadeia
-    const titulo = `${A.nome} (${num(areaHa(A), 3)} ha)`;
+    const titulo = `${A.nome} (${num(haUsada(), 3)} ha${A.px && haUsada() !== areaHa(A) ? ", área real dos pixels" : ""})`;
     $("k-area").textContent = titulo;
     $("k-c").textContent = massa(r.C);
-    $("k-c-nota").textContent = `${num(S.dens)} t C/ha × ${num(areaHa(A), 3)} ha`;
+    $("k-c-nota").textContent = `${num(S.dens)} t C/ha × ${num(haUsada(), 3)} ha`;
     $("k-b").textContent = massa(r.B);
     $("k-b-nota").textContent = `carbono ÷ ${num(S.fc, 2)}: o resto é oxigênio, hidrogênio e um pouco de minerais`;
     $("k-v").textContent = volume(r.Vm);

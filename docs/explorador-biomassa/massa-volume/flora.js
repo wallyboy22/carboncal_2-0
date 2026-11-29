@@ -411,6 +411,39 @@ Object.assign(ESPECIES, {
 });
 void RX;
 
+// ---------- campos úmidos ----------
+Object.assign(ESPECIES, {
+  // murundu: morrote de terra (1–2 m de altura, 5–12 m de diâmetro) no campo úmido, coberto de capim,
+  // com arbustos e às vezes uma arvoreta no topo, onde o solo não encharca
+  murundu: {
+    nome: "Murundu", alt: [1, 1.9],
+    fazer(THREE, k, r, H) {
+      const R = H * entre(r, 2.0, 2.6), Rz = R * entre(r, 0.85, 1.1);
+      k.bolha(0x7a6342, V(THREE, 0, 0, 0), R, H, Rz, r, 1);
+      k.bolha(0x86a24a, V(THREE, 0, H * 0.5, 0), R * 0.86, H * 0.58, Rz * 0.86, r, 1);
+      const n = 2 + Math.floor(r() * 3);
+      for (let i = 0; i < n; i++) k.bolha(i % 2 ? 0x5f7d34 : 0x6f8a3a, V(THREE, entre(r, -R * 0.35, R * 0.35), H + 0.35, entre(r, -Rz * 0.35, Rz * 0.35)), entre(r, 0.6, 1.1), entre(r, 0.5, 0.8), entre(r, 0.6, 1.1), r);
+      if (r() < 0.5) { const x = entre(r, -R * 0.2, R * 0.2), z = entre(r, -Rz * 0.2, Rz * 0.2), t = V(THREE, x + entre(r, -0.4, 0.4), H + entre(r, 2, 3.2), z);
+        k.cil(0x5e4330, V(THREE, x, H * 0.85, z), t, 0.09, 0.05, 5); k.bolha(0x6f8a3a, t, 1.2, 0.6, 1.2, r); }
+      if (r() < 0.35) k.bolha(0xa5633b, V(THREE, entre(r, -R * 0.3, R * 0.3), H + 0.3, entre(r, -Rz * 0.3, Rz * 0.3)), 0.35, 0.6, 0.35, r, 1); // cupinzeiro
+    },
+  },
+  // sempre-viva (Paepalanthus, Eriocaulaceae): roseta rente ao chão e hastes finas com capítulos brancos
+  sempreviva: {
+    nome: "Sempre-viva (Paepalanthus)", alt: [0.3, 0.6],
+    fazer(THREE, k, r, H) {
+      k.cone(0x5f8a45, V(THREE, 0, 0, 0), 0.13, 0.08, 7);
+      const n = 8 + Math.floor(r() * 8);
+      for (let i = 0; i < n; i++) {
+        const a = r() * 6.28, inc = entre(r, 0, 0.35), h = H * entre(r, 0.75, 1);
+        const fim = V(THREE, Math.cos(a) * Math.sin(inc) * h, h * Math.cos(inc), Math.sin(a) * Math.sin(inc) * h);
+        k.cil(0xcfc7a0, V(THREE, 0, 0.04, 0), fim, 0.008, 0.006, 3);
+        k.bolha(0xf7f4ea, fim, 0.035, 0.03, 0.035, r);
+      }
+    },
+  },
+});
+
 function frondes(THREE, k, r, topo, n, comp, cor, queda) {
   for (let i = 0; i < n; i++) {
     const a = (i / n) * 6.28 + r() * 0.4, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -a, entre(r, -queda, -0.2), "YXZ"));

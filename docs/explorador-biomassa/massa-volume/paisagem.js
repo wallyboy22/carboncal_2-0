@@ -20,8 +20,9 @@ const ECOS = {
   savana: { nome: "cerrado típico, a savana", solo: 0xb3a05e, itens: [["tortuosa", 220], ["ipe", 12], ["arbusto", 250, { copa: [0x7a9440, 0x6f8a3a] }], ["capim", 2200, PALHA], ["cupinzeiro", 6]], fauna: [["tamandua", 1], ["ema", 2]] },
   caatinga: { nome: "Caatinga na estação seca", solo: 0xbfae8e, itens: [["caatinga", 380], ["tortuosa", 40, { copa: [0x8f9a6a, 0x9aa070] }], ["mandacaru", 30], ["rocha", 40], ["capim", 300, { cor: 0xbfae86, cor2: 0xa99a76 }]], fauna: [] },
   soja: { nome: "lavoura de soja (linhas a cada 0,5 m)", solo: 0x8a5a38, soja: true, itens: [], fauna: [] },
-  pantanal: { nome: "campo alagável do Pantanal", solo: 0x7f9a4a, agua: true, itens: [["capim", 2200, { cor: 0x88a84a, cor2: 0x6f9a3e }], ["buriti", 10]], fauna: [["tuiuiu", 4], ["jacare", 3, { agua: true }], ["capivara", 6]] },
+  pantanal: { nome: "campo alagável do Pantanal", solo: 0x7f9a4a, agua: true, itens: [["capim", 2200, { cor: 0x88a84a, cor2: 0x6f9a3e }], ["buriti", 10], ["murundu", 15]], fauna: [["tuiuiu", 4], ["jacare", 3, { agua: true }], ["capivara", 6]] },
   pastagem: { nome: "pastagem plantada", solo: 0x93a24e, itens: [["capim", 2600, VERDE], ["tortuosa", 3, { esc: 1.4 }], ["cupinzeiro", 10]], fauna: [["nelore", 2]] },
+  umido: { nome: "campo úmido com murundus", solo: 0x6f8a46, itens: [["capim", 2600, { cor: 0x7fa24a, cor2: 0x6a8f3e }], ["murundu", 35], ["sempreviva", 500], ["buriti", 2]], fauna: [["ema", 1]] },
   campo: { nome: "campo nativo", solo: 0xb8a462, itens: [["capim", 2800, PALHA], ["arbusto", 40, { copa: [0x7a9440, 0x6f8a3a] }], ["cupinzeiro", 5]], fauna: [["ema", 2]] },
   cidade: { nome: "área urbana", solo: 0x8f8f8a, itens: [["pessoa", 40], ["carro", 60], ["moto", 15], ["onibus", 3], ["arvoreta", 12, { copa: [0x4b8640, 0x3f7a36] }]], fauna: [] },
   vazio: { nome: "área sem vegetação representada nesta classe", solo: 0xa49c8c, itens: [["rocha", 8]], fauna: [] },
@@ -33,6 +34,12 @@ const ecoPorDensidade = (d) => (d >= 90 ? "amazonia" : d >= 45 ? "mata" : d >= 1
 let renderer, scene, camera, controls, sol, mundo, pedido = false, ultimo = null, camModo = "iso", ext = 60;
 // alvos do zoom: nome do elemento → { ps: [{x, z, h}], i } ; voo = animação da câmera em andamento
 let alvos = new Map(), voo = null, foco = "__paisagem";
+// camadas que a pessoa liga e desliga (guardadas no navegador): grade e medidas, valores, parede de carbono, comparação
+const CAMADAS_K = "carboncal:massa-volume:camadas3d:v1";
+let camadas = { grade: true, valores: true, parede: true, comp: true }, grupos = {};
+try { camadas = { ...camadas, ...JSON.parse(localStorage.getItem(CAMADAS_K) || "{}") }; } catch (_) {}
+function emCamada(tipo, obj) { (grupos[tipo] = grupos[tipo] || []).push(obj); obj.visible = camadas[tipo] !== false; return obj; }
+function aplicarCamadas() { for (const [t, objs] of Object.entries(grupos)) for (const o of objs) o.visible = camadas[t] !== false; pedir(); }
 const cacheMoldes = new Map();
 const molde = (id, o) => { const k = id + JSON.stringify(o || {}); if (!cacheMoldes.has(k)) cacheMoldes.set(k, moldes(THREE, id, id === "capim" || id === "soja" ? 3 : 4, 11, o)); return cacheMoldes.get(k); };
 const escuro = () => document.documentElement.dataset.theme === "dark";
@@ -82,8 +89,12 @@ function quadro() {
   renderer.render(scene, camera);
 }
 // leva a câmera até um ponto, olhando para ele de uma distância proporcional ao tamanho do elemento
-function voar(alvo, dist, dir) {
-  const d = (dir || new THREE.Vector3(1, 0.7, 1)).clone().normalize().multiplyScalar(dist);
+function voar(alvo, dist, dir, elevMin = 0.25) {
+  let base = dir ? dir.clone() : camera.position.clone().sub(controls.target);
+  if (base.lengthSq() < 1e-6) base.set(1, 0.7, 1);
+  base.normalize();
+  if (!dir && base.y < elevMin) { base.y = elevMin; base.normalize(); } // não deixa a câmera rente demais nem abaixo do chão
+  const d = base.multiplyScalar(dist);
   voo = { de: camera.position.clone(), ate: alvo.clone().add(d), alvoDe: controls.target.clone(), alvoAte: alvo.clone(), t0: performance.now(), dur: 750 };
   pedir();
 }
@@ -109,16 +120,17 @@ function montar(est) {
   if (est.grade) { const G = est.grade, cx = G.celX || G.cel, cy = G.celY || G.cel; lx = (km ? Math.min(G.nx, Math.max(1, Math.round(100 / cx))) : G.nx) * cx; wz = (km ? Math.min(G.nz, Math.max(1, Math.round(100 / cy))) : G.nz) * cy; }
   const ha = (lx * wz) / 1e4;
   const legenda = new Set();
-  alvos = new Map(); voo = null; foco = "__paisagem";
+  alvos = new Map(); voo = null; foco = "__paisagem"; grupos = {};
   const por = (id, ps, o) => {
     if (!ps.length) return;
     const mo = o && (o.copa || o.cor || o.tronco) ? { copa: o.copa, cor: o.cor, cor2: o.cor2, tronco: o.tronco } : undefined, m = molde(id, mo);
     const hMed = m.variantes.reduce((a, v) => a + v.H, 0) / m.variantes.length;
+    if (m.raio == null) { const b = new THREE.Box3(); m.variantes.forEach((v) => v.partes.forEach((pt) => { pt.geo.computeBoundingBox(); b.union(pt.geo.boundingBox); })); m.raio = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2; }
     const pp = ps.map((p) => ({ ...p, esc: (o && o.esc || 1) * (0.85 + r() * 0.3) }));
     mundo.add(instanciar(THREE, m, pp, id !== "capim"));
     const nome = ESPECIES[id].nome; legenda.add(nome);
     if (!alvos.has(nome)) alvos.set(nome, { ps: [], i: -1 });
-    alvos.get(nome).ps.push(...pp.map((p) => ({ x: p.x, z: p.z, h: hMed * p.esc })));
+    alvos.get(nome).ps.push(...pp.map((p) => ({ x: p.x, z: p.z, h: hMed * p.esc, raio: m.raio * p.esc })));
   };
   let textoGrade = "";
 
@@ -174,7 +186,7 @@ function montar(est) {
     const porFila = Math.max(1, Math.floor(Math.max(lx, 40) / dim[0])), cols = Math.min(porFila, mostrar), x0 = (-cols * dim[0]) / 2, ps = [];
     for (let i = 0; i < mostrar; i++) ps.push({ x: x0 + (i % porFila + 0.5) * dim[0], z: wz / 2 + 4 + (Math.floor(i / porFila) + 0.5) * dim[1], rot: 0 });
     const mLote = molde(est.m3d);
-    mundo.add(instanciar(THREE, mLote, ps));
+    mundo.add(emCamada("comp", instanciar(THREE, mLote, ps)));
     lote = { x0, x1: -x0, z1: wz / 2 + 4 + Math.ceil(mostrar / porFila) * dim[1] };
     alvos.set("__comparacao", { ps: ps.map((p) => ({ x: p.x, z: p.z, h: mLote.variantes[0].H })), i: -1, nome: esp.nome, caixa: { x0, x1: -x0, z0: wz / 2 + 4, z1: lote.z1 } });
     nota = nArea < 0.995 ? `Ao lado, 1 ${est.objUm}: a biomassa seca da área pesa só ${(nArea * 100).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}% dele.`
@@ -182,6 +194,7 @@ function montar(est) {
   } else if (nArea > 0) nota = `${est.objNome[0].toUpperCase() + est.objNome.slice(1)} não têm modelo 3D; veja o desenho visto de cima.`;
 
   // luz, sombra e câmera para o tamanho da cena
+  const extAnt = ext;
   ext = Math.max(lx, wz, lote.z1 - -wz / 2, lote.x1 - lote.x0) * 0.6 + 10;
   const cz = (lote.z1 - wz / 2) / 2;
   sol.position.set(ext * 0.8, ext * 1.6, -ext * 0.4 + cz); sol.target.position.set(0, 0, cz);
@@ -189,7 +202,14 @@ function montar(est) {
   sol.shadow.camera.updateProjectionMatrix();
   controls.maxDistance = ext * 5;
   aplicarTema();
-  irCamera(camModo, { lx, wz, cz });
+  if (!montar.feito) { irCamera(camModo, { lx, wz, cz }); montar.feito = true; }
+  else {
+    // mesma direção e mesma distância relativa; o alvo segue o centro da cena se a pessoa estava olhando a paisagem toda
+    irCamera.ult = { lx, wz, cz };
+    const off = camera.position.clone().sub(controls.target).multiplyScalar(ext / (extAnt || ext));
+    if (Math.abs(controls.target.x) < extAnt * 0.5 && Math.abs(controls.target.z - cz) < extAnt * 0.8) controls.target.set(0, controls.target.y, cz);
+    camera.position.copy(controls.target).add(off); controls.update(); pedir();
+  }
 
   // textos
   const leg = document.querySelector(".cena-leg") || caixa.insertAdjacentElement("afterend", Object.assign(document.createElement("div"), { className: "cena-leg" }));
@@ -205,6 +225,7 @@ function ecoDe(c, bioma) {
   if ([3, 6].includes(c)) return bioma === "Amazônia" ? "amazonia" : bioma === "Mata Atlântica" || bioma === "Pampa" ? "mata" : bioma === "Caatinga" ? "caatinga" : "cerradao";
   if ([4, 7].includes(c)) return bioma === "Caatinga" ? "caatinga" : bioma === "Pantanal" ? "pantanal" : "savana";
   if (c === 9) return "silvi";
+  if (c === 11 && (bioma === "Cerrado" || bioma === "Mata Atlântica" || bioma === "Amazônia")) return "umido";
   if ([11, 12].includes(c)) return bioma === "Pantanal" ? "pantanal" : bioma === "Pampa" ? "pampa" : bioma === "Caatinga" ? "caatinga" : "campo";
   if (c === 15 || c === 21) return "pastagem";
   if ([39, 40, 41, 46, 47, 48, 62, 20, 35].includes(c)) return "soja";
@@ -213,7 +234,7 @@ function ecoDe(c, bioma) {
   return "vazio";
 }
 // carbono típico de cada ecossistema (t C/ha): o carbono da célula escala a quantidade de plantas lenhosas
-const REF = { amazonia: 120, mata: 70, cerradao: 25, savana: 8, caatinga: 14, silvi: 43, soja: 4.7, pantanal: 0.8, pastagem: 0.5, pampa: 0.4, campo: 0.8, cidade: 1, vazio: 1 };
+const REF = { umido: 0.9, amazonia: 120, mata: 70, cerradao: 25, savana: 8, caatinga: 14, silvi: 43, soja: 4.7, pantanal: 0.8, pastagem: 0.5, pampa: 0.4, campo: 0.8, cidade: 1, vazio: 1 };
 const LENHOSAS = new Set(["amazonica", "arvoreta", "mata", "embauba", "acai", "buriti", "tortuosa", "ipe", "araucaria", "caatinga", "arbusto", "mandacaru"]);
 const GRANDES = new Set(["amazonica", "mata", "araucaria"]);
 const CLASSE_LENHOSA = new Set([3, 4, 5, 6, 49]);
@@ -308,7 +329,7 @@ function desenharBotoes(leg, nomes) {
 function focar(k, leg) {
   if (k === "__paisagem") { foco = k; voo = null; irCamera("iso"); }
   else if (k === "__funcao") { const j = alvos.get(k); voar(new THREE.Vector3(0, j.h / 2, j.cz), Math.max(22, j.lado * 0.62), new THREE.Vector3(0, 0.15, 1)); foco = k; }
-  else if (k === "__janela") { const j = alvos.get(k); voar(new THREE.Vector3(j.cx, 0, j.cz), Math.max(30, j.lado * 1.6 + j.h), new THREE.Vector3(0.35, 1, 0.55)); foco = k; }
+  else if (k === "__janela") { const j = alvos.get(k); const dj = camera.position.clone().sub(controls.target).normalize(); if (dj.y < 0.6) { dj.y = 0.6; } voar(new THREE.Vector3(j.cx, 0, j.cz), Math.max(30, j.lado * 1.6 + j.h), dj); foco = k; }
   else {
     const a = alvos.get(k); if (!a) return;
     if (k === "__comparacao" && foco !== k) {
@@ -318,7 +339,7 @@ function focar(k, leg) {
     } else {
       a.i = (a.i + 1) % a.ps.length;
       const p = a.ps[a.i];
-      voar(new THREE.Vector3(p.x, p.h * 0.45, p.z), Math.max(3, p.h * 1.6 + 2));
+      voar(new THREE.Vector3(p.x, p.h * 0.45, p.z), Math.max(3, p.h * 1.6 + 2, (p.raio || 0) * 3.2 + 3), null, 0.45);
     }
     foco = k;
   }
@@ -363,7 +384,7 @@ function marcarJanela(est, lx, wz, km) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(esp * 0.7, yAlto, esp * 0.7), branco); m.position.set(px, yAlto / 2, pz); g.add(m);
   }
   g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.renderOrder = 2; } });
-  mundo.add(g);
+  mundo.add(emCamada("grade", g));
   alvos.set("__janela", { ps: [], cx: a.x + 1.5 * cx, cz: a.z + 1.5 * cy, lado, h: yAlto });
   anotarPlanta(est, { lx, wz, cx, cy, x0, z0, cel, a, c0, yAlto, G });
 }
@@ -398,7 +419,7 @@ const fmt = (n, d = 3) => new Intl.NumberFormat("pt-BR", { maximumSignificantDig
 
 function anotarPlanta(est, o) {
   const { lx, wz, cx, cy, x0, z0, cel, a, c0, yAlto, G } = o;
-  const g = new THREE.Group(), tinta = new THREE.MeshBasicMaterial({ color: 0xffffff }), tintaEsc = new THREE.MeshBasicMaterial({ color: 0x2a2119 });
+  const gV = new THREE.Group(), gG = new THREE.Group(), gP = new THREE.Group(), tinta = new THREE.MeshBasicMaterial({ color: 0xffffff }), tintaEsc = new THREE.MeshBasicMaterial({ color: 0x2a2119 });
   const e = Math.max(0.35, cx / 40), haPix = (cx * cy) / 1e4;
   // 1) rótulo de cada um dos 9 pixels, deitado sobre a moldura do alto: t C/ha e total no pixel
   for (let dy = 1; dy >= -1; dy--) for (let dx = -1; dx <= 1; dx++) {
@@ -407,28 +428,28 @@ function anotarPlanta(est, o) {
     if (v == null) continue;
     const t = v * haPix, p = cel(ix, iy);
     const rt = rotulo([`${fmt(v)} t C/ha`, t >= 1 ? `${fmt(t)} t C no pixel` : `${fmt(t * 1000)} kg C no pixel`], cx * 0.85, dx || dy ? { altMax: cy * 0.4 } : { fundo: "rgba(255,207,51,0.92)", altMax: cy * 0.4 });
-    rt.position.set(p.x + cx / 2, yAlto + 0.3, p.z + cy / 2); g.add(rt);
+    rt.position.set(p.x + cx / 2, yAlto + 0.3, p.z + cy / 2); gV.add(rt);
   }
   // 2) cotas da janela 3 × 3 (lado oeste e lado norte), como numa planta
   const yC = yAlto + 0.2, off = Math.max(3, cx * 0.18);
   const cotaX = (zLinha) => {
-    g.add(barra(a.x, zLinha, a.x + 3 * cx, zLinha, yC, e, tinta));
-    for (let i = 0; i <= 3; i++) g.add(barra(a.x + i * cx, zLinha - off * 0.35, a.x + i * cx, zLinha + off * 0.35, yC, e, tinta));
-    const rt = rotulo([`${fmt(3 * cx)} m · 3 pixels de ${fmt(cx)} m`], 3 * cx * 0.8, { altMax: Math.max(3, cx * 0.16) }); rt.position.set(a.x + 1.5 * cx, yC + 0.1, zLinha - off * 1.1); g.add(rt);
+    gG.add(barra(a.x, zLinha, a.x + 3 * cx, zLinha, yC, e, tinta));
+    for (let i = 0; i <= 3; i++) gG.add(barra(a.x + i * cx, zLinha - off * 0.35, a.x + i * cx, zLinha + off * 0.35, yC, e, tinta));
+    const rt = rotulo([`${fmt(3 * cx)} m · 3 pixels de ${fmt(cx)} m`], 3 * cx * 0.8, { altMax: Math.max(3, cx * 0.16) }); rt.position.set(a.x + 1.5 * cx, yC + 0.1, zLinha - off * 1.1); gG.add(rt);
   };
   const cotaZ = (xLinha) => {
-    g.add(barra(xLinha, a.z, xLinha, a.z + 3 * cy, yC, e, tinta));
-    for (let i = 0; i <= 3; i++) g.add(barra(xLinha - off * 0.35, a.z + i * cy, xLinha + off * 0.35, a.z + i * cy, yC, e, tinta));
-    const rt = rotulo([`${fmt(3 * cy)} m`], cy * 0.8, { altMax: Math.max(3, cx * 0.16) }); rt.rotation.z = Math.PI / 2; rt.position.set(xLinha - off * 1.1, yC + 0.1, a.z + 1.5 * cy); g.add(rt);
+    gG.add(barra(xLinha, a.z, xLinha, a.z + 3 * cy, yC, e, tinta));
+    for (let i = 0; i <= 3; i++) gG.add(barra(xLinha - off * 0.35, a.z + i * cy, xLinha + off * 0.35, a.z + i * cy, yC, e, tinta));
+    const rt = rotulo([`${fmt(3 * cy)} m`], cy * 0.8, { altMax: Math.max(3, cx * 0.16) }); rt.rotation.z = Math.PI / 2; rt.position.set(xLinha - off * 1.1, yC + 0.1, a.z + 1.5 * cy); gG.add(rt);
   };
   cotaX(a.z - off); cotaZ(a.x - off);
   // 3) norte e escala gráfica no chão, fora da área (entorno), no canto noroeste
   const nx0 = -lx / 2 - 10, nz0 = -wz / 2 + 2;
-  const seta = new THREE.Mesh(new THREE.ConeGeometry(2.2, 6, 3), tintaEsc); seta.rotation.x = -Math.PI / 2; seta.position.set(nx0, 0.4, nz0 - 1); g.add(seta);
-  const rn = rotulo(["N"], 5, { fundo: null }); rn.position.set(nx0, 0.2, nz0 - 7.5); g.add(rn);
+  const seta = new THREE.Mesh(new THREE.ConeGeometry(2.2, 6, 3), tintaEsc); seta.rotation.x = -Math.PI / 2; seta.position.set(nx0, 0.4, nz0 - 1); gG.add(seta);
+  const rn = rotulo(["N"], 5, { fundo: null }); rn.position.set(nx0, 0.2, nz0 - 7.5); gG.add(rn);
   const esc = lx > 150 ? 50 : 20, ex0 = -lx / 2, ez = -wz / 2 - 6;
-  for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(esc / 4, 0.25, 1.4), i % 2 ? tinta : tintaEsc); m.position.set(ex0 + (i + 0.5) * (esc / 4), 0.15, ez); g.add(m); }
-  const re = rotulo([`0 — ${esc / 2} — ${esc} m`], esc * 0.9, {}); re.position.set(ex0 + esc / 2, 0.2, ez - 3.2); g.add(re);
+  for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(esc / 4, 0.25, 1.4), i % 2 ? tinta : tintaEsc); m.position.set(ex0 + (i + 0.5) * (esc / 4), 0.15, ez); gG.add(m); }
+  const re = rotulo([`0 — ${esc / 2} — ${esc} m`], esc * 0.9, {}); re.position.set(ex0 + esc / 2, 0.2, ez - 3.2); gG.add(re);
   // 4) função: carbono ao longo da linha (oeste → leste) que passa pelo pixel clicado, num painel em pé na borda sul
   const rC = G.iyN - est.px.iy, cols = [];
   const nxV = Math.round(lx / cx);
@@ -438,27 +459,26 @@ function anotarPlanta(est, o) {
     const zP = wz / 2 + 1.5, alt = Math.max(8, Math.min(18, lx * 0.14)), vmax = Math.max(...vals) * 1.1 || 1;
     const k = alt / vmax, mat = new THREE.MeshBasicMaterial({ color: 0x1a7f37 }), eL = Math.max(0.3, cx / 45);
     const fundoP = new THREE.Mesh(new THREE.PlaneGeometry(lx, alt + 4), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
-    fundoP.position.set(0, (alt + 4) / 2, zP - 0.05); g.add(fundoP);
+    fundoP.position.set(0, (alt + 4) / 2, zP - 0.05); gP.add(fundoP);
     // eixos e marcas (0 e máximo)
     const vbar = (x1, y1, x2, y2, m, ee) => { const L = Math.hypot(x2 - x1, y2 - y1), b = new THREE.Mesh(new THREE.BoxGeometry(L, ee, 0.1), m); b.position.set((x1 + x2) / 2, (y1 + y2) / 2, zP); b.rotation.z = Math.atan2(y2 - y1, x2 - x1); return b; };
-    g.add(vbar(-lx / 2, 1, lx / 2, 1, tintaEsc, eL * 0.7));
-    for (const f of [0.5, 1]) { const y = 1 + (vmax / 1.1) * f * k; g.add(vbar(-lx / 2, y, lx / 2, y, new THREE.MeshBasicMaterial({ color: 0xcbbca4 }), eL * 0.35)); const rt = rotulo([`${fmt((vmax / 1.1) * f, 2)} t C/ha`], 12, { deitado: false, fundo: null, altMax: 1.8 }); rt.position.set(-lx / 2 + 5, y + 1.1, zP + 0.05); g.add(rt); }
+    gP.add(vbar(-lx / 2, 1, lx / 2, 1, tintaEsc, eL * 0.7));
+    for (const f of [0.5, 1]) { const y = 1 + (vmax / 1.1) * f * k; gP.add(vbar(-lx / 2, y, lx / 2, y, new THREE.MeshBasicMaterial({ color: 0xcbbca4 }), eL * 0.35)); const rt = rotulo([`${fmt((vmax / 1.1) * f, 2)} t C/ha`], 12, { deitado: false, fundo: null, altMax: 1.8 }); rt.position.set(-lx / 2 + 5, y + 1.1, zP + 0.05); gP.add(rt); }
     // a função em degraus: um patamar por pixel, como o dado é (constante dentro do pixel)
     let ant = null;
     cols.forEach((v, i) => {
       if (v == null) { ant = null; return; }
       const xa = -lx / 2 + i * cx, xb = xa + cx, y = 1 + v * k;
-      g.add(vbar(xa, y, xb, y, mat, eL));
-      if (ant != null) g.add(vbar(xa, 1 + ant * k, xa, y, mat, eL));
-      if (x0 + i === est.px.ix - G.ix0) { const dot = new THREE.Mesh(new THREE.SphereGeometry(eL * 2.2, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffcf33 })); dot.position.set(xa + cx / 2, y, zP + 0.1); g.add(dot); }
+      gP.add(vbar(xa, y, xb, y, mat, eL));
+      if (ant != null) gP.add(vbar(xa, 1 + ant * k, xa, y, mat, eL));
+      if (x0 + i === est.px.ix - G.ix0) { const dot = new THREE.Mesh(new THREE.SphereGeometry(eL * 2.2, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffcf33 })); dot.position.set(xa + cx / 2, y, zP + 0.1); gP.add(dot); }
       ant = v;
     });
     const tit = rotulo(["Carbono ao longo da linha do pixel clicado (oeste → leste)"], lx * 0.8, { deitado: false, fundo: null, altMax: 2.6 });
-    tit.position.set(0, alt + 2.6, zP + 0.05); g.add(tit);
+    tit.position.set(0, alt + 2.6, zP + 0.05); gP.add(tit);
     alvos.set("__funcao", { ps: [], cx: 0, cz: zP, lado: lx, h: alt });
   }
-  g.traverse((m) => { if (m.isMesh) m.castShadow = false; });
-  mundo.add(g);
+  for (const [t, gr] of [["valores", gV], ["grade", gG], ["parede", gP]]) { gr.traverse((m) => { if (m.isMesh) m.castShadow = false; }); mundo.add(emCamada(t, gr)); }
 }
 
 function irCamera(modo, d) {
@@ -480,7 +500,15 @@ function receber(est) {
   montar(est);
 }
 
+function ligarCamadas() {
+  document.querySelectorAll("[data-camada3d]").forEach((cb) => {
+    cb.checked = camadas[cb.dataset.camada3d] !== false;
+    cb.onchange = () => { camadas[cb.dataset.camada3d] = cb.checked; try { localStorage.setItem(CAMADAS_K, JSON.stringify(camadas)); } catch (_) {} aplicarCamadas(); };
+  });
+}
+
 if (iniciar()) {
+  ligarCamadas();
   document.querySelectorAll("[data-cam]").forEach((b) => (b.onclick = () => irCamera(b.dataset.cam)));
   window.addEventListener("mv:estado", (e) => receber(e.detail));
   window.addEventListener("mb:tema", () => { ultimo = null; receber(window.MV_ESTADO); });

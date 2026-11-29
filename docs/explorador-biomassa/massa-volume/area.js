@@ -112,7 +112,7 @@ const centroDe = (ix, iy) => ({ lat: (iy + 0.5) * PASSO, lon: (ix + 0.5) * PASSO
 async function ler(o) {
   const mLat = 111320, mLon = 111320 * Math.cos((o.lat * Math.PI) / 180);
   const celX = PASSO * mLon, celY = PASSO * mLat, cel = Math.sqrt(celX * celY);
-  const nx = Math.max(1, Math.round(o.lx / celX)), nz = Math.max(1, Math.round(o.wz / celY));
+  const nx = o.px || Math.max(1, Math.round(o.lx / celX)), nz = o.px || Math.max(1, Math.round(o.wz / celY)); // o.px: número exato de pixels por lado
   const m = Math.ceil(Math.min(300, Math.max(90, Math.max(o.lx, o.wz) * 0.6)) / cel);
   const c = pixelDe(o.lat, o.lon);
   const ixA = c.ix - Math.floor((nx - 1) / 2) - m, iyN = c.iy + Math.floor((nz - 1) / 2) + m; // canto noroeste com margem

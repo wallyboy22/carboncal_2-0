@@ -150,6 +150,7 @@
     if ([3, 6].includes(classe)) return bioma === "Amazônia" ? "amazonia" : bioma === "Mata Atlântica" || bioma === "Pampa" ? "mata" : bioma === "Caatinga" ? "caatinga" : "cerradao";
     if ([4, 7].includes(classe)) return bioma === "Caatinga" ? "caatinga" : bioma === "Pantanal" ? "pantanal" : "savana";
     if (classe === 9) return "silvi";
+    if (classe === 11 && (bioma === "Cerrado" || bioma === "Mata Atlântica" || bioma === "Amazônia")) return "umido";
     if ([11, 12].includes(classe)) return bioma === "Pantanal" ? "pantanal" : bioma === "Pampa" ? "pampa" : bioma === "Caatinga" ? "caatinga" : "campo";
     if (classe === 15 || classe === 21) return "pastagem";
     if ([39, 40, 41, 46, 47, 48, 62, 20, 35].includes(classe)) return "soja";
@@ -306,7 +307,8 @@
     $("pt-res").hidden = false;
     $("pt-local").innerHTML = `<b>${esc(local || "Fora dos limites do Brasil")}</b>${T.regiao ? ` <span>· ${esc(T.regiao)}</span>` : ""}`;
     $("pt-classe").innerHTML = classe != null ? `Cobertura em ${anoCob}: <b>${esc(nomeClasse(classe))}</b> (Coleção 11)` : "Cobertura: sem resposta da Coleção 11.";
-    desenharSerie(serie, ano, L, (a) => { parar(); irAno(a); });
+    desenharSerie(serie, ano, L, (a) => { parar(); irAno(a); }, D);
+    desenharHistorico(D, anoCob, f);
     $("pt-serie-box").hidden = !serie.length;
     // saltos: queda forte que volta em até 3 anos costuma ser troca de fonte ou de classe, não perda real
     const saltos = [];
@@ -370,13 +372,13 @@
   const cacheArea = new Map();
   async function lerArea(f, ano, anoCob, nove, L) {
     const est = window.MV_ESTADO || {}, A = est.A || { lx: 100, wz: 100 }, px = E.px;
-    const k = [pxk(px.ix, px.iy), f.chave, ano, anoCob, A.lx, A.wz].join("|");
+    const k = [pxk(px.ix, px.iy), f.chave, ano, anoCob, A.lx, A.wz, A.px || 0].join("|");
     if (!cacheArea.has(k)) {
       if (!E.tocando && nove.length) $("pt-area").innerHTML = `<p class="sub">Lendo a área em volta (${F(A.lx)} × ${F(A.wz)} m) nos mapas de cobertura e de carbono…</p>`;
       cacheArea.set(k, (async () => {
         const [cob, urlCob, urlC] = await Promise.all([cobertura(), urlCobertura(anoCob), urlCarbono(f, ano).catch(() => null)]);
         const c = AREA.centroDe(px.ix, px.iy);
-        return AREA.ler({ lat: c.lat, lon: c.lon, lx: A.lx, wz: A.wz, urlCob, urlC, palCob: cob.itens, palC: L ? L.itens : [], fatorC: f.fator });
+        return AREA.ler({ lat: c.lat, lon: c.lon, lx: A.lx, wz: A.wz, px: A.px, urlCob, urlC, palCob: cob.itens, palC: L ? L.itens : [], fatorC: f.fator });
       })().catch((e) => { cacheArea.delete(k); throw e; }));
     }
     const g = await cacheArea.get(k);
@@ -426,13 +428,12 @@
       legiveis.push(desc);
       return `<g class="pt-casa${centro ? " centro" : ""}" data-i="${i}" tabindex="0" role="button" aria-label="${centro ? "Pixel clicado" : "Pixel vizinho"}: ${esc(desc)}"><title>${esc(desc)}</title>` +
         `<rect x="${x}" y="${y}" width="${s}" height="${s}" rx="7" fill="${corDe(L, v)}" class="pt-casa-fundo"/>` +
-        `<path d="M${x} ${y + s - 9}h${s}v2a7 7 0 0 1 -7 7h-${s - 14}a7 7 0 0 1 -7 -7z" fill="${cls != null ? corCob(cls) : "transparent"}"/>` +
-        `<text x="${x + 6}" y="${y + 14}" class="pt-casa-num ${tc}">${cls != null ? cls : "–"} <tspan class="pt-casa-sg">${sg}</tspan></text>` +
+        `<path d="M${x} ${y + s - 17}h${s}v10a7 7 0 0 1 -7 7h-${s - 14}a7 7 0 0 1 -7 -7z" fill="${cls != null ? corCob(cls) : "rgba(0,0,0,.15)"}"/>` +
+        (v != null ? `<text x="${x + 6}" y="${y + 14}" class="pt-casa-num ${tc}">${(() => { const t = v * haPixel(p.iy); return t >= 1 ? F(t, 3) + " tC" : F(t * 1000, 3) + " kgC"; })()}</text>` : "") +
         (flags.length ? `<text x="${x + s - 5}" y="${y + 14}" text-anchor="end" class="pt-casa-num ${tc}">${flags.join("")}</text>` : "") +
         (linha2.length ? `<text x="${x + s - 5}" y="${y + 30}" text-anchor="end" class="pt-casa-num pt-flag2 ${tc}">${linha2.join(" ")}</text>` : "") +
-        (v != null ? `<text x="${x + s / 2}" y="${y + s / 2 + 16}" text-anchor="middle" class="pt-casa-tot ${tc}">= ${total(v * haPixel(p.iy))} no pixel</text>` : "") +
-        `<text x="${x + s / 2}" y="${y + s / 2 + 3}" text-anchor="middle" class="pt-casa-v ${tc}">${v != null ? (exato ? "" : "≈") + F(v, 3) + '<tspan class="pt-casa-un" dx="2">tC/ha</tspan>' : p.v === undefined ? "…" : "—"}</text>` +
-        `<text x="${x + s / 2}" y="${y + s - 13}" text-anchor="middle" class="pt-casa-n ${tc}">${esc(nm)}</text></g>`;
+        `<text x="${x + s / 2}" y="${y + s / 2 + 2}" text-anchor="middle" class="pt-casa-v ${tc}">${v != null ? (exato ? "" : "≈") + F(v, 3) + '<tspan class="pt-casa-un" dx="2">tC/ha</tspan>' : p.v === undefined ? "…" : "—"}</text>` +
+        `<text x="${x + s / 2}" y="${y + s - 5}" text-anchor="middle" class="pt-casa-faixa">${cls != null ? `${cls} ${sg} · ${esc(nm)}` : esc(nm)}</text></g>`;
     }).join("");
     $("pt-janela").setAttribute("viewBox", `-2 -2 ${W + 4} ${W + 4}`);
     $("pt-janela").querySelectorAll(".pt-casa").forEach((el) => {
@@ -442,15 +443,42 @@
     });
     const vs = nove.map((p) => (p.v !== undefined && p.v !== null ? p.v : g ? naGrade(p, g.cmid) : null)).filter((v) => v != null);
     $("pt-janela-nota").innerHTML = (vs.length ? `Média dos ${vs.length} pixels: <b>${F(vs.reduce((a, b) => a + b, 0) / vs.length)} t C/ha</b> (cerca de 0,7 ha). ` : "") +
-      `Canto: número e sigla da classe da Col. 11 em ${ano}; faixa de baixo: cor da classe. 🔥 ano da última queima (forte se foi no ano ou no anterior), ↔ borda com uso humano, 🌱 idade da vegetação secundária; ≈ valor pela faixa do mapa. Toque num vizinho para ir até ele.`;
+      `Canto: carbono total no pixel; faixa de baixo: número, sigla e nome da classe da Col. 11 em ${ano}, na cor da classe. 🔥 ano da última queima (forte se foi no ano ou no anterior), ↔ borda com uso humano, 🌱 idade da vegetação secundária; ≈ valor pela faixa do mapa. Toque num vizinho para ir até ele.`;
   }
-  function desenharSerie(serie, ano, L, escolher) {
-    const W = 560, H = 120, b = 22, n = serie.length || 1, bw = (W - 10) / n, mx = Math.max(1, ...serie.map((h) => h.v || 0));
+  // faixa do uso e cobertura do pixel (Col. 11, 1985–2025): um ano por coluna, cor e sigla da classe, e os períodos em texto
+  function desenharHistorico(D, anoSel, f) {
+    const H = (D.hcob || []).filter((h) => h[0]).sort((a, b) => a[0] - b[0]);
+    $("pt-hist-box").hidden = !H.length;
+    if (!H.length) return;
+    const W = 560, n = H.length, bw = W / n, alt = 26;
+    const cor = (c) => { const it = D.cob && D.cob.itens.find((x) => x.v === c); return it ? it.cor : "#ccc"; };
+    // períodos seguidos da mesma classe
+    const per = [];
+    for (const [a, c] of H) { const u = per[per.length - 1]; if (u && u.c === c) u.fim = a; else per.push({ c, ini: a, fim: a }); }
+    let svg = H.map(([a, c], i) => `<rect class="pt-hcob${a === anoSel ? " sel" : ""}" data-ano="${a}" x="${(i * bw).toFixed(2)}" y="0" width="${(bw + 0.3).toFixed(2)}" height="${alt}" fill="${cor(c)}"><title>${a}: ${c != null ? c + " " + simbolo(c)[0] + " · " + simbolo(c)[1] : "sem dado"}</title></rect>`).join("");
+    // sigla no meio de cada período largo o bastante
+    svg += per.map((p) => { const i0 = H.findIndex((h) => h[0] === p.ini), i1 = H.findIndex((h) => h[0] === p.fim), w = (i1 - i0 + 1) * bw;
+      return w >= 26 ? `<text x="${(i0 * bw + w / 2).toFixed(1)}" y="${alt / 2 + 4}" text-anchor="middle" class="pt-hcob-sg">${p.c != null ? p.c + " " + simbolo(p.c)[0] : "–"}</text>` : ""; }).join("");
+    const iSel = H.findIndex((h) => h[0] === anoSel);
+    if (iSel >= 0) svg += `<rect x="${(iSel * bw).toFixed(2)}" y="-1" width="${bw.toFixed(2)}" height="${alt + 2}" class="pt-hcob-marca"/>`;
+    for (const a of [H[0][0], 1990, 2000, 2010, 2020, H[n - 1][0]]) { const i = H.findIndex((h) => h[0] === a); if (i >= 0) svg += `<text x="${(i * bw + bw / 2).toFixed(1)}" y="${alt + 13}" text-anchor="middle" class="pt-ano">${a}</text>`; }
+    $("pt-hist").innerHTML = svg;
+    $("pt-hist").querySelectorAll(".pt-hcob").forEach((r) => r.addEventListener("click", () => { const a = +r.dataset.ano; if (f.anos.includes(a)) { parar(); irAno(a); } }));
+    $("pt-hist-per").innerHTML = per.map((p) => `<span><i class="sw" style="background:${cor(p.c)}"></i>${p.ini === p.fim ? p.ini : p.ini + "–" + p.fim} <b>${p.c != null ? p.c + " " + simbolo(p.c)[0] : "–"}</b> ${esc(p.c != null ? simbolo(p.c)[1] : "sem dado")}</span>`).join('<span class="pt-seta">→</span>');
+  }
+
+  function desenharSerie(serie, ano, L, escolher, D) {
+    // barras do carbono em cima; logo abaixo, uma fileira de barras iguais com a cor da classe da Col. 11 em cada ano
+    const W = 560, H = 140, b = 42, fx = 16, n = serie.length || 1, bw = (W - 10) / n, mx = Math.max(1, ...serie.map((h) => h.v || 0));
+    const classeAno = (a) => { const h = D && (D.hcob || []).find((x) => x[0] === Math.min(a, 2025)); return h ? h[1] : null; };
+    const corCls = (c) => { const it = D && D.cob && D.cob.itens.find((x) => x.v === c); return it ? it.cor : "rgba(0,0,0,.08)"; };
     $("pt-serie").innerHTML = serie.map((h, i) => {
       const hh = h.v != null ? Math.max(2, ((H - b - 14) * h.v) / mx) : 0, x = 5 + i * bw;
       return `<g class="pt-barra${h.ano === ano ? " sel" : ""}" data-ano="${h.ano}" tabindex="0" role="button" aria-label="${h.ano}: ${h.v != null ? F(h.v) + " t C/ha" : "sem dado"}">` +
-        `<rect x="${x + 2}" y="0" width="${bw - 4}" height="${H - b + 4}" class="pt-alvo"/>` +
+        `<rect x="${x + 2}" y="0" width="${bw - 4}" height="${H - b + fx + 8}" class="pt-alvo"/>` +
         `<rect x="${x + 3}" y="${H - b - hh}" width="${bw - 6}" height="${hh}" rx="2" fill="${corDe(L, h.v)}"/>` +
+        (() => { const c = classeAno(h.ano); return `<rect x="${x + 3}" y="${H - b + 4}" width="${bw - 6}" height="${fx}" rx="2" fill="${corCls(c)}"><title>${h.ano}: ${c != null ? c + " " + simbolo(c)[0] + " · " + simbolo(c)[1] : "sem dado"}</title></rect>` +
+          (c != null && bw >= 22 ? `<text x="${x + bw / 2}" y="${H - b + 4 + fx / 2 + 3.5}" text-anchor="middle" class="pt-serie-cls">${simbolo(c)[0]}</text>` : ""); })() +
         `<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle" class="pt-ano">${String(h.ano).slice(2)}</text>` +
         (h.ano === ano && h.v != null ? `<text x="${x + bw / 2}" y="${H - b - hh - 4}" text-anchor="middle" class="pt-rot">${F(h.v)}</text>` : "") + `</g>`;
     }).join("");

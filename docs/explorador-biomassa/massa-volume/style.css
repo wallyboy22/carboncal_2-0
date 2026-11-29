@@ -130,6 +130,8 @@ input[type="range"] { flex:1; min-width:0; width:100%; accent-color:var(--accent
 .pt-cena-head .pt-area-tit { margin:0; }
 .pt-cena-head .sub { margin:2px 0 0; }
 .pt-cena-box #pais-nota { margin:0; }
+.pt-cena-tog { display:flex; flex-wrap:wrap; gap:4px 16px; }
+.pt-cena-tog .tog { font-size:.8rem; }
 @media (max-width:1100px) { .pt-grid { grid-template-columns:minmax(0,1fr); grid-template-areas:"mapa" "lado" "cena"; grid-template-rows:auto; } }
 /* linha de baixo: a origem do número e os quatro cartões, no mesmo estilo dos painéis internos */
 .pt-rodape { margin-top:16px; padding-top:14px; border-top:1px solid var(--ring); }
@@ -158,6 +160,14 @@ input[type="range"] { flex:1; min-width:0; width:100%; accent-color:var(--accent
 .pt-barra.sel .pt-ano { fill:var(--ink); font-weight:700; }
 .pt-rot { font:600 11px var(--mono); fill:var(--ink); }
 .pt-saltos { margin:4px 0 0; }
+.pt-hist-box { margin-top:10px; }
+.pt-hist { width:100%; height:auto; display:block; overflow:visible; }
+.pt-hcob { cursor:pointer; }
+.pt-hcob-sg { font:700 10px var(--mono); fill:#fff; paint-order:stroke; stroke:rgba(0,0,0,.35); stroke-width:2px; pointer-events:none; }
+.pt-hcob-marca { fill:none; stroke:var(--ink); stroke-width:2; pointer-events:none; }
+.pt-hist-per { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; margin-top:6px; font-size:.78rem; color:var(--ink-2); }
+.pt-hist-per span { display:inline-flex; align-items:center; gap:5px; }
+.pt-seta { color:var(--muted); }
 .pt-tempo { display:flex; align-items:center; gap:10px; }
 .pt-ano-out { font:700 1.3rem/1 var(--ppt); min-width:3.2ch; font-variant-numeric:tabular-nums; }
 .pt-ano-esc { padding:0 3.5em 0 6.2em; }
@@ -180,6 +190,8 @@ input[type="range"] { flex:1; min-width:0; width:100%; accent-color:var(--accent
 .pt-flag2 { font-size:15px; font-weight:800; }
 .pt-casa-v.escuro, .pt-casa-n.escuro, .pt-casa-num.escuro { fill:#2a2119; }
 #pt-janela-nota { font-size:.76rem; }
+.pt-casa-faixa { font:700 8.5px var(--body); fill:#fff; paint-order:stroke; stroke:rgba(0,0,0,.45); stroke-width:2px; }
+.pt-serie-cls { font:700 9px var(--mono); fill:#fff; paint-order:stroke; stroke:rgba(0,0,0,.4); stroke-width:2px; pointer-events:none; }
 #pt-recentes-chips { display:inline-flex; }
 .pt-attrs { list-style:none; margin:4px 0 0; padding:0; font-size:.85rem; color:var(--ink-2); }
 .pt-attrs li { margin:3px 0; }

@@ -59,4 +59,23 @@ try {
   const real = require("../dados.json");
   for (const l of M.LUGARES) { const d = M.densidadeLugar(real, l, l.fonte, 2020); assert.ok(d, l.id); assert.ok(Math.abs(d.dens - l.dens) < 0.06, `${l.id}: ${d.dens} × ${l.dens}`); }
 } catch (err) { if (err.code !== "MODULE_NOT_FOUND") throw err; }
+// ---------- área em volta (area.js) ----------
+const AR = require("./area.js");
+// cor → classe pela cor mais próxima; cor longe demais de todas → null
+const kc = AR.classificador([{ v: 3, cor: "#1f8d49" }, { v: 15, cor: "#edde8e" }], 60);
+assert.equal(kc(31, 140, 73), 3); assert.equal(kc(36, 145, 70), 3); assert.equal(kc(237, 222, 141), 15); assert.equal(kc(0, 0, 255), null);
+// borda: grade 5 × 1, pastagem à esquerda, floresta à direita, células de 10 m
+const cls = [15, 3, 3, 3, 3], DB = AR.distanciaBorda(cls, 5, 1, 10);
+assert.deepEqual(Array.from(DB), [0, 10, 20, 30, 40]);
+// sem uso humano: distância infinita
+assert.equal(AR.distanciaBorda([3, 3], 2, 1, 10)[0], Infinity);
+// diagonal vale √2 × célula
+perto(AR.distanciaBorda([15, 3, 3, 3], 2, 2, 10)[3], 10 * Math.SQRT2);
+// resumo: composição, carbono total (meio da faixa × área) e frações de borda
+const R = AR.resumir({ cls, cmid: [0.375, 37.5, 37.5, 37.5, null], borda: Array.from(DB), cel: 10 });
+perto(R.areaHa, 0.05); assert.equal(R.composicao[0].v, 3); perto(R.composicao[0].frac, 0.8);
+perto(R.tC, (0.375 + 3 * 37.5) * 0.01); perto(R.densMedia, (0.375 + 3 * 37.5) / 4);
+perto(R.borda.ate30, 0.75); perto(R.borda.ate100, 1);
+assert.equal(AR.MEIO_FAIXA.length, 13);
+
 console.log("ok: massa-volume");

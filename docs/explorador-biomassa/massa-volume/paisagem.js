@@ -22,6 +22,9 @@ const ECOS = {
   soja: { nome: "lavoura de soja (linhas a cada 0,5 m)", solo: 0x8a5a38, soja: true, itens: [], fauna: [] },
   pantanal: { nome: "campo alagável do Pantanal", solo: 0x7f9a4a, agua: true, itens: [["capim", 2200, { cor: 0x88a84a, cor2: 0x6f9a3e }], ["buriti", 10]], fauna: [["tuiuiu", 4], ["jacare", 3, { agua: true }], ["capivara", 6]] },
   pastagem: { nome: "pastagem plantada", solo: 0x93a24e, itens: [["capim", 2600, VERDE], ["tortuosa", 3, { esc: 1.4 }], ["cupinzeiro", 10]], fauna: [["nelore", 2]] },
+  campo: { nome: "campo nativo", solo: 0xb8a462, itens: [["capim", 2800, PALHA], ["arbusto", 40, { copa: [0x7a9440, 0x6f8a3a] }], ["cupinzeiro", 5]], fauna: [["ema", 2]] },
+  cidade: { nome: "área urbana", solo: 0x8f8f8a, itens: [["pessoa", 40], ["carro", 60], ["moto", 15], ["onibus", 3], ["arvoreta", 12, { copa: [0x4b8640, 0x3f7a36] }]], fauna: [] },
+  vazio: { nome: "área sem vegetação representada nesta classe", solo: 0xa49c8c, itens: [["rocha", 8]], fauna: [] },
   pampa: { nome: "campo nativo do Pampa", solo: 0x6f8f45, itens: [["capim", 2800, PAMPA], ["rocha", 6], ["arvoreta", 8, { capao: true }]], fauna: [["ema", 2]] },
 };
 const ecoPorDensidade = (d) => (d >= 90 ? "amazonia" : d >= 45 ? "mata" : d >= 18 ? "cerradao" : d >= 6 ? "savana" : d >= 2 ? "caatinga" : d >= 0.6 ? "pastagem" : "pampa");
@@ -82,18 +85,19 @@ function montar(est) {
   if (mundo) { mundo.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); scene.remove(mundo); }
   mundo = new THREE.Group(); scene.add(mundo);
   const r = rng(29);
-  const ecoId = est.lugar && ECOS[est.lugar] ? est.lugar : ecoPorDensidade(est.dens), eco = ECOS[ecoId];
+  const ecoId = est.eco && ECOS[est.eco] ? est.eco : est.lugar && ECOS[est.lugar] ? est.lugar : ecoPorDensidade(est.dens), eco = ECOS[ecoId];
   const km = est.area === "km2", lx = km ? 100 : est.A.lx, wz = km ? 100 : est.A.wz, ha = (lx * wz) / 1e4;
   const legenda = new Set();
+  const por = (id, ps, o) => { if (!ps.length) return; const mo = o && (o.copa || o.cor || o.tronco) ? { copa: o.copa, cor: o.cor, cor2: o.cor2, tronco: o.tronco } : undefined; mundo.add(instanciar(THREE, molde(id, mo), ps.map((p) => ({ ...p, esc: (o && o.esc || 1) * (0.85 + r() * 0.3) })), id !== "capim")); legenda.add(ESPECIES[id].nome); };
+  let textoGrade = "";
 
   // chão: entorno neutro e a área com a cor do solo do ecossistema
   const entorno = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshStandardMaterial({ color: escuro() ? 0x3b4034 : 0xb9b59c, roughness: 1 }));
   entorno.rotation.x = -Math.PI / 2; entorno.position.y = -0.05; entorno.receiveShadow = true; mundo.add(entorno);
+  if (est.grade) textoGrade = plantarGrade(est, lx, wz, km, r, legenda, por);
+  else {
   const chao = new THREE.Mesh(new THREE.PlaneGeometry(lx, wz), new THREE.MeshStandardMaterial({ color: eco.solo, roughness: 1 }));
   chao.rotation.x = -Math.PI / 2; chao.receiveShadow = true; mundo.add(chao);
-  const borda = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(lx, 0.01, wz)), new THREE.LineDashedMaterial({ color: 0xf5f0e6, dashSize: 2, gapSize: 1.2 }));
-  borda.computeLineDistances(); borda.position.y = 0.06; mundo.add(borda);
-
   // água (Pantanal)
   const lagoas = [];
   if (eco.agua) {
@@ -103,7 +107,6 @@ function montar(est) {
   }
   const naAgua = (p) => lagoas.some((l) => Math.hypot(p.x - l.x, p.z - l.z) < l.rr);
 
-  const por = (id, ps, o) => { if (!ps.length) return; mundo.add(instanciar(THREE, molde(id, o && (o.copa || o.cor) ? { copa: o.copa, cor: o.cor, cor2: o.cor2 } : undefined), ps.map((p) => ({ ...p, esc: (o && o.esc || 1) * (0.85 + r() * 0.3) })), id !== "capim")); legenda.add(ESPECIES[id].nome); };
 
   if (eco.linhas) { // plantio em linhas
     const ps = []; for (let x = -lx / 2 + eco.linhas.dx / 2; x < lx / 2; x += eco.linhas.dx) for (let z = -wz / 2 + eco.linhas.dz / 2; z < wz / 2; z += eco.linhas.dz) ps.push({ x: x + (r() - 0.5) * 0.3, z: z + (r() - 0.5) * 0.3, rot: r() * 6.28 });
@@ -126,6 +129,9 @@ function montar(est) {
     if (o && o.agua && lagoas.length) ps = ps.map((p, i) => { const l = lagoas[i % lagoas.length], a = r() * 6.28; return { x: l.x + Math.cos(a) * l.rr * 1.05, z: l.z + Math.sin(a) * l.rr * 1.05, rot: a + 1.57 }; });
     por(id, ps);
   }
+  } // fim do ramo sem grade
+  const borda = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(lx, 0.01, wz)), new THREE.LineDashedMaterial({ color: 0xf5f0e6, dashSize: 2, gapSize: 1.2 }));
+  borda.computeLineDistances(); borda.position.y = 0.06; mundo.add(borda);
 
   // objetos de comparação estacionados ao lado
   let nota = "";
@@ -139,7 +145,7 @@ function montar(est) {
     mundo.add(instanciar(THREE, molde(est.m3d), ps));
     lote = { x0, x1: -x0, z1: wz / 2 + 4 + Math.ceil(mostrar / porFila) * dim[1] };
     nota = nArea < 0.995 ? `Ao lado, 1 ${est.objUm}: a biomassa seca da área pesa só ${(nArea * 100).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}% dele.`
-      : `Ao lado, estacionados: ${mostrar.toLocaleString("pt-BR")} ${est.objNome}, que pesam o mesmo que a biomassa seca da área${mostrar < Math.round(nArea) ? ` (mostrando ${MAX_LOTE} de ${Math.round(nArea).toLocaleString("pt-BR")})` : ""}.`;
+      : `Ao lado, estacionados: ${mostrar.toLocaleString("pt-BR")} ${est.objNome}, que pesam o mesmo que a biomassa seca ${km ? "de 1 hectare" : "da área"}${mostrar < Math.round(nArea) ? ` (mostrando ${MAX_LOTE} de ${Math.round(nArea).toLocaleString("pt-BR")})` : ""}.`;
     legenda.add(esp.nome + " (comparação)");
   } else if (nArea > 0) nota = `${est.objNome[0].toUpperCase() + est.objNome.slice(1)} não têm modelo 3D; veja o desenho visto de cima.`;
 
@@ -156,8 +162,103 @@ function montar(est) {
   // textos
   const leg = document.querySelector(".cena-leg") || caixa.insertAdjacentElement("afterend", Object.assign(document.createElement("div"), { className: "cena-leg" }));
   leg.innerHTML = [...legenda].map((t) => `<span>${t}</span>`).join("");
-  document.getElementById("pais-sub").textContent = `${est.nome ? "" : "Valor livre: "}${eco.nome[0].toUpperCase() + eco.nome.slice(1)}${km ? ", mostrando 1 hectare do km²" : ""}. Arraste para girar, use a roda ou dois dedos para aproximar.`;
-  document.getElementById("pais-nota").textContent = (nota ? nota + " " : "") + "Ilustração: número e tamanho das plantas são típicos do ecossistema, não medidos neste lugar.";
+  document.getElementById("pais-sub").textContent = `${est.grade ? "A área em volta do ponto inspecionado" : (est.nome || est.eco ? "" : "Valor livre: ") + eco.nome[0].toUpperCase() + eco.nome.slice(1)}${km ? ", mostrando 1 hectare do km²" : ""}. Arraste para girar, use a roda ou dois dedos para aproximar.`;
+  document.getElementById("pais-nota").textContent = (nota ? nota + " " : "") + (textoGrade ? textoGrade + " Espécies e formas das plantas são ilustrativas." : "Ilustração: número e tamanho das plantas são típicos do ecossistema, não medidos neste lugar.");
+}
+
+
+// ---------- paisagem célula a célula (área em volta de um ponto inspecionado) ----------
+// classe da Col. 11 + bioma → ecossistema (mesma regra do ponto.js)
+function ecoDe(c, bioma) {
+  if ([3, 6].includes(c)) return bioma === "Amazônia" ? "amazonia" : bioma === "Mata Atlântica" || bioma === "Pampa" ? "mata" : bioma === "Caatinga" ? "caatinga" : "cerradao";
+  if ([4, 7].includes(c)) return bioma === "Caatinga" ? "caatinga" : bioma === "Pantanal" ? "pantanal" : "savana";
+  if (c === 9) return "silvi";
+  if ([11, 12].includes(c)) return bioma === "Pantanal" ? "pantanal" : bioma === "Pampa" ? "pampa" : bioma === "Caatinga" ? "caatinga" : "campo";
+  if (c === 15 || c === 21) return "pastagem";
+  if ([39, 40, 41, 46, 47, 48, 62, 20, 35].includes(c)) return "soja";
+  if (c === 24) return "cidade";
+  if (c === 33 || c === 31) return "agua";
+  return "vazio";
+}
+// carbono típico de cada ecossistema (t C/ha): o carbono da célula escala a quantidade de plantas lenhosas
+const REF = { amazonia: 120, mata: 70, cerradao: 25, savana: 8, caatinga: 14, silvi: 43, soja: 4.7, pantanal: 0.8, pastagem: 0.5, pampa: 0.4, campo: 0.8, cidade: 1, vazio: 1 };
+const LENHOSAS = new Set(["amazonica", "arvoreta", "mata", "embauba", "acai", "buriti", "tortuosa", "ipe", "araucaria", "caatinga", "arbusto", "mandacaru"]);
+const GRANDES = new Set(["amazonica", "mata", "araucaria"]);
+const CLASSE_LENHOSA = new Set([3, 4, 5, 6, 49]);
+
+function plantarGrade(est, lx, wz, km, r, legenda, por) {
+  const G = est.grade;
+  let nx = G.nx, nz = G.nz, x0 = 0, z0 = 0;
+  if (km) { x0 = Math.floor((G.nx - 10) / 2); z0 = Math.floor((G.nz - 10) / 2); nx = 10; nz = 10; } // 1 ha no centro do km²
+  const cx = lx / nx, cz = wz / nz, idx = (ix, iz) => (z0 + iz) * G.nx + x0 + ix;
+  const at = est.attrs || {}, ano = (window.MV_ESTADO && window.MV && window.MV.ponto() || {}).ano || 2025;
+  const fogoRecente = at.ultimaQueima != null && ano - at.ultimaQueima <= 1;
+  const fogoFrequente = at.queimas && at.queimas.length >= 8;
+  const fatorIdade = at.idade != null ? 0.35 + 0.65 * Math.min(1, at.idade / 25) : 1;
+
+  // chão: uma cor por célula (solo do ecossistema, água em azul)
+  const cv = document.createElement("canvas"); cv.width = nx; cv.height = nz;
+  const ctx = cv.getContext("2d"), cont = {};
+  for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {
+    const c = G.cls[idx(ix, iz)], e = c == null ? "vazio" : ecoDe(c, est.bioma);
+    cont[e] = (cont[e] || 0) + 1;
+    let cor = e === "agua" ? 0x3f7fa6 : (ECOS[e] || ECOS.vazio).solo;
+    if (fogoRecente && [4, 11, 12].includes(c)) cor = 0x4a423a;
+    ctx.fillStyle = "#" + cor.toString(16).padStart(6, "0"); ctx.fillRect(ix, iz, 1, 1);
+  }
+  const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.colorSpace = THREE.SRGBColorSpace;
+  const chao = new THREE.Mesh(new THREE.PlaneGeometry(lx, wz), new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
+  chao.rotation.x = -Math.PI / 2; chao.receiveShadow = true; mundo.add(chao);
+  if (cont.agua) legenda.add("Água");
+
+  // plantas: quantidade por célula = densidade típica × área da célula × (carbono da célula ÷ típico) para lenhosas
+  const baldes = new Map();
+  let celBorda = 0;
+  const pôr = (id, o, p) => { const k = id + JSON.stringify(o || {}); if (!baldes.has(k)) baldes.set(k, { id, o, ps: [] }); baldes.get(k).ps.push(p); };
+  const sortear = (esperado) => Math.floor(esperado) + (r() < esperado - Math.floor(esperado) ? 1 : 0);
+  const celHa = (cx * cz) / 1e4;
+  for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {
+    const i = idx(ix, iz), c = G.cls[i], e = c == null ? "vazio" : ecoDe(c, est.bioma), E = ECOS[e];
+    if (!E) continue;
+    const xA = -lx / 2 + ix * cx, zA = -wz / 2 + iz * cz;
+    const cm = G.cmid[i], f = cm != null && REF[e] ? Math.max(0.15, Math.min(2, cm / REF[e])) : 1;
+    const b = G.borda[i], naBorda = CLASSE_LENHOSA.has(c) && b <= 30, pertoBorda = CLASSE_LENHOSA.has(c) && b <= 100;
+    if (naBorda) celBorda++;
+    const secundaria = c === est.classePixel ? fatorIdade : 1;
+    const dentro = () => ({ x: xA + r() * cx, z: zA + r() * cz, rot: r() * 6.28 });
+    if (E.linhas) { for (let x = -lx / 2 + E.linhas.dx / 2; x < lx / 2; x += E.linhas.dx) if (x >= xA && x < xA + cx) for (let z = -wz / 2 + E.linhas.dz / 2; z < wz / 2; z += E.linhas.dz) if (z >= zA && z < zA + cz) pôr(E.linhas.esp, null, { x, z, rot: r() * 6.28 }); }
+    if (E.soja) { for (let z = -wz / 2 + 0.25; z < wz / 2; z += 0.5) if (z >= zA && z < zA + cz) for (let x = xA + 1; x < xA + cx; x += 2) pôr("soja", null, { x, z, rot: (r() - 0.5) * 0.1 }); }
+    for (const [id, n, o0] of E.itens) {
+      if (o0 && o0.capao) continue;
+      let o = o0 ? { ...o0 } : null, mult = 1;
+      if (LENHOSAS.has(id)) { mult = f; if (GRANDES.has(id)) mult *= naBorda ? 0.45 : pertoBorda ? 0.75 : 1; if (id === "arbusto" && naBorda) mult *= 1.5; }
+      if (id === "capim" && fogoRecente && [4, 11, 12].includes(c)) { o = { ...(o || {}), cor: 0x3d3833, cor2: 0x6b6150, esc: 0.45 }; }
+      if (id === "tortuosa" && fogoFrequente) o = { ...(o || {}), tronco: 0x2e2620 };
+      if (LENHOSAS.has(id) && secundaria < 1) o = { ...(o || {}), esc: ((o && o.esc) || 1) * secundaria };
+      const k = sortear(n * celHa * mult);
+      for (let j = 0; j < k; j++) pôr(id, o, dentro());
+    }
+    if (naBorda && (e === "amazonia" || e === "mata" || e === "cerradao")) { const k = sortear(40 * celHa); for (let j = 0; j < k; j++) pôr("embauba", null, dentro()); }
+  }
+  for (const v of baldes.values()) por(v.id, v.ps, v.o);
+  // fauna: proporcional à área de cada ecossistema presente
+  for (const [e, n] of Object.entries(cont)) {
+    const E = ECOS[e]; if (!E || !E.fauna) continue;
+    const celulas = []; for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) { const c = G.cls[idx(ix, iz)]; if ((c == null ? "vazio" : ecoDe(c, est.bioma)) === e) celulas.push([ix, iz]); }
+    for (const [id, q] of E.fauna) {
+      const k = sortear(q * n * celHa);
+      const ps = []; for (let j = 0; j < k; j++) { const [ix, iz] = celulas[Math.floor(r() * celulas.length)]; ps.push({ x: -lx / 2 + (ix + r()) * cx, z: -wz / 2 + (iz + r()) * cz, rot: r() * 6.28 }); }
+      if (ps.length) por(id, ps);
+    }
+  }
+  const nomes = { amazonia: "floresta amazônica", mata: "floresta", cerradao: "floresta", savana: "savana", caatinga: "caatinga", silvi: "silvicultura", soja: "lavoura", pantanal: "campo alagável", pastagem: "pastagem", pampa: "campo", campo: "campo", cidade: "área urbana", agua: "água", vazio: "outras coberturas" };
+  const tot = nx * nz, partes = Object.entries(cont).sort((a, b) => b[1] - a[1]).filter(([, n]) => n / tot >= 0.03).map(([e, n]) => `${Math.round((100 * n) / tot)}% ${nomes[e] || e}`);
+  const extras = [];
+  if (fogoRecente) extras.push(`queimou em ${at.ultimaQueima}: capim baixo e chão escuro nas áreas abertas nativas`);
+  else if (fogoFrequente) extras.push(`fogo frequente (${at.queimas.length} vezes desde 1985): troncos chamuscados`);
+  if (at.idade != null) extras.push(`vegetação secundária de ${at.idade} anos: árvores mais baixas na classe do ponto`);
+  if (celBorda >= 2) extras.push("borda: menos árvores grandes e mais embaúbas perto do uso humano");
+  return `Montada célula a célula (${Math.round(cx)} m) com a cobertura e o carbono reais${km ? " do hectare central do km²" : " da área em volta do ponto"}: ${partes.join(", ")}.` + (extras.length ? " " + extras.join("; ").replace(/^./, (c) => c.toUpperCase()) + "." : "");
 }
 
 function irCamera(modo, d) {
@@ -171,7 +272,7 @@ function irCamera(modo, d) {
 
 function receber(est) {
   if (!est || !renderer) return;
-  const chave = [est.lugar || ecoPorDensidade(est.dens), est.area, est.m3d, Math.round(est.n * 1000)].join("|");
+  const chave = [est.eco || est.lugar || ecoPorDensidade(est.dens), est.area, est.m3d, Math.round(est.n * 1000), est.grade ? est.grade.nx + "x" + est.grade.nz + ":" + est.grade.resumo.tC.toFixed(4) + ":" + est.grade.cls.slice(0, 50).join(",") : "", est.attrs ? JSON.stringify(est.attrs) : ""].join("|");
   if (chave === ultimo) return;
   ultimo = chave;
   montar(est);

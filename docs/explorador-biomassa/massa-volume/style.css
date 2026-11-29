@@ -119,6 +119,44 @@ input[type="range"] { flex:1; min-width:0; width:100%; accent-color:var(--accent
 .cena-leg { display:flex; flex-wrap:wrap; gap:4px; margin-top:8px; }
 .cena-leg span { background:var(--paper-2); color:var(--ink-2); border-radius:999px; padding:2px 9px; font-size:.74rem; font-weight:600; }
 
+/* inspeção do ponto */
+.pt-grid { display:grid; gap:16px; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); align-items:start; }
+@media (max-width:1100px) { .pt-grid { grid-template-columns:minmax(0,1fr); } }
+.pt-mapa { height:min(56vh,440px); min-height:280px; border-radius:10px; background:var(--paper-2); z-index:0; }
+.pt-leg { display:flex; align-items:center; flex-wrap:wrap; gap:0; margin-top:6px; font-size:.72rem; color:var(--muted); }
+.pt-leg i { width:18px; height:10px; display:inline-block; }
+.pt-leg-tit { font:600 .66rem var(--mono); margin-right:8px; text-transform:uppercase; letter-spacing:.05em; }
+.pt-leg-ext { margin-left:6px; }
+.pt-lado { display:flex; flex-direction:column; gap:10px; min-width:0; }
+.pt-form { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+.pt-coord { width:12em; text-align:left; font-weight:500; }
+.pt-atalhos { align-items:center; }
+.pt-atalhos .flabel { margin-right:4px; }
+.pt-local { margin:0; font-size:1rem; } .pt-local span { color:var(--muted); font-size:.85rem; }
+.pt-valor { margin:2px 0 0; color:var(--ink-2); }
+.pt-num { font:700 2rem/1 var(--ppt); color:var(--ink); }
+.pt-serie { width:100%; height:auto; display:block; margin-top:6px; }
+.pt-serie .pt-alvo { fill:transparent; }
+.pt-barra { cursor:pointer; outline:none; }
+.pt-barra:hover .pt-alvo, .pt-barra:focus-visible .pt-alvo { fill:var(--paper-2); }
+.pt-barra.sel .pt-alvo { fill:var(--accent-weak); }
+.pt-ano { font:500 11px var(--mono); fill:var(--muted); }
+.pt-barra.sel .pt-ano { fill:var(--ink); font-weight:700; }
+.pt-rot { font:600 11px var(--mono); fill:var(--ink); }
+.pt-saltos { margin:4px 0 0; }
+.pt-attrs { list-style:none; margin:4px 0 0; padding:0; font-size:.85rem; color:var(--ink-2); }
+.pt-attrs li { margin:3px 0; }
+.pt-area-tit { margin:10px 0 4px; font-weight:700; font-size:.9rem; }
+.pt-comp { display:flex; height:14px; border-radius:4px; overflow:hidden; background:var(--paper-2); }
+.pt-comp i { display:block; height:100%; min-width:2px; }
+.pt-comp-leg { margin-top:6px; font-size:.78rem; display:flex; flex-wrap:wrap; gap:4px 14px; color:var(--ink-2); }
+.pt-comp-leg span { display:inline-flex; align-items:center; gap:5px; }
+.sw { width:11px; height:11px; border-radius:3px; display:inline-block; flex:none; }
+.leaflet-container { font:inherit; }
+:root[data-theme="dark"] .leaflet-bar a { background:var(--surface); color:var(--ink); border-color:var(--axis); }
+:root[data-theme="dark"] .leaflet-control-attribution { background:rgba(32,27,22,.8); color:var(--ink-2); }
+:root[data-theme="dark"] .leaflet-control-attribution a { color:var(--accent); }
+
 .desafio .opcao { font:600 .95rem var(--mono); padding:7px 16px; }
 .desafio .opcao.certa { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
 .desafio .opcao.errada { border-color:var(--destaque); color:var(--destaque); text-decoration:line-through; }

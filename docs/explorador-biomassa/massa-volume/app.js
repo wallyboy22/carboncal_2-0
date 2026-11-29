@@ -153,13 +153,14 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 // ---------- página ----------
 function iniciar(doc, win) {
   const $ = (id) => doc.getElementById(id);
-  const S = { lugar: "amazonia", dens: 123.4, area: "ha", obj: "vaca", l30: true, l10: false, fc: K.fc, rho: K.rhoMadeira, info: null };
+  const S = { lugar: "amazonia", dens: 123.4, area: "ha", obj: "vaca", l30: true, l10: false, fc: K.fc, rho: K.rhoMadeira, ponto: null };
   const DADOS = { D: null, por: {} }; // por[id] = {dens, fonte, ano, integrado}
   const desafio = { atual: null, acertos: 0, total: 0 };
 
   // estado inicial pela URL (?c=…&area=…&obj=…&lugar=…)
   try {
     const q = new URL(win.location.href).searchParams;
+    win.MV_INICIO = { lat: parseFloat(q.get("lat")), lon: parseFloat(q.get("lon")), ano: parseInt(q.get("ano"), 10) || null };
     if (q.get("lugar") && LUGARES.some((l) => l.id === q.get("lugar"))) S.lugar = q.get("lugar");
     const lug = LUGARES.find((l) => l.id === S.lugar); S.dens = lug.dens;
     const c = parseFloat(String(q.get("c") || "").replace(",", "."));
@@ -183,15 +184,15 @@ function iniciar(doc, win) {
 
   function montarControles() {
     chips("lugares", LUGARES.map((l) => [l.id, `${esc(l.nome)} <small>${num(densLugar(l), 2)}</small>`, `${l.bioma} · ${num(densLugar(l))} t C/ha`]), S.lugar,
-      (v) => { S.lugar = v; S.dens = densLugar(lugarAtual()); render(); });
+      (v) => { S.lugar = v; S.ponto = null; S.dens = densLugar(lugarAtual()); render(); });
     chips("areas", Object.entries(AREAS).map(([k, a]) => [k, esc(a.nome), a.rot]), S.area, (v) => { S.area = v; render(); });
     chips("objetos", Object.entries(OBJETOS).map(([k, o]) => [k, `${o.icone} ${esc(o.um)}`, o.nota]), S.obj, (v) => { S.obj = v; render(); });
   }
 
-  $("dens-slider").addEventListener("input", (e) => { S.dens = doSlider(+e.target.value); S.lugar = null; render("slider"); });
+  $("dens-slider").addEventListener("input", (e) => { S.dens = doSlider(+e.target.value); S.lugar = null; S.ponto = null; render("slider"); });
   $("dens-num").addEventListener("change", (e) => {
     const v = parseFloat(String(e.target.value).replace(",", "."));
-    if (Number.isFinite(v) && v >= 0 && v <= 1000) { S.dens = v; S.lugar = null; }
+    if (Number.isFinite(v) && v >= 0 && v <= 1000 && Math.abs(v - S.dens) > 1e-9) { S.dens = v; S.lugar = null; S.ponto = null; }
     render();
   });
   $("g30").addEventListener("change", (e) => { S.l30 = e.target.checked; desenharCima(calcAtual()); });
@@ -213,7 +214,10 @@ function iniciar(doc, win) {
 
     // de onde vem o número
     const info = lug && DADOS.por[lug.id];
-    $("origem").innerHTML = lug
+    const P = S.ponto;
+    $("origem").innerHTML = P
+      ? `<b>Ponto ${num(P.lat, 5)}, ${num(P.lon, 5)}</b>${P.local ? " · " + esc(P.local) : ""}: ${num(S.dens)} t C/ha em ${P.ano}, ${P.deArea ? `média da área em volta, somando células de 10 m pelas faixas do mapa integrado ${esc(P.versao || "alfa v0_1")} (o pixel clicado tem ${num(P.densPixel)} t C/ha)` : P.media ? "média de 30 m da classe no bioma (o pixel não respondeu)" : "pixel de 30 m do mapa integrado " + esc(P.versao || "alfa v0_1")}.`
+      : lug
       ? `<b>${esc(lug.nome)}</b>: média de ${num(S.dens)} t C/ha em ${info ? info.ano : 2020}, ${esc(info && info.integrado ? "mapa integrado " + info.fonte.replace(/^integrado_?/, "").replace(/_/g, " ") : NOME_FONTE[lug.fonte])}. Estatística de 30 m${info ? "" : " (cópia de 29/11; o dados.json não carregou)"}, todos os estados do bioma.`
       : `<b>Valor livre</b>: ${num(S.dens)} t C/ha escolhidos por você.`;
 
@@ -231,21 +235,21 @@ function iniciar(doc, win) {
 
     // equivalência com o objeto
     const e = equivalencia(r.B, O, A);
-    $("eq-titulo").innerHTML = `${O.icone} A biomassa seca de ${esc(A.nome.toLowerCase())} pesa o mesmo que <b>${contagem(e.n)} ${esc(e.n >= 0.995 && e.n < 1.005 ? O.um : e.n < 1 ? "de " + O.um : O.varios)}</b>`;
+    $("eq-titulo").innerHTML = e.n === 0 ? `${O.icone} Sem biomassa viva acima do solo nesta área: nada para pesar.` : `${O.icone} A biomassa seca de ${esc(A.nome.toLowerCase())} pesa o mesmo que <b>${contagem(e.n)} ${esc(e.n >= 0.995 && e.n < 1.005 ? O.um : e.n < 1 ? "de " + O.um : O.varios)}</b>`;
     $("eq-nota").textContent = e.n === 0 ? "Sem biomassa: nada a desenhar." :
       `Lado a lado, ${e.n < 1 ? "esta fração" : "elas"} ocupariam ${num(Math.min(e.ocupacao * 100, 1e6), 2)}% do chão` +
       (e.ocupacao > 1 ? `: não cabem numa camada só; seriam ${e.camadas} camadas empilhadas.` : ".") + ` (${O.nota}.)`;
     desenharCima(r, e);
     desenharLado(r);
     // a paisagem 3D (paisagem.js) escuta este evento
-    const estado = { lugar: lug ? lug.id : null, nome: lug ? lug.nome : null, dens: S.dens, area: S.area, A, B: r.B, obj: S.obj, objNome: O.varios, objUm: O.um, m3d: O.m3d || null, n: e.n };
+    const estado = { eco: S.ponto ? S.ponto.eco : null, grade: S.ponto ? S.ponto.grade || null : null, attrs: S.ponto ? S.ponto.attrs || null : null, bioma: S.ponto ? S.ponto.bioma : null, classePixel: S.ponto ? S.ponto.classePixel : null, lugar: lug ? lug.id : null, nome: lug ? lug.nome : null, dens: S.dens, area: S.area, A, B: r.B, obj: S.obj, objNome: O.varios, objUm: O.um, m3d: O.m3d || null, n: e.n };
     win.MV_ESTADO = estado;
     try { win.dispatchEvent(new win.CustomEvent("mv:estado", { detail: estado })); } catch (_) {}
 
     // URL compartilhável
     try {
       const u = new URL(win.location.href);
-      u.search = new URLSearchParams(lug ? { lugar: lug.id, area: S.area, obj: S.obj } : { c: String(+S.dens.toFixed(3)), area: S.area, obj: S.obj }).toString();
+      u.search = new URLSearchParams(S.ponto ? { lat: S.ponto.lat.toFixed(5), lon: S.ponto.lon.toFixed(5), ano: S.ponto.ano, area: S.area, obj: S.obj } : lug ? { lugar: lug.id, area: S.area, obj: S.obj } : { c: String(+S.dens.toFixed(3)), area: S.area, obj: S.obj }).toString();
       win.history.replaceState(null, "", u);
     } catch (_) {}
   }
@@ -384,6 +388,20 @@ function iniciar(doc, win) {
       `<div class="card kpi"><div class="label">Se virasse CO₂</div><div class="value">${num(co2)}<small>bilhões de t CO₂</small></div><div class="tnote">≈ ${num(co2 / 37.4, 2)} anos das emissões fósseis do mundo (37,4 bilhões de t CO₂ em 2024)</div></div>` +
       `<div class="card kpi"><div class="label">Comparado com todas as pessoas do planeta</div><div class="value">${num(pg / 0.06)}<small>vezes</small></div><div class="tnote">o carbono de toda a humanidade é cerca de 0,06 bilhão de t C</div></div></div>`;
   }
+
+  // ---------- ponte com a inspeção do ponto (ponto.js) ----------
+  // classe da Col. 11 → série do dados.json que o integrado usa nela (para a média de reserva)
+  const fontePorClasse = (bioma, c) => ([3, 4, 5, 6, 49].includes(c) ? (bioma === "Cerrado" && (c === 3 || c === 4) ? "gt_cerrado" : "esa")
+    : c === 15 ? "pastagem_gpp" : [11, 12].includes(c) ? (bioma === "Pampa" && c === 12 ? "pampa_campo" : "campos_gpp") : "agricultura");
+  win.MV = {
+    aplicarPonto(p) { S.ponto = p; S.lugar = null; S.dens = p.dens; render(); },
+    mediaClasse(bioma, classe) {
+      if (!DADOS.D) return null;
+      const x = escolherFonte(DADOS.D, { bioma, classe, fonte: fontePorClasse(bioma, classe) });
+      return x ? x.dens : null;
+    },
+    ponto: () => S.ponto,
+  };
 
   // ---------- dados ----------
   render();

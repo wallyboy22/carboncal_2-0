@@ -8,7 +8,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Mono:wght@500;600&family=Josefin+Sans:wght@300;600&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script defer src="app.js"></script>
+  <script defer src="area.js"></script>
+  <script defer src="ponto.js"></script>
   <script type="module" src="paisagem.js"></script>
 </head>
 <body>
@@ -55,6 +59,39 @@
     <p class="eyebrow">Da mancha no mapa ao peso nas mãos</p>
     <h2>Quanto pesa o carbono de um lugar?</h2>
     <p class="intro">O mapa diz quantas toneladas de carbono há em cada hectare. Aqui você vê o que isso significa: quanto pesa, quanto espaço ocupa e o que vira se for queimado.</p>
+    <section class="card bloco" id="cartao-ponto" aria-labelledby="pt-tit">
+      <div class="card-head"><div><h3 id="pt-tit">Inspecione um ponto</h3>
+        <p class="sub">Clique no mapa e a página lê, na plataforma MapBiomas, o carbono daquele pixel de 30 m no mapa integrado, a cobertura da Coleção 11, o bioma e o estado. Tudo abaixo passa a mostrar esse lugar.</p></div></div>
+      <div class="pt-grid">
+        <div>
+          <div id="mapa" class="pt-mapa" role="application" aria-label="Mapa: clique para inspecionar um ponto"></div>
+          <div class="pt-leg" id="pt-leg"></div>
+        </div>
+        <div class="pt-lado">
+          <form id="pt-form" class="pt-form"><input id="pt-coord" class="num pt-coord" placeholder="-15.6, -47.7" aria-label="Latitude e longitude"><button class="chip" type="submit">Ir</button><button class="chip" type="button" id="pt-gps" title="Usa a localização do navegador">📍 Onde estou</button></form>
+          <div class="chips pt-atalhos"><span class="flabel">Experimente</span>
+            <button type="button" class="chip" data-pt="-2.6,-60.2">Floresta perto de Manaus</button>
+            <button type="button" class="chip" data-pt="-15.6,-47.7">Cerrado no DF</button>
+            <button type="button" class="chip" data-pt="-9.3,-40.9">Caatinga no sertão</button>
+            <button type="button" class="chip" data-pt="-19.0,-57.3">Pantanal</button>
+            <button type="button" class="chip" data-pt="-23.55,-46.63">Centro de São Paulo</button>
+          </div>
+          <label class="tog"><input type="checkbox" id="pt-camada" checked> Mostrar o mapa integrado de carbono</label>
+          <p class="sub" id="pt-status" role="status">Clique em qualquer lugar do Brasil.</p>
+          <div id="pt-res" hidden>
+            <p class="pt-local" id="pt-local"></p>
+            <p class="pt-valor" id="pt-valor"></p>
+            <p class="sub" id="pt-classe"></p>
+            <svg id="pt-serie" class="pt-serie" viewBox="0 0 560 120" role="group" aria-label="Série 2013–2025 do carbono no pixel; escolha um ano"></svg>
+            <p class="sub">Toque num ano para ver aquele ano.</p>
+            <p class="note pt-saltos" id="pt-saltos" hidden></p>
+            <ul class="pt-attrs" id="pt-attrs"></ul>
+            <div id="pt-area"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <p class="origem" id="origem" role="status"></p>
 
     <section id="resultado" aria-live="polite">

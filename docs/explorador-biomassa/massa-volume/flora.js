@@ -154,13 +154,13 @@ export const ESPECIES = {
       const segs = 3 + Math.floor(r() * 2);
       for (let i = 0; i < segs; i++) {
         const q = p.clone().add(V(THREE, entre(r, -0.9, 0.9), (H * 0.62) / segs, entre(r, -0.9, 0.9)));
-        k.cil(0x5e4330, p, q, rr, rr * 0.8, 6); p = q; rr *= 0.8;
+        k.cil(o.tronco || 0x5e4330, p, q, rr, rr * 0.8, 6); p = q; rr *= 0.8;
         if (i >= segs - 2) pontas.push(p.clone());
       }
       const cores = o.copa || [0x6f8a3a, 0x7a9440, 0x5f7d34];
       for (const b of pontas) for (let j = 0; j < 2; j++) {
         const fim = b.clone().add(V(THREE, entre(r, -1.6, 1.6), entre(r, 0.4, 1.4), entre(r, -1.6, 1.6)));
-        k.cil(0x5e4330, b, fim, rr, rr * 0.5, 5);
+        k.cil(o.tronco || 0x5e4330, b, fim, rr, rr * 0.5, 5);
         k.bolha(cores[Math.floor(r() * cores.length)], fim, entre(r, 0.9, 1.6), entre(r, 0.45, 0.75), entre(r, 0.9, 1.6), r);
       }
     },

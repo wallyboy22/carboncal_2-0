@@ -43,16 +43,16 @@ const OBJETOS = {
 // lugares: densidade média de 2020 (ano comum a todas as fontes), estatística 30 m por carta, soma de todas as UFs.
 // "fonte" é a série do dados.json usada pelo integrado alfa v0_1 naquela classe e bioma; "dens" é a cópia de 29/11.
 const LUGARES = [
-  { id: "amazonia", nome: "Floresta amazônica", bioma: "Amazônia", classe: 3, fonte: "esa", dens: 123.4 },
-  { id: "mata", nome: "Floresta da Mata Atlântica", bioma: "Mata Atlântica", classe: 3, fonte: "esa", dens: 70.2 },
-  { id: "silvi", nome: "Silvicultura (Mata Atlântica)", bioma: "Mata Atlântica", classe: 9, fonte: "agricultura", dens: 42.8 },
-  { id: "cerradao", nome: "Floresta no Cerrado", bioma: "Cerrado", classe: 3, fonte: "gt_cerrado", dens: 25.2 },
-  { id: "caatinga", nome: "Caatinga (savana)", bioma: "Caatinga", classe: 4, fonte: "esa", dens: 14.2 },
-  { id: "savana", nome: "Savana do Cerrado", bioma: "Cerrado", classe: 4, fonte: "gt_cerrado", dens: 8.3 },
-  { id: "soja", nome: "Soja (Cerrado)", bioma: "Cerrado", classe: 39, fonte: "agricultura", dens: 4.7 },
-  { id: "pantanal", nome: "Campo do Pantanal", bioma: "Pantanal", classe: 12, fonte: "campos_gpp", dens: 0.8 },
-  { id: "pastagem", nome: "Pastagem (Cerrado)", bioma: "Cerrado", classe: 15, fonte: "pastagem_gpp", dens: 0.5 },
-  { id: "pampa", nome: "Campo nativo do Pampa", bioma: "Pampa", classe: 12, fonte: "pampa_campo", dens: 0.4 },
+  { id: "amazonia", nome: "Floresta amazônica", bioma: "Amazônia", classe: 3, fonte: "esa", dens: 123.4 , pt: [-2.599875, -60.199875] },
+  { id: "mata", nome: "Floresta da Mata Atlântica", bioma: "Mata Atlântica", classe: 3, fonte: "esa", dens: 70.2 , pt: [-23.379875, -45.049875] },
+  { id: "silvi", nome: "Silvicultura (Mata Atlântica)", bioma: "Mata Atlântica", classe: 9, fonte: "agricultura", dens: 42.8 , pt: [-24.199875, -50.599875] },
+  { id: "cerradao", nome: "Floresta no Cerrado", bioma: "Cerrado", classe: 3, fonte: "gt_cerrado", dens: 25.2 , pt: [-15.600125, -47.699875] },
+  { id: "caatinga", nome: "Caatinga (savana)", bioma: "Caatinga", classe: 4, fonte: "esa", dens: 14.2 , pt: [-8.999875, -42.549875] },
+  { id: "savana", nome: "Savana do Cerrado", bioma: "Cerrado", classe: 4, fonte: "gt_cerrado", dens: 8.3 , pt: [-10.499875, -46.599875] },
+  { id: "soja", nome: "Soja (Cerrado)", bioma: "Cerrado", classe: 39, fonte: "agricultura", dens: 4.7 , pt: [-17.799875, -50.999875] },
+  { id: "pantanal", nome: "Campo do Pantanal", bioma: "Pantanal", classe: 12, fonte: "campos_gpp", dens: 0.8 , pt: [-18.999875, -57.299875] },
+  { id: "pastagem", nome: "Pastagem (Cerrado)", bioma: "Cerrado", classe: 15, fonte: "pastagem_gpp", dens: 0.5 , pt: [-16.599875, -49.599875] },
+  { id: "pampa", nome: "Campo nativo do Pampa", bioma: "Pampa", classe: 12, fonte: "pampa_campo", dens: 0.4 , pt: [-30.499875, -55.499875] },
 ];
 const NOME_FONTE = {
   esa: "ESA CCI Biomass (entrada provisória do integrado)",
@@ -183,8 +183,12 @@ function iniciar(doc, win) {
   }
 
   function montarControles() {
-    chips("lugares", LUGARES.map((l) => [l.id, `${esc(l.nome)} <small>${num(densLugar(l), 2)}</small>`, `${l.bioma} · ${num(densLugar(l))} t C/ha`]), S.lugar,
-      (v) => { S.lugar = v; S.ponto = null; S.dens = densLugar(lugarAtual()); render(); });
+    chips("lugares", LUGARES.map((l) => [l.id, `${esc(l.nome)} <small>${num(densLugar(l), 2)}</small>`, `${l.bioma} · ${num(densLugar(l))} t C/ha${l.pt ? " · toque para inspecionar um pixel real" : ""}`]), S.lugar || S.lugarChip,
+      (v) => {
+        S.lugar = v; S.ponto = null; S.dens = densLugar(lugarAtual()); render();
+        const l = lugarAtual();
+        if (l && l.pt && win.PT) { win.PT.ir(l.pt[0], l.pt[1]); const c = doc.getElementById("cartao-ponto"); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }
+      });
     chips("areas", Object.entries(AREAS).map(([k, a]) => [k, esc(a.nome), a.rot]), S.area, (v) => { S.area = v; render(); });
     chips("objetos", Object.entries(OBJETOS).map(([k, o]) => [k, `${o.icone} ${esc(o.um)}`, o.nota]), S.obj, (v) => { S.obj = v; render(); });
   }
@@ -204,6 +208,7 @@ function iniciar(doc, win) {
   const calcAtual = () => calcular(S.dens, areaHa(AREAS[S.area]), { fc: S.fc, rhoMadeira: S.rho });
 
   function render(origem) {
+    if (!S.ponto) S.lugarChip = null;
     montarControles();
     const A = AREAS[S.area], O = OBJETOS[S.obj], lug = lugarAtual(), r = calcAtual();
     if (origem !== "slider") $("dens-slider").value = paraSlider(S.dens);
@@ -394,7 +399,11 @@ function iniciar(doc, win) {
   const fontePorClasse = (bioma, c) => ([3, 4, 5, 6, 49].includes(c) ? (bioma === "Cerrado" && (c === 3 || c === 4) ? "gt_cerrado" : "esa")
     : c === 15 ? "pastagem_gpp" : [11, 12].includes(c) ? (bioma === "Pampa" && c === 12 ? "pampa_campo" : "campos_gpp") : "agricultura");
   win.MV = {
-    aplicarPonto(p) { S.ponto = p; S.lugar = null; S.dens = p.dens; render(); },
+    aplicarPonto(p) {
+      // o botão do lugar continua aceso enquanto o ponto inspecionado for o pixel daquele lugar
+      const l = LUGARES.find((x) => x.pt && Math.abs(x.pt[0] - p.lat) < 2e-5 && Math.abs(x.pt[1] - p.lon) < 2e-5);
+      S.lugarChip = l ? l.id : null; S.ponto = p; S.lugar = null; S.dens = p.dens; render();
+    },
     mediaClasse(bioma, classe) {
       if (!DADOS.D) return null;
       const x = escolherFonte(DADOS.D, { bioma, classe, fonte: fontePorClasse(bioma, classe) });

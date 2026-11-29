@@ -31,6 +31,8 @@ const ecoPorDensidade = (d) => (d >= 90 ? "amazonia" : d >= 45 ? "mata" : d >= 1
 
 // ---------- cena ----------
 let renderer, scene, camera, controls, sol, mundo, pedido = false, ultimo = null, camModo = "iso", ext = 60;
+// alvos do zoom: nome do elemento → { ps: [{x, z, h}], i } ; voo = animação da câmera em andamento
+let alvos = new Map(), voo = null, foco = "__paisagem";
 const cacheMoldes = new Map();
 const molde = (id, o) => { const k = id + JSON.stringify(o || {}); if (!cacheMoldes.has(k)) cacheMoldes.set(k, moldes(THREE, id, id === "capim" || id === "soja" ? 3 : 4, 11, o)); return cacheMoldes.get(k); };
 const escuro = () => document.documentElement.dataset.theme === "dark";
@@ -68,7 +70,23 @@ function redimensionar() {
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); pedir();
 }
 function pedir() { if (!pedido) { pedido = true; requestAnimationFrame(quadro); } }
-function quadro() { pedido = false; if (controls.update()) pedir(); renderer.render(scene, camera); }
+function quadro() {
+  pedido = false;
+  if (voo) {
+    const t = Math.min(1, (performance.now() - voo.t0) / voo.dur), e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    camera.position.lerpVectors(voo.de, voo.ate, e); controls.target.lerpVectors(voo.alvoDe, voo.alvoAte, e);
+    if (t >= 1) voo = null;
+    pedir();
+  }
+  if (controls.update()) pedir();
+  renderer.render(scene, camera);
+}
+// leva a câmera até um ponto, olhando para ele de uma distância proporcional ao tamanho do elemento
+function voar(alvo, dist, dir) {
+  const d = (dir || new THREE.Vector3(1, 0.7, 1)).clone().normalize().multiplyScalar(dist);
+  voo = { de: camera.position.clone(), ate: alvo.clone().add(d), alvoDe: controls.target.clone(), alvoAte: alvo.clone(), t0: performance.now(), dur: 750 };
+  pedir();
+}
 
 // distribui n pontos num retângulo lx × wz centrado, com grade tremida
 function espalhar(n, lx, wz, r, filtro) {
@@ -91,7 +109,17 @@ function montar(est) {
   if (est.grade) { const G = est.grade, cx = G.celX || G.cel, cy = G.celY || G.cel; lx = (km ? Math.min(G.nx, Math.max(1, Math.round(100 / cx))) : G.nx) * cx; wz = (km ? Math.min(G.nz, Math.max(1, Math.round(100 / cy))) : G.nz) * cy; }
   const ha = (lx * wz) / 1e4;
   const legenda = new Set();
-  const por = (id, ps, o) => { if (!ps.length) return; const mo = o && (o.copa || o.cor || o.tronco) ? { copa: o.copa, cor: o.cor, cor2: o.cor2, tronco: o.tronco } : undefined; mundo.add(instanciar(THREE, molde(id, mo), ps.map((p) => ({ ...p, esc: (o && o.esc || 1) * (0.85 + r() * 0.3) })), id !== "capim")); legenda.add(ESPECIES[id].nome); };
+  alvos = new Map(); voo = null; foco = "__paisagem";
+  const por = (id, ps, o) => {
+    if (!ps.length) return;
+    const mo = o && (o.copa || o.cor || o.tronco) ? { copa: o.copa, cor: o.cor, cor2: o.cor2, tronco: o.tronco } : undefined, m = molde(id, mo);
+    const hMed = m.variantes.reduce((a, v) => a + v.H, 0) / m.variantes.length;
+    const pp = ps.map((p) => ({ ...p, esc: (o && o.esc || 1) * (0.85 + r() * 0.3) }));
+    mundo.add(instanciar(THREE, m, pp, id !== "capim"));
+    const nome = ESPECIES[id].nome; legenda.add(nome);
+    if (!alvos.has(nome)) alvos.set(nome, { ps: [], i: -1 });
+    alvos.get(nome).ps.push(...pp.map((p) => ({ x: p.x, z: p.z, h: hMed * p.esc })));
+  };
   let textoGrade = "";
 
   // chão: entorno neutro e a área com a cor do solo do ecossistema
@@ -145,11 +173,12 @@ function montar(est) {
     const dim = { pessoa: [0.9, 0.9], moto: [2.4, 1.2], carro: [5, 2.6], onibus: [13, 3.6], cegonha: [24, 3.8], nelore: [2.8, 1.4], onca: [2.3, 1], capivara: [1.5, 0.9] }[est.m3d] || [3, 2];
     const porFila = Math.max(1, Math.floor(Math.max(lx, 40) / dim[0])), cols = Math.min(porFila, mostrar), x0 = (-cols * dim[0]) / 2, ps = [];
     for (let i = 0; i < mostrar; i++) ps.push({ x: x0 + (i % porFila + 0.5) * dim[0], z: wz / 2 + 4 + (Math.floor(i / porFila) + 0.5) * dim[1], rot: 0 });
-    mundo.add(instanciar(THREE, molde(est.m3d), ps));
+    const mLote = molde(est.m3d);
+    mundo.add(instanciar(THREE, mLote, ps));
     lote = { x0, x1: -x0, z1: wz / 2 + 4 + Math.ceil(mostrar / porFila) * dim[1] };
+    alvos.set("__comparacao", { ps: ps.map((p) => ({ x: p.x, z: p.z, h: mLote.variantes[0].H })), i: -1, nome: esp.nome, caixa: { x0, x1: -x0, z0: wz / 2 + 4, z1: lote.z1 } });
     nota = nArea < 0.995 ? `Ao lado, 1 ${est.objUm}: a biomassa seca da área pesa só ${(nArea * 100).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}% dele.`
       : `Ao lado, estacionados: ${mostrar.toLocaleString("pt-BR")} ${est.objNome}, que pesam o mesmo que a biomassa seca ${km ? "de 1 hectare" : "da área"}${mostrar < Math.round(nArea) ? ` (mostrando ${MAX_LOTE} de ${Math.round(nArea).toLocaleString("pt-BR")})` : ""}.`;
-    legenda.add(esp.nome + " (comparação)");
   } else if (nArea > 0) nota = `${est.objNome[0].toUpperCase() + est.objNome.slice(1)} não têm modelo 3D; veja o desenho visto de cima.`;
 
   // luz, sombra e câmera para o tamanho da cena
@@ -164,7 +193,7 @@ function montar(est) {
 
   // textos
   const leg = document.querySelector(".cena-leg") || caixa.insertAdjacentElement("afterend", Object.assign(document.createElement("div"), { className: "cena-leg" }));
-  leg.innerHTML = [...legenda].map((t) => `<span>${t}</span>`).join("");
+  desenharBotoes(leg, [...legenda]);
   document.getElementById("pais-sub").textContent = `${est.grade ? "A área em volta do ponto inspecionado" : (est.nome || est.eco ? "" : "Valor livre: ") + eco.nome[0].toUpperCase() + eco.nome.slice(1)}${km ? ", mostrando 1 hectare do km²" : ""}. Arraste para girar, use a roda ou dois dedos para aproximar.`;
   document.getElementById("pais-nota").textContent = (nota ? nota + " " : "") + (textoGrade ? textoGrade + " Espécies e formas das plantas são ilustrativas." : "Ilustração: número e tamanho das plantas são típicos do ecossistema, não medidos neste lugar.");
 }
@@ -264,9 +293,43 @@ function plantarGrade(est, lx, wz, km, r, legenda, por) {
   return `Montada pixel a pixel (${nx} × ${nz} pixels de ~${Math.round(cx)} m) com a cobertura e o carbono reais${km ? " do hectare central do km²" : " da área em volta do ponto"}: ${partes.join(", ")}.` + (extras.length ? " " + extras.join("; ").replace(/^./, (c) => c.toUpperCase()) + "." : "");
 }
 
+// botões sob a cena: Paisagem (vista inteira), Comparação (os objetos estacionados) e cada elemento da paisagem.
+// Tocar de novo no mesmo elemento leva à próxima unidade igual.
+function desenharBotoes(leg, nomes) {
+  const comp = alvos.get("__comparacao");
+  const bt = (k, rot, tit) => `<button type="button" class="chip" data-alvo="${k}" aria-pressed="${k === foco}" title="${tit}">${rot}</button>`;
+  leg.innerHTML = bt("__paisagem", "Paisagem", "Volta à vista da paisagem inteira") +
+    (comp ? bt("__comparacao", `Comparação: ${comp.nome}`, "Mostra os objetos estacionados ao lado; toque de novo para ir de um em um") : "") +
+    nomes.map((n) => { const a = alvos.get(n); return a && a.ps.length ? bt(n, `${n} <small>${a.ps.length.toLocaleString("pt-BR")}</small>`, a.ps.length > 1 ? "Toque para aproximar; toque de novo para ir à próxima unidade" : "Toque para aproximar") : `<span>${n}</span>`; }).join("");
+  leg.querySelectorAll("[data-alvo]").forEach((b) => (b.onclick = () => focar(b.dataset.alvo, leg)));
+}
+function focar(k, leg) {
+  if (k === "__paisagem") { foco = k; voo = null; irCamera("iso"); }
+  else {
+    const a = alvos.get(k); if (!a) return;
+    if (k === "__comparacao" && foco !== k) {
+      // primeiro toque: o lote inteiro; os seguintes vão de um em um
+      const c = a.caixa, w = Math.max(c.x1 - c.x0, c.z1 - c.z0);
+      voar(new THREE.Vector3(0, 0.5, (c.z0 + c.z1) / 2), Math.max(6, w * 0.6)); a.i = -1;
+    } else {
+      a.i = (a.i + 1) % a.ps.length;
+      const p = a.ps[a.i];
+      voar(new THREE.Vector3(p.x, p.h * 0.45, p.z), Math.max(3, p.h * 1.6 + 2));
+    }
+    foco = k;
+  }
+  leg.querySelectorAll("[data-alvo]").forEach((b) => {
+    b.setAttribute("aria-pressed", String(b.dataset.alvo === foco));
+    const a = alvos.get(b.dataset.alvo), sm = b.querySelector("small");
+    if (sm && a) sm.textContent = b.dataset.alvo === foco && a.i >= 0 ? `${a.i + 1}/${a.ps.length.toLocaleString("pt-BR")}` : a.ps.length.toLocaleString("pt-BR");
+  });
+}
+
 function irCamera(modo, d) {
   d = d || irCamera.ult; irCamera.ult = d;
   camModo = modo;
+  foco = "__paisagem"; voo = null;
+  document.querySelectorAll(".cena-leg [data-alvo]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.alvo === foco)));
   if (modo === "rente") { camera.position.set(-d.lx / 2 + 2, 1.7, d.wz / 2 - 2); controls.target.set(0, 4, 0); }
   else { const L = ext; camera.position.set(L * 1.05, L * 0.8, L * 1.05 + d.cz); controls.target.set(0, 0, d.cz); }
   controls.update(); pedir();

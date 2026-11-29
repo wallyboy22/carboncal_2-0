@@ -63,7 +63,7 @@
       <div class="card-head"><div><h3 id="pt-tit">Inspecione um ponto</h3>
         <p class="sub">Clique no mapa e a página lê, na plataforma MapBiomas, o carbono daquele pixel de 30 m no mapa integrado, a cobertura da Coleção 11, o bioma e o estado. Tudo abaixo passa a mostrar esse lugar.</p></div></div>
       <div class="pt-grid">
-        <div>
+        <div class="pt-mapa-box">
           <div id="mapa" class="pt-mapa" role="application" aria-label="Mapa: clique para inspecionar um ponto"></div>
           <div class="pt-leg" id="pt-leg"></div>
         </div>
@@ -105,26 +105,25 @@
             <div id="pt-area"></div>
           </div>
         </div>
+        <div class="pt-cena-box" id="cartao-paisagem" aria-labelledby="pais-tit">
+          <div class="pt-cena-head"><div><p class="pt-area-tit" id="pais-tit">A paisagem</p><p class="sub" id="pais-sub">Uma representação do lugar escolhido. Arraste para girar, use a roda ou dois dedos para aproximar.</p></div>
+            <div class="seg" role="group" aria-label="Câmera"><button type="button" data-cam="iso" aria-pressed="true">Por cima</button><button type="button" data-cam="rente" aria-pressed="false">Rente ao chão</button></div></div>
+          <div class="cena" id="cena"><p class="cena-msg" id="cena-msg">Carregando a paisagem 3D…</p></div>
+          <p class="sub" id="pais-nota"></p>
+        </div>
       </div>
-    </section>
-
-    <p class="origem" id="origem" role="status"></p>
-
-    <section id="resultado" aria-live="polite">
-      <p class="eyebrow" id="k-area"></p>
-      <div class="kpis cadeia">
-        <div class="card kpi"><div class="label">Carbono</div><div class="value" id="k-c">—</div><div class="tnote" id="k-c-nota"></div></div>
-        <div class="card kpi"><div class="label">Biomassa seca acima do solo</div><div class="value" id="k-b">—</div><div class="tnote" id="k-b-nota"></div></div>
-        <div class="card kpi"><div class="label">Volume, se fosse só madeira</div><div class="value" id="k-v">—</div><div class="tnote" id="k-v-nota"></div></div>
-        <div class="card kpi"><div class="label">CO₂, se fosse queimada</div><div class="value" id="k-co2">—</div><div class="tnote" id="k-co2-nota"></div></div>
+      <div class="pt-rodape">
+        <p class="origem" id="origem" role="status"></p>
+        <section id="resultado" aria-live="polite">
+          <p class="eyebrow" id="k-area"></p>
+          <div class="kpis cadeia">
+            <div class="kpi"><div class="label">Carbono</div><div class="value" id="k-c">—</div><div class="tnote" id="k-c-nota"></div></div>
+            <div class="kpi"><div class="label">Biomassa seca acima do solo</div><div class="value" id="k-b">—</div><div class="tnote" id="k-b-nota"></div></div>
+            <div class="kpi"><div class="label">Volume, se fosse só madeira</div><div class="value" id="k-v">—</div><div class="tnote" id="k-v-nota"></div></div>
+            <div class="kpi"><div class="label">CO₂, se fosse queimada</div><div class="value" id="k-co2">—</div><div class="tnote" id="k-co2-nota"></div></div>
+          </div>
+        </section>
       </div>
-    </section>
-
-    <section class="card bloco" id="cartao-paisagem" aria-labelledby="pais-tit">
-      <div class="card-head"><div><h3 id="pais-tit">A paisagem</h3><p class="sub" id="pais-sub">Uma representação do lugar escolhido. Arraste para girar, use a roda ou dois dedos para aproximar.</p></div>
-        <div class="seg" role="group" aria-label="Câmera"><button type="button" data-cam="iso" aria-pressed="true">Por cima</button><button type="button" data-cam="rente" aria-pressed="false">Rente ao chão</button></div></div>
-      <div class="cena" id="cena"><p class="cena-msg" id="cena-msg">Carregando a paisagem 3D…</p></div>
-      <p class="sub" id="pais-nota"></p>
     </section>
 
     <div class="grid2">

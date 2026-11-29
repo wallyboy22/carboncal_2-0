@@ -120,8 +120,22 @@ input[type="range"] { flex:1; min-width:0; width:100%; accent-color:var(--accent
 .cena-leg span { background:var(--paper-2); color:var(--ink-2); border-radius:999px; padding:2px 9px; font-size:.74rem; font-weight:600; }
 
 /* inspeção do ponto */
-.pt-grid { display:grid; gap:16px; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); align-items:start; }
-@media (max-width:1100px) { .pt-grid { grid-template-columns:minmax(0,1fr); } }
+/* mapa e paisagem 3D à esquerda, resultados do ponto à direita; no celular: mapa, resultados, paisagem */
+.pt-grid { display:grid; gap:16px; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); grid-template-areas:"mapa lado" "cena lado"; grid-template-rows:auto 1fr; align-items:start; }
+.pt-mapa-box { grid-area:mapa; min-width:0; }
+.pt-lado { grid-area:lado; }
+.pt-cena-box { grid-area:cena; align-self:stretch; display:flex; flex-direction:column; gap:8px; min-width:0; border:1px solid var(--ring); border-radius:12px; padding:12px; background:var(--page); }
+.pt-cena-box .cena { flex:1 1 auto; height:auto; min-height:min(52vh,380px); }
+.pt-cena-head { display:flex; justify-content:space-between; align-items:flex-start; gap:8px 12px; flex-wrap:wrap; }
+.pt-cena-head .pt-area-tit { margin:0; }
+.pt-cena-head .sub { margin:2px 0 0; }
+.pt-cena-box #pais-nota { margin:0; }
+@media (max-width:1100px) { .pt-grid { grid-template-columns:minmax(0,1fr); grid-template-areas:"mapa" "lado" "cena"; grid-template-rows:auto; } }
+/* linha de baixo: a origem do número e os quatro cartões, no mesmo estilo dos painéis internos */
+.pt-rodape { margin-top:16px; padding-top:14px; border-top:1px solid var(--ring); }
+.pt-rodape .origem { margin:0 0 10px; }
+.pt-rodape .kpis { margin:6px 0 0; }
+.pt-rodape .kpi { border:1px solid var(--ring); border-top:4px solid var(--accent); border-radius:12px; padding:12px 14px; background:var(--page); min-width:0; }
 .pt-mapa { height:min(56vh,440px); min-height:280px; border-radius:10px; background:var(--paper-2); z-index:0; }
 .pt-leg { display:flex; align-items:center; flex-wrap:wrap; gap:0; margin-top:6px; font-size:.72rem; color:var(--muted); }
 .pt-leg i { width:18px; height:10px; display:inline-block; }

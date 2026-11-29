@@ -450,6 +450,9 @@
     areaAnterior = k;
   });
 
+  // usado pelos botões de lugar do painel (app.js): leva o mapa ao pixel e inspeciona
+  window.PT = { ir(lat, lon) { map.setView([lat, lon], 15); inspecionar(lat, lon); } };
+
   // ---------- início ----------
   desenharRecentes();
   fontes().then((fs) => {

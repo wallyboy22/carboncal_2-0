@@ -2,7 +2,8 @@
 /* area.js · lê a área em volta de um ponto a partir dos blocos de imagem (tiles XYZ do Earth Engine) que a
    plataforma MapBiomas já serve para desenhar o mapa: cobertura da Col. 11 e carbono do mapa integrado.
    Cada cor volta a ser classe (cobertura) ou faixa de t C/ha (carbono) pela cor mais próxima da legenda.
-   Resultado: grade de células de 10 m com classe, carbono (meio da faixa) e distância até a borda.
+   Resultado: grade dos pixels de 30 m (0,00025°, a grade da Col. 11) com classe, carbono (meio da faixa, ou o valor
+   exato onde ele foi consultado) e distância até a borda.
    Os blocos vêm em JPEG; a cor mais próxima absorve a compressão. Sem consulta por pixel. */
 
 // meio de cada faixa da legenda do carbono (t C/ha), na ordem dos valores 0…12
@@ -100,31 +101,51 @@ async function mosaico(urlModelo, oeste, sul, leste, norte, z) {
   };
 }
 
-/* ler({lat, lon, lx, wz, urlCob, urlC, palCob, palC})
-   lx, wz: tamanho da área (m). Lê também uma margem de até 300 m, para a borda não ser cortada. */
+// grade nativa da Col. 11 e do mapa integrado: EPSG:4326, 0,00025° (~27 × 28 m no Brasil)
+const PASSO = 0.00025;
+const pixelDe = (lat, lon) => ({ ix: Math.floor(lon / PASSO), iy: Math.floor(lat / PASSO) });
+const centroDe = (ix, iy) => ({ lat: (iy + 0.5) * PASSO, lon: (ix + 0.5) * PASSO });
+
+/* ler({lat, lon, lx, wz, urlCob, urlC, palCob, palC, fatorC})
+   lx, wz: tamanho pedido da área (m). A grade é de pixels de verdade (0,00025°), centrada no pixel clicado,
+   com uma margem de até 300 m para a borda não ser cortada. Linha 0 = norte. */
 async function ler(o) {
-  const cel = 10, M = Math.min(300, Math.max(60, Math.max(o.lx, o.wz) * 0.6));
   const mLat = 111320, mLon = 111320 * Math.cos((o.lat * Math.PI) / 180);
-  const Lx = o.lx + 2 * M, Lz = o.wz + 2 * M, nx = Math.round(Lx / cel), nz = Math.round(Lz / cel);
-  const oeste = o.lon - Lx / 2 / mLon, leste = o.lon + Lx / 2 / mLon, norte = o.lat + Lz / 2 / mLat, sul = o.lat - Lz / 2 / mLat;
-  const z = Math.max(o.lx, o.wz) > 300 ? 14 : 15; // ~9 m e ~4,6 m por pixel de bloco
+  const celX = PASSO * mLon, celY = PASSO * mLat, cel = Math.sqrt(celX * celY);
+  const nx = Math.max(1, Math.round(o.lx / celX)), nz = Math.max(1, Math.round(o.wz / celY));
+  const m = Math.ceil(Math.min(300, Math.max(90, Math.max(o.lx, o.wz) * 0.6)) / cel);
+  const c = pixelDe(o.lat, o.lon);
+  const ixA = c.ix - Math.floor((nx - 1) / 2) - m, iyN = c.iy + Math.floor((nz - 1) / 2) + m; // canto noroeste com margem
+  const NX = nx + 2 * m, NZ = nz + 2 * m;
+  const oeste = ixA * PASSO, leste = (ixA + NX) * PASSO, norte = (iyN + 1) * PASSO, sul = (iyN + 1 - NZ) * PASSO;
+  const z = Math.max(o.lx, o.wz) > 300 ? 14 : 15;
   const [amCob, amC] = await Promise.all([mosaico(o.urlCob, oeste, sul, leste, norte, z), o.urlC ? mosaico(o.urlC, oeste, sul, leste, norte, z).catch(() => null) : null]);
-  const kCob = classificador(o.palCob, 70), kC = classificador(o.palC, 60);
-  const clsE = new Array(nx * nz), cE = new Array(nx * nz);
-  for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {
-    const lat = norte - ((iz + 0.5) * cel) / mLat, lon = oeste + ((ix + 0.5) * cel) / mLon, i = iz * nx + ix;
-    const a = amCob(lat, lon); clsE[i] = a ? kCob(a[0], a[1], a[2]) : null;
-    const b = amC && amC(lat, lon); const f = b ? kC(b[0], b[1], b[2]) : null; cE[i] = f == null ? null : MEIO_FAIXA[f];
+  const kCob = classificador(o.palCob, 70), kC = classificador(o.palC, 60), fator = o.fatorC || 1;
+  const clsE = new Array(NX * NZ), cE = new Array(NX * NZ);
+  for (let r = 0; r < NZ; r++) for (let q = 0; q < NX; q++) {
+    const p = centroDe(ixA + q, iyN - r), i = r * NX + q;
+    const a = amCob(p.lat, p.lon); clsE[i] = a ? kCob(a[0], a[1], a[2]) : null;
+    const b = amC && amC(p.lat, p.lon); const f = b ? kC(b[0], b[1], b[2]) : null; cE[i] = f == null ? null : MEIO_FAIXA[f] * fator;
   }
-  const bordaE = distanciaBorda(clsE, nx, nz, cel);
-  // recorta a parte interna (a área escolhida); linha 0 = norte
-  const mx = Math.round(M / cel), ix0 = mx, iz0 = mx, inx = Math.round(o.lx / cel), inz = Math.round(o.wz / cel);
-  const cls = [], cmid = [], borda = [];
-  for (let iz = 0; iz < inz; iz++) for (let ix = 0; ix < inx; ix++) { const i = (iz0 + iz) * nx + ix0 + ix; cls.push(clsE[i]); cmid.push(cE[i]); borda.push(bordaE[i]); }
-  const g = { cel, nx: inx, nz: inz, cls, cmid, borda, lx: o.lx, wz: o.wz, temCarbono: !!amC };
+  const bordaE = distanciaBorda(clsE, NX, NZ, cel);
+  const cls = [], cmid = [], borda = [], exato = [];
+  for (let r = 0; r < nz; r++) for (let q = 0; q < nx; q++) { const i = (m + r) * NX + m + q; cls.push(clsE[i]); cmid.push(cE[i]); borda.push(bordaE[i]); exato.push(false); }
+  const g = { cel, celX, celY, nx, nz, cls, cmid, borda, exato, ix0: ixA + m, iyN: iyN - m, lx: nx * celX, wz: nz * celY, temCarbono: !!amC };
   return { ...g, resumo: resumir(g) };
 }
 
-const AREA = { MEIO_FAIXA, LENHOSA, NATIVA, HUMANO, classificador, distanciaBorda, resumir, ler };
+// troca o meio da faixa pelos valores exatos de alguns pixels ({ix, iy, v}) e refaz o resumo
+function aplicarExatos(g, lista) {
+  const cmid = g.cmid.slice(), exato = g.exato.slice();
+  for (const e of lista) {
+    const q = e.ix - g.ix0, r = g.iyN - e.iy;
+    if (q < 0 || r < 0 || q >= g.nx || r >= g.nz || e.v == null) continue;
+    cmid[r * g.nx + q] = e.v; exato[r * g.nx + q] = true;
+  }
+  const h = { ...g, cmid, exato };
+  return { ...h, resumo: resumir(h) };
+}
+
+const AREA = { MEIO_FAIXA, LENHOSA, NATIVA, HUMANO, PASSO, pixelDe, centroDe, classificador, distanciaBorda, resumir, ler, aplicarExatos };
 if (typeof module !== "undefined" && module.exports) module.exports = AREA;
 if (typeof window !== "undefined") window.AREA = AREA;

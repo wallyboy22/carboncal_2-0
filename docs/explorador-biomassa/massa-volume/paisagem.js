@@ -86,7 +86,10 @@ function montar(est) {
   mundo = new THREE.Group(); scene.add(mundo);
   const r = rng(29);
   const ecoId = est.eco && ECOS[est.eco] ? est.eco : est.lugar && ECOS[est.lugar] ? est.lugar : ecoPorDensidade(est.dens), eco = ECOS[ecoId];
-  const km = est.area === "km2", lx = km ? 100 : est.A.lx, wz = km ? 100 : est.A.wz, ha = (lx * wz) / 1e4;
+  const km = est.area === "km2";
+  let lx = km ? 100 : est.A.lx, wz = km ? 100 : est.A.wz;
+  if (est.grade) { const G = est.grade, cx = G.celX || G.cel, cy = G.celY || G.cel; lx = (km ? Math.min(G.nx, Math.max(1, Math.round(100 / cx))) : G.nx) * cx; wz = (km ? Math.min(G.nz, Math.max(1, Math.round(100 / cy))) : G.nz) * cy; }
+  const ha = (lx * wz) / 1e4;
   const legenda = new Set();
   const por = (id, ps, o) => { if (!ps.length) return; const mo = o && (o.copa || o.cor || o.tronco) ? { copa: o.copa, cor: o.cor, cor2: o.cor2, tronco: o.tronco } : undefined; mundo.add(instanciar(THREE, molde(id, mo), ps.map((p) => ({ ...p, esc: (o && o.esc || 1) * (0.85 + r() * 0.3) })), id !== "capim")); legenda.add(ESPECIES[id].nome); };
   let textoGrade = "";
@@ -189,9 +192,9 @@ const CLASSE_LENHOSA = new Set([3, 4, 5, 6, 49]);
 function plantarGrade(est, lx, wz, km, r, legenda, por) {
   const G = est.grade;
   let nx = G.nx, nz = G.nz, x0 = 0, z0 = 0;
-  if (km) { x0 = Math.floor((G.nx - 10) / 2); z0 = Math.floor((G.nz - 10) / 2); nx = 10; nz = 10; } // 1 ha no centro do km²
+  if (km) { nx = Math.min(G.nx, Math.max(1, Math.round(100 / (G.celX || G.cel)))); nz = Math.min(G.nz, Math.max(1, Math.round(100 / (G.celY || G.cel)))); x0 = Math.floor((G.nx - nx) / 2); z0 = Math.floor((G.nz - nz) / 2); } // ~1 ha no centro do km²
   const cx = lx / nx, cz = wz / nz, idx = (ix, iz) => (z0 + iz) * G.nx + x0 + ix;
-  const at = est.attrs || {}, ano = (window.MV_ESTADO && window.MV && window.MV.ponto() || {}).ano || 2025;
+  const at = est.attrs || {}, ano = at.ano || 2025;
   const fogoRecente = at.ultimaQueima != null && ano - at.ultimaQueima <= 1;
   const fogoFrequente = at.queimas && at.queimas.length >= 8;
   const fatorIdade = at.idade != null ? 0.35 + 0.65 * Math.min(1, at.idade / 25) : 1;
@@ -258,7 +261,7 @@ function plantarGrade(est, lx, wz, km, r, legenda, por) {
   else if (fogoFrequente) extras.push(`fogo frequente (${at.queimas.length} vezes desde 1985): troncos chamuscados`);
   if (at.idade != null) extras.push(`vegetação secundária de ${at.idade} anos: árvores mais baixas na classe do ponto`);
   if (celBorda >= 2) extras.push("borda: menos árvores grandes e mais embaúbas perto do uso humano");
-  return `Montada célula a célula (${Math.round(cx)} m) com a cobertura e o carbono reais${km ? " do hectare central do km²" : " da área em volta do ponto"}: ${partes.join(", ")}.` + (extras.length ? " " + extras.join("; ").replace(/^./, (c) => c.toUpperCase()) + "." : "");
+  return `Montada pixel a pixel (${nx} × ${nz} pixels de ~${Math.round(cx)} m) com a cobertura e o carbono reais${km ? " do hectare central do km²" : " da área em volta do ponto"}: ${partes.join(", ")}.` + (extras.length ? " " + extras.join("; ").replace(/^./, (c) => c.toUpperCase()) + "." : "");
 }
 
 function irCamera(modo, d) {

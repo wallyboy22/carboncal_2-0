@@ -160,7 +160,7 @@ function iniciar(doc, win) {
   // estado inicial pela URL (?c=…&area=…&obj=…&lugar=…)
   try {
     const q = new URL(win.location.href).searchParams;
-    win.MV_INICIO = { lat: parseFloat(q.get("lat")), lon: parseFloat(q.get("lon")), ano: parseInt(q.get("ano"), 10) || null };
+    win.MV_INICIO = { lat: parseFloat(q.get("lat")), lon: parseFloat(q.get("lon")), ano: parseInt(q.get("ano"), 10) || null, fonte: q.get("fonte") || null };
     if (q.get("lugar") && LUGARES.some((l) => l.id === q.get("lugar"))) S.lugar = q.get("lugar");
     const lug = LUGARES.find((l) => l.id === S.lugar); S.dens = lug.dens;
     const c = parseFloat(String(q.get("c") || "").replace(",", "."));
@@ -216,7 +216,7 @@ function iniciar(doc, win) {
     const info = lug && DADOS.por[lug.id];
     const P = S.ponto;
     $("origem").innerHTML = P
-      ? `<b>Ponto ${num(P.lat, 5)}, ${num(P.lon, 5)}</b>${P.local ? " · " + esc(P.local) : ""}: ${num(S.dens)} t C/ha em ${P.ano}, ${P.deArea ? `média da área em volta, somando células de 10 m pelas faixas do mapa integrado ${esc(P.versao || "alfa v0_1")} (o pixel clicado tem ${num(P.densPixel)} t C/ha)` : P.media ? "média de 30 m da classe no bioma (o pixel não respondeu)" : "pixel de 30 m do mapa integrado " + esc(P.versao || "alfa v0_1")}.`
+      ? `<b>Ponto ${num(P.lat, 5)}, ${num(P.lon, 5)}</b>${P.local ? " · " + esc(P.local) : ""}: ${num(S.dens)} t C/ha${P.ano ? " em " + P.ano : ""}, ${P.deArea ? `média da área em volta, pixel a pixel (30 m), em ${esc(P.fonteNome || P.versao || "mapa integrado")}${P.densPixel != null ? ` (o pixel clicado tem ${num(P.densPixel)} t C/ha)` : ""}` : P.media ? "média de 30 m da classe no bioma (o pixel não respondeu)" : "pixel de 30 m de " + esc(P.fonteNome || P.versao || "mapa integrado")}.`
       : lug
       ? `<b>${esc(lug.nome)}</b>: média de ${num(S.dens)} t C/ha em ${info ? info.ano : 2020}, ${esc(info && info.integrado ? "mapa integrado " + info.fonte.replace(/^integrado_?/, "").replace(/_/g, " ") : NOME_FONTE[lug.fonte])}. Estatística de 30 m${info ? "" : " (cópia de 29/11; o dados.json não carregou)"}, todos os estados do bioma.`
       : `<b>Valor livre</b>: ${num(S.dens)} t C/ha escolhidos por você.`;
@@ -249,7 +249,7 @@ function iniciar(doc, win) {
     // URL compartilhável
     try {
       const u = new URL(win.location.href);
-      u.search = new URLSearchParams(S.ponto ? { lat: S.ponto.lat.toFixed(5), lon: S.ponto.lon.toFixed(5), ano: S.ponto.ano, area: S.area, obj: S.obj } : lug ? { lugar: lug.id, area: S.area, obj: S.obj } : { c: String(+S.dens.toFixed(3)), area: S.area, obj: S.obj }).toString();
+      u.search = new URLSearchParams(S.ponto ? { lat: S.ponto.lat.toFixed(5), lon: S.ponto.lon.toFixed(5), ...(S.ponto.ano ? { ano: S.ponto.ano } : {}), ...(S.ponto.fonteSlug ? { fonte: S.ponto.fonteSlug } : {}), area: S.area, obj: S.obj } : lug ? { lugar: lug.id, area: S.area, obj: S.obj } : { c: String(+S.dens.toFixed(3)), area: S.area, obj: S.obj }).toString();
       win.history.replaceState(null, "", u);
     } catch (_) {}
   }

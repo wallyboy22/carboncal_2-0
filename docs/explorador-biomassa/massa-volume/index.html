@@ -70,20 +70,36 @@
         <div class="pt-lado">
           <form id="pt-form" class="pt-form"><input id="pt-coord" class="num pt-coord" placeholder="-15.6, -47.7" aria-label="Latitude e longitude"><button class="chip" type="submit">Ir</button><button class="chip" type="button" id="pt-gps" title="Usa a localização do navegador">📍 Onde estou</button></form>
           <div class="chips pt-atalhos"><span class="flabel">Experimente</span>
-            <button type="button" class="chip" data-pt="-2.6,-60.2">Floresta perto de Manaus</button>
-            <button type="button" class="chip" data-pt="-15.6,-47.7">Cerrado no DF</button>
-            <button type="button" class="chip" data-pt="-9.3,-40.9">Caatinga no sertão</button>
-            <button type="button" class="chip" data-pt="-19.0,-57.3">Pantanal</button>
-            <button type="button" class="chip" data-pt="-23.55,-46.63">Centro de São Paulo</button>
+            <button type="button" class="chip" data-pt="-2.599875,-60.199875">Floresta perto de Manaus</button>
+            <button type="button" class="chip" data-pt="-15.600125,-47.699875">Cerrado no DF</button>
+            <button type="button" class="chip" data-pt="-8.999875,-42.549875">Caatinga no Piauí</button>
+            <button type="button" class="chip" data-pt="-18.999875,-57.299875">Pantanal</button>
+            <button type="button" class="chip" data-pt="-23.549875,-46.629875">Centro de São Paulo</button>
           </div>
-          <label class="tog"><input type="checkbox" id="pt-camada" checked> Mostrar o mapa integrado de carbono</label>
+          <div class="chips pt-atalhos" id="pt-recentes" hidden><span class="flabel">Recentes</span><span id="pt-recentes-chips" class="chips"></span></div>
+          <label class="flabel" for="pt-fonte">Carbono de qual mapa?</label>
+          <select id="pt-fonte" aria-describedby="pt-fonte-nota"><option>carregando as camadas…</option></select>
+          <p class="pnota" id="pt-fonte-nota">O integrado e as referências públicas do MapBiomas Carbono. Camadas de imagem única não têm série no tempo.</p>
+          <div class="pt-tempo" id="pt-tempo" hidden>
+            <button type="button" class="chip" id="pt-play" aria-pressed="false">▶ Play</button>
+            <input type="range" id="pt-ano" min="0" max="0" step="1" aria-label="Ano">
+            <output id="pt-ano-out" class="pt-ano-out"></output>
+          </div>
+          <div class="range-scale pt-ano-esc" id="pt-ano-esc"></div>
+          <label class="tog"><input type="checkbox" id="pt-camada" checked> Mostrar a camada no mapa</label>
           <p class="sub" id="pt-status" role="status">Clique em qualquer lugar do Brasil.</p>
           <div id="pt-res" hidden>
             <p class="pt-local" id="pt-local"></p>
             <p class="pt-valor" id="pt-valor"></p>
             <p class="sub" id="pt-classe"></p>
-            <svg id="pt-serie" class="pt-serie" viewBox="0 0 560 120" role="group" aria-label="Série 2013–2025 do carbono no pixel; escolha um ano"></svg>
-            <p class="sub">Toque num ano para ver aquele ano.</p>
+            <div class="pt-dupla">
+              <div><p class="pt-area-tit">O pixel e os 8 vizinhos</p>
+                <svg id="pt-janela" class="pt-janela" viewBox="0 0 200 200" role="group" aria-label="Janela de 3 por 3 pixels de 30 m em volta do ponto"></svg>
+                <p class="sub" id="pt-janela-nota"></p></div>
+              <div id="pt-serie-box"><p class="pt-area-tit">No tempo</p>
+                <svg id="pt-serie" class="pt-serie" viewBox="0 0 560 120" role="group" aria-label="Série do carbono no pixel; escolha um ano"></svg>
+                <p class="sub">Toque num ano, ou use o play.</p></div>
+            </div>
             <p class="note pt-saltos" id="pt-saltos" hidden></p>
             <ul class="pt-attrs" id="pt-attrs"></ul>
             <div id="pt-area"></div>

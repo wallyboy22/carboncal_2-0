@@ -1,25 +1,26 @@
 "use strict";
 /* ponto.js · inspeção do ponto na aba Massa e volume.
-   Clique no mapa → a API da Plataforma MapBiomas devolve, para aquele pixel de 30 m:
-     - o carbono acima do solo do mapa integrado (série 2013–2025, t C/ha) · projeto-ybyra-br (Meu MapBiomas)
-     - bioma, estado e região                                             · projeto-ybyra-br
-     - a classe de cobertura da Coleção 11                                · API pública da Plataforma (tenant mapbiomas)
-   e a página inteira (números, desenhos e paisagem 3D) passa a mostrar esse ponto.
+   Clique no mapa → para o pixel de 30 m (grade da Col. 11, 0,00025°) e os 8 vizinhos, a API da Plataforma MapBiomas devolve:
+     - o carbono acima do solo da fonte escolhida: o mapa integrado ou uma referência (série no tempo, t C/ha) · projeto-ybyra-br
+     - bioma, estado e região do ponto                                                                 · projeto-ybyra-br
+     - cobertura da Col. 11, fogo (Col. 5.1) e distância da borda (Degradação)                          · API pública (tenant mapbiomas)
+   A área em volta vem dos blocos de imagem do mapa (area.js). Um controle de ano com play/pause percorre a série.
+   Tudo o que já foi consultado fica guardado no navegador (localStorage) e os exemplos vêm prontos em pontos_salvos.json.
 
    Contrato usado (29/11/2026). Quem mantém as duas pontas somos nós; mudanças aqui acompanham mudanças lá.
-     GET {PRJ}/themes/subthemes?page=1&pageSize=200            cabeçalho tenant-id  → descobre a chave da layer vigente
-     GET {PRJ}/legends?subthemeKey=…  e  {PRJ}/legends/{id}    cabeçalho tenant-id  → legenda (classes e cores)
+     GET {PRJ}/themes e {PRJ}/themes/subthemes?page=1&pageSize=200   cabeçalho tenant-id → fontes de carbono (as chaves têm sufixo aleatório)
+     GET {PRJ}/legends?subthemeKey=…  e  {PRJ}/legends/{id}           → legenda (faixas e cores)
      GET {PRJ}/maps/pixel-history?subthemeKey&legendKey&pixelValue[]&latitude&longitude → {history:[{year,pixelValue,rawPixelValue}]}
-     GET {PRJ}/territories/point?latitude&longitude             → {territories:[{category:{name}, name}]}
-     GET {PRJ}/maps/map?subthemeKey&legendKey&pixelValue[]&year → {url: tiles XYZ do Earth Engine, temporária}
-   As chaves têm sufixo aleatório; por isso a página procura a layer pelo começo da chave e nunca a fixa no código. */
+       (camadas de imagem única, sem ano, devolvem history vazio: o valor sai da cor do bloco)
+     GET {PRJ}/territories/point?latitude&longitude                    → {territories:[{category:{name}, name}]}
+     GET {PRJ}/maps/map?subthemeKey&legendKey&pixelValue[]&year        → {url: tiles XYZ do Earth Engine, temporária} */
 (function () {
   const PRJ = "https://prd.plataforma.mapbiomas.org/api/v1/projeto-ybyra-br";
   const TENANT = "ipam-caf86d56";
   const PUB = "https://plataforma.mapbiomas.org/api/v1/brazil";
   const COB = { subtema: "coverage_coverage-30m-droufo", legendaId: "5837836a-c21c-4109-b3ef-5d8eb4ac1dc7" }; // Col. 11 na API pública
-  const FOGO = { subtema: "fogo-copia-1h7mac_annual-t5v51p", legenda: "total-burned-2yo2gt" };            // Fogo Col. 5.1, área queimada anual
-  const BORDA = { subtema: "degradacao-copia-4bspsc_edge-are-7skmi1", legenda: "edge-area-j2yyny" };     // Degradação: distância da borda
+  const FOGO = { subtema: "fogo-copia-1h7mac_annual-t5v51p", legenda: "total-burned-2yo2gt", valores: [1] };   // Fogo Col. 5.1
+  const BORDA = { subtema: "degradacao-copia-4bspsc_edge-are-7skmi1", legenda: "edge-area-j2yyny", valores: [1, 2, 3, 4, 5, 6, 7, 8] }; // Degradação
   const BRASIL = [[-33.8, -74], [5.3, -34.7]];
   const $ = (id) => document.getElementById(id);
   const F = (n, d = 3) => new Intl.NumberFormat("pt-BR", { maximumSignificantDigits: d }).format(n);
@@ -27,10 +28,8 @@
   if (!$("mapa")) return;
 
   // ---------- rede ----------
-  const cache = new Map();
-  async function pedir(url, { prj = true, sinal, tempo = 40000 } = {}) {
+  async function pedir(url, { prj = true, tempo = 45000 } = {}) {
     const ac = new AbortController(), t = setTimeout(() => ac.abort(), tempo);
-    if (sinal) sinal.addEventListener("abort", () => ac.abort());
     try {
       const r = await fetch(url, { headers: prj ? { "tenant-id": TENANT } : {}, signal: ac.signal });
       if (!r.ok) throw new Error("HTTP " + r.status);
@@ -40,31 +39,103 @@
   const qs = (o) => Object.entries(o).flatMap(([k, v]) => (Array.isArray(v) ? v : [v]).map((x) => encodeURIComponent(k) + "=" + encodeURIComponent(x))).join("&");
   const folhas = (items) => items.flatMap((i) => (i.children && i.children.length ? folhas(i.children) : [i]));
   const nomePt = (n) => (typeof n === "string" ? n : (n && (n["pt-BR"] || n["en-US"])) || "");
+  const legendaDe = (det) => ({ legenda: det.key, itens: folhas(det.items).map((i) => ({ v: i.pixelValue, cor: i.color, nome: nomePt(i.name) })) });
 
-  // camada de carbono vigente: maior etapa (alfa < beta < final) e maior versão entre as públicas "acima do solo"
-  let camadaP = null;
-  function camada() {
-    if (!camadaP) camadaP = (async () => {
-      const subs = (await pedir(PRJ + "/themes/subthemes?page=1&pageSize=200")).subthemes || [];
+  // ---------- pixels guardados: memória + navegador + exemplos prontos ----------
+  // chave = camada|ix|iy ; valor = [[ano, pixelValue, rawPixelValue], …] (ou objeto, para território)
+  const GUARDA = "carboncal:massa-volume:pixels:v1", MAX_GUARDA = 1500;
+  const mem = new Map();
+  let disco = {};
+  try { disco = JSON.parse(localStorage.getItem(GUARDA) || "{}"); } catch (_) { disco = {}; }
+  let gravarPendente = null;
+  function guardar(k, v) {
+    disco[k] = { t: Date.now(), v };
+    clearTimeout(gravarPendente);
+    gravarPendente = setTimeout(() => {
+      const ks = Object.keys(disco);
+      if (ks.length > MAX_GUARDA) ks.sort((a, b) => disco[a].t - disco[b].t).slice(0, ks.length - MAX_GUARDA).forEach((x) => delete disco[x]);
+      try { localStorage.setItem(GUARDA, JSON.stringify(disco)); } catch (_) {}
+    }, 800);
+  }
+  const salvos = fetch("pontos_salvos.json").then((r) => (r.ok ? r.json() : {})).then((j) => (j && j.pixels) || {}).catch(() => ({}));
+  async function lembrar(k, buscar) {
+    if (mem.has(k)) return mem.get(k);
+    const p = (async () => {
+      if (disco[k]) return disco[k].v;
+      const s = (await salvos)[k];
+      if (s !== undefined) return s;
+      const v = await buscar();
+      guardar(k, v);
+      return v;
+    })().catch((e) => { mem.delete(k); throw e; });
+    mem.set(k, p);
+    return p;
+  }
+  const historico = (h) => (h && h.history || []).filter((x) => x.year).map((x) => [x.year, x.pixelValue ?? null, x.rawPixelValue ?? null]);
+
+  // ---------- fontes de carbono (integrado, referências e versões alternativas) ----------
+  let fontesP = null;
+  function fontes() {
+    if (!fontesP) fontesP = (async () => {
+      const [ts, ss] = await Promise.all([pedir(PRJ + "/themes?page=1&pageSize=100"), pedir(PRJ + "/themes/subthemes?page=1&pageSize=200")]);
+      const tema = new Map((ts.themes || []).map((t) => [t.id, t.key]));
       const ordem = (k) => { const m = k.match(/(alfa|beta|final)?-?v(\d+)-(\d+)/) || []; return ({ alfa: 1, beta: 2, final: 3 }[m[1]] || 0) * 1e6 + (+m[2] || 0) * 1e3 + (+m[3] || 0); };
-      const c = subs.filter((s) => s.key.startsWith("carbono_na_biomassa_") && /acima-do-solo/.test(s.key) && s.visibility === "public" && s.asset && s.asset.years)
-        .sort((a, b) => ordem(b.key) - ordem(a.key))[0];
-      if (!c) throw new Error("camada de carbono não encontrada");
-      const leg = ((await pedir(PRJ + "/legends?" + qs({ page: 1, pageSize: 20, subthemeKey: c.key }))).legends || [])[0];
-      const det = (await pedir(PRJ + "/legends/" + leg.id)).legend;
-      const itens = folhas(det.items).map((i) => ({ v: i.pixelValue, cor: i.color, nome: nomePt(i.name) }));
-      const m = c.key.match(/(alfa|beta|final)-v(\d+)-(\d+)/);
-      return { chave: c.key, legenda: det.key, itens, anos: c.asset.years, versao: m ? `${m[1]} v${m[2]}_${m[3]}` : nomePt(c.name) };
-    })().catch((e) => { camadaP = null; throw e; });
-    return camadaP;
+      const out = [];
+      for (const s of ss.subthemes || []) {
+        const tk = tema.get(s.themeId) || "";
+        if (s.visibility !== "public" || !s.asset || /desvio/.test(s.key)) continue;
+        let grupo = null;
+        if (tk === "carbono_na_biomassa" && /acima-do-solo/.test(s.key)) grupo = "integrado";
+        else if (/^refer/.test(tk)) grupo = "ref";
+        else if (/^vers/.test(tk)) grupo = "alt";
+        if (!grupo) continue;
+        const nome = nomePt(s.name).replace(/\s*[—–-]\s*carbono( na biomassa)?( acima do solo)? \(t C\/ha\)/i, "").replace(/\s*\(t C\/ha\)/, "").replace(/, carbono t C\/ha/, "");
+        const m = s.key.match(/(alfa|beta|final)-v(\d+)-(\d+)/);
+        out.push({ chave: s.key, grupo, nome: grupo === "integrado" ? `Integrado ${m ? `${m[1]} v${m[2]}_${m[3]}` : ""}`.trim() : nome,
+          anos: (s.asset.years || []).slice().sort((a, b) => a - b), fator: /biomassa/.test(s.key) && !/carbono/.test(s.key) ? 0.47 : 1, ordem: ordem(s.key) });
+      }
+      out.sort((a, b) => ({ integrado: 0, alt: 2, ref: 1 }[a.grupo] - { integrado: 0, alt: 2, ref: 1 }[b.grupo]) || b.ordem - a.ordem || a.nome.localeCompare(b.nome));
+      if (!out.length) throw new Error("nenhuma camada de carbono pública");
+      return out;
+    })().catch((e) => { fontesP = null; throw e; });
+    return fontesP;
+  }
+  const legendasP = new Map();
+  function legendaFonte(f) {
+    if (!legendasP.has(f.chave)) legendasP.set(f.chave, (async () => {
+      const l = ((await pedir(PRJ + "/legends?" + qs({ page: 1, pageSize: 10, subthemeKey: f.chave }))).legends || [])[0];
+      return legendaDe((await pedir(PRJ + "/legends/" + l.id)).legend);
+    })().catch((e) => { legendasP.delete(f.chave); throw e; }));
+    return legendasP.get(f.chave);
   }
   let coberturaP = null;
-  function cobertura() {
-    if (!coberturaP) coberturaP = pedir(PUB + "/legends/" + COB.legendaId + "?tenantId=mapbiomas", { prj: false })
-      .then((r) => ({ legenda: r.legend.key, itens: folhas(r.legend.items).map((i) => ({ v: i.pixelValue, cor: i.color, nome: nomePt(i.name) })) }))
-      .catch((e) => { coberturaP = null; throw e; });
-    return coberturaP;
+  const cobertura = () => (coberturaP = coberturaP || pedir(PUB + "/legends/" + COB.legendaId + "?tenantId=mapbiomas", { prj: false }).then((r) => legendaDe(r.legend)).catch((e) => { coberturaP = null; throw e; }));
+
+  // ---------- consultas por pixel (com guarda) ----------
+  const pxk = (ix, iy) => ix + "|" + iy;
+  async function histCarbono(f, ix, iy) {
+    if (!f.anos.length) return null; // imagem única: sem série; o valor sai do bloco
+    const L = await legendaFonte(f), p = AREA.centroDe(ix, iy);
+    return lembrar(f.chave + "|" + pxk(ix, iy), async () => historico(await pedir(PRJ + "/maps/pixel-history?" + qs({ subthemeKey: f.chave, legendKey: L.legenda, pixelValue: L.itens.map((i) => i.v), latitude: p.lat, longitude: p.lon }))));
   }
+  async function histPublico(cfg, valores, legenda, ix, iy) {
+    const p = AREA.centroDe(ix, iy);
+    return lembrar(cfg.subtema + "|" + pxk(ix, iy), async () => historico(await pedir(PUB + "/maps/pixel-history?" + qs({ tenantId: "mapbiomas", subthemeKey: cfg.subtema, legendKey: legenda, pixelValue: valores, latitude: p.lat, longitude: p.lon }), { prj: false })));
+  }
+  async function territorio(ix, iy) {
+    const p = AREA.centroDe(ix, iy);
+    return lembrar("ter|" + pxk(ix, iy), async () => {
+      const ter = await pedir(PRJ + "/territories/point?" + qs({ latitude: p.lat, longitude: p.lon })), o = {};
+      for (const t of ter.territories || []) {
+        const cat = nomePt(t.category && t.category.name), n = nomePt(t.name);
+        if (/^bioma/i.test(cat)) o.bioma = n; else if (/^estado/i.test(cat)) o.uf = n; else if (/^regi/i.test(cat)) o.regiao = n; else if (/^munic/i.test(cat)) o.mun = n;
+      }
+      return o;
+    });
+  }
+  // várias consultas com no máximo `n` ao mesmo tempo (a plataforma calcula cada uma no Earth Engine)
+  async function emLotes(itens, n, fn) { const out = new Array(itens.length); let i = 0; await Promise.all(Array.from({ length: Math.min(n, itens.length) }, async () => { while (i < itens.length) { const k = i++; out[k] = await fn(itens[k]).catch(() => null); } })); return out; }
+  const valorEm = (h, ano, fator) => { const x = (h || []).find((e) => e[0] === ano); if (!x) return undefined; return x[2] != null ? x[2] * fator : x[1] === 0 ? 0 : null; };
 
   // ---------- classe + bioma → ecossistema da paisagem 3D ----------
   function ecoDe(classe, bioma) {
@@ -78,198 +149,256 @@
     return "vazio";
   }
 
+  // ---------- estado ----------
+  const E = { fonte: null, fontes: [], ano: null, px: null, dados: null, tocando: false, laco: null };
+
   // ---------- mapa ----------
-  const map = L.map("mapa", { zoomControl: true, attributionControl: true, worldCopyJump: false }).fitBounds(BRASIL);
+  const map = L.map("mapa", { zoomControl: true, attributionControl: true }).fitBounds(BRASIL);
   L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 18, attribution: "Imagens © Esri" }).addTo(map);
-  let sobre = null, anoCamada = null, marcador = null;
-  const urlsCamada = new Map();
-  async function mostrarCamada(ano) {
-    if (!$("pt-camada").checked) { if (sobre) { map.removeLayer(sobre); sobre = null; } return; }
-    try {
-      const c = await camada(); ano = ano || c.anos[c.anos.length - 1];
-      if (ano === anoCamada && sobre) return;
-      if (!urlsCamada.has(ano)) urlsCamada.set(ano, (await pedir(PRJ + "/maps/map?" + qs({ subthemeKey: c.chave, legendKey: c.legenda, pixelValue: c.itens.map((i) => i.v), year: ano }))).url);
-      if (sobre) map.removeLayer(sobre);
-      sobre = L.tileLayer(urlsCamada.get(ano), { opacity: 0.75, maxZoom: 18, attribution: `Carbono acima do solo, integrado ${c.versao} (MapBiomas)` }).addTo(map);
-      anoCamada = ano;
-      $("pt-leg").innerHTML = `<span class="pt-leg-tit">t C/ha · ${ano}</span>` + c.itens.map((i) => `<i style="background:${i.cor}" title="${esc(i.nome)}"></i>`).join("") +
-        `<span class="pt-leg-ext">0</span><span class="pt-leg-ext">&gt;150</span>`;
-    } catch (e) { $("pt-leg").textContent = "A camada do mapa integrado não carregou; o clique no ponto continua funcionando."; }
+  let sobre = null, sobreChave = "", marcador = null, janela = null;
+  const urls = new Map();
+  function urlBloco(chave, legenda, valores, ano, prj) {
+    const k = chave + "|" + (ano || "");
+    if (!urls.has(k)) urls.set(k, pedir((prj ? PRJ : PUB) + "/maps/map?" + qs({ ...(prj ? {} : { tenantId: "mapbiomas", region: "brazil" }), subthemeKey: chave, legendKey: legenda, pixelValue: valores, ...(ano ? { year: ano } : {}) }), { prj }).then((x) => x.url).catch((e) => { urls.delete(k); throw e; }));
+    return urls.get(k);
   }
-  $("pt-camada").addEventListener("change", () => mostrarCamada(anoCamada));
+  const urlCarbono = async (f, ano) => { const L = await legendaFonte(f); return urlBloco(f.chave, L.legenda, L.itens.map((i) => i.v), f.anos.length ? ano : null, true); };
+  const urlCobertura = async (ano) => { const c = await cobertura(); return urlBloco(COB.subtema, c.legenda, c.itens.map((i) => i.v), Math.max(1985, Math.min(2025, ano)), false); };
+  async function mostrarCamada() {
+    const f = E.fonte; if (!f) return;
+    if (!$("pt-camada").checked) { if (sobre) { map.removeLayer(sobre); sobre = null; sobreChave = ""; } return; }
+    const ano = f.anos.length ? E.ano : null, k = f.chave + "|" + ano;
+    if (k === sobreChave && sobre) return;
+    try {
+      const [u, L] = await Promise.all([urlCarbono(f, ano), legendaFonte(f)]);
+      if (sobre) map.removeLayer(sobre);
+      sobre = window.L.tileLayer(u, { opacity: 0.75, maxZoom: 18, attribution: `${esc(f.nome)} (MapBiomas Carbono)` }).addTo(map);
+      sobreChave = k;
+      $("pt-leg").innerHTML = `<span class="pt-leg-tit">t C/ha${ano ? " · " + ano : ""}</span>` + L.itens.map((i) => `<i style="background:${i.cor}" title="${esc(i.nome)}"></i>`).join("") + `<span class="pt-leg-ext">0 → &gt;150</span>`;
+    } catch (e) { $("pt-leg").textContent = "Esta camada não carregou no mapa; o clique no ponto continua funcionando."; }
+  }
+  $("pt-camada").addEventListener("change", () => { sobreChave = ""; mostrarCamada(); });
+
+  // ---------- fonte e ano ----------
+  function montarFontes() {
+    const g = { integrado: "Mapa integrado", ref: "Referências", alt: "Versões alternativas (dados de entrada)" };
+    $("pt-fonte").innerHTML = ["integrado", "ref", "alt"].map((k) => { const fs = E.fontes.filter((f) => f.grupo === k); return fs.length ? `<optgroup label="${g[k]}">` + fs.map((f) => `<option value="${esc(f.chave)}"${f === E.fonte ? " selected" : ""}>${esc(f.nome)}${f.anos.length ? ` (${f.anos[0]}${f.anos.length > 1 ? "–" + f.anos[f.anos.length - 1] : ""})` : " (imagem única)"}</option>`).join("") + "</optgroup>" : ""; }).join("");
+  }
+  function montarAnos() {
+    const f = E.fonte, anos = f ? f.anos : [];
+    $("pt-tempo").hidden = anos.length < 2;
+    if (anos.length) { if (!anos.includes(E.ano)) E.ano = anos[anos.length - 1]; } else E.ano = null;
+    $("pt-ano").min = 0; $("pt-ano").max = Math.max(0, anos.length - 1); $("pt-ano").value = Math.max(0, anos.indexOf(E.ano));
+    $("pt-ano-out").textContent = E.ano || (f && !anos.length ? "ano nominal" : "");
+    $("pt-ano-esc").innerHTML = anos.length > 1 ? `<span>${anos[0]}</span><span>${anos[anos.length - 1]}</span>` : "";
+  }
+  $("pt-fonte").addEventListener("change", async () => {
+    parar();
+    E.fonte = E.fontes.find((f) => f.chave === $("pt-fonte").value) || E.fonte;
+    montarAnos(); sobreChave = ""; mostrarCamada();
+    if (E.px) await atualizar(true);
+  });
+  $("pt-ano").addEventListener("input", () => { parar(); irAno(E.fonte.anos[+$("pt-ano").value]); });
+  async function irAno(ano) {
+    E.ano = ano; $("pt-ano").value = E.fonte.anos.indexOf(ano); $("pt-ano-out").textContent = ano;
+    mostrarCamada();
+    if (E.px) await atualizar(false);
+  }
+  function parar() { E.tocando = false; clearTimeout(E.laco); $("pt-play").textContent = "▶ Play"; $("pt-play").setAttribute("aria-pressed", "false"); }
+  $("pt-play").addEventListener("click", () => {
+    if (E.tocando) return parar();
+    E.tocando = true; $("pt-play").textContent = "⏸ Pausa"; $("pt-play").setAttribute("aria-pressed", "true");
+    const passo = async () => {
+      if (!E.tocando) return;
+      const anos = E.fonte.anos, i = anos.indexOf(E.ano), t0 = performance.now();
+      await irAno(anos[(i + 1) % anos.length]);
+      if (E.tocando) E.laco = setTimeout(passo, Math.max(250, 1600 - (performance.now() - t0)));
+    };
+    passo();
+  });
 
   // ---------- inspeção ----------
-  let ctl = null, espera = null;
-  function inspecionar(lat, lon, anoPedido) {
-    clearTimeout(espera);
-    espera = setTimeout(() => executar(lat, lon, anoPedido), 300); // segura cliques repetidos
-  }
-  async function executar(lat, lon, anoPedido) {
-    if (ctl) ctl.abort();
-    ctl = new AbortController(); const sinal = ctl.signal;
-    if (marcador) marcador.setLatLng([lat, lon]); else marcador = L.circleMarker([lat, lon], { radius: 8, color: "#fff", weight: 3, fillColor: "#1a7f37", fillOpacity: 1 }).addTo(map);
-    $("pt-status").textContent = `Lendo o pixel em ${F(lat, 6)}, ${F(lon, 6)}… (a plataforma calcula na hora, leva alguns segundos)`;
+  let espera = null, pedidoN = 0;
+  function inspecionar(lat, lon) { clearTimeout(espera); espera = setTimeout(() => executar(lat, lon), 300); }
+  async function executar(lat, lon) {
+    const px = AREA.pixelDe(lat, lon), c = AREA.centroDe(px.ix, px.iy);
+    E.px = px; E.dados = null;
+    if (marcador) marcador.setLatLng([c.lat, c.lon]); else marcador = window.L.circleMarker([c.lat, c.lon], { radius: 7, color: "#fff", weight: 3, fillColor: "#1a7f37", fillOpacity: 1 }).addTo(map);
+    const d = AREA.PASSO, b = [[(px.iy - 1) * d, (px.ix - 1) * d], [(px.iy + 2) * d, (px.ix + 2) * d]];
+    if (janela) janela.setBounds(b); else janela = window.L.rectangle(b, { color: "#fff", weight: 1.5, fill: false, dashArray: "4 3" }).addTo(map);
+    $("pt-status").textContent = `Lendo o pixel em ${F(c.lat, 6)}, ${F(c.lon, 6)} e os 8 vizinhos… (a plataforma calcula na hora; o que já foi lido fica guardado)`;
     $("pt-res").hidden = true;
-    const k = lat.toFixed(4) + "," + lon.toFixed(4); // ~11 m: o mesmo pixel de 30 m não é pedido duas vezes
+    lembrarRecente(c.lat, c.lon);
+    await atualizar(true);
+  }
+
+  // lê (ou relê) tudo o que o ponto precisa para a fonte e o ano atuais e redesenha
+  async function atualizar(tudo) {
+    const meu = ++pedidoN, px = E.px, f = E.fonte;
+    if (!px || !f) return;
     try {
-      if (!cache.has(k)) cache.set(k, (async () => {
-        const [c, cob] = await Promise.all([camada(), cobertura().catch(() => null)]);
-        const [hc, ter, hcob, hfogo, hborda] = await Promise.all([
-          pedir(PRJ + "/maps/pixel-history?" + qs({ subthemeKey: c.chave, legendKey: c.legenda, pixelValue: c.itens.map((i) => i.v), latitude: lat, longitude: lon }), { sinal }).catch((e) => ({ erro: e })),
-          pedir(PRJ + "/territories/point?" + qs({ latitude: lat, longitude: lon }), { sinal }).catch(() => null),
-          cob ? pedir(PUB + "/maps/pixel-history?" + qs({ tenantId: "mapbiomas", subthemeKey: COB.subtema, legendKey: cob.legenda, pixelValue: cob.itens.map((i) => i.v), latitude: lat, longitude: lon }), { prj: false, sinal }).catch(() => null) : null,
-          pedir(PUB + "/maps/pixel-history?" + qs({ tenantId: "mapbiomas", subthemeKey: FOGO.subtema, legendKey: FOGO.legenda, pixelValue: [1], latitude: lat, longitude: lon }), { prj: false, sinal }).catch(() => null),
-          pedir(PUB + "/maps/pixel-history?" + qs({ tenantId: "mapbiomas", subthemeKey: BORDA.subtema, legendKey: BORDA.legenda, pixelValue: [1, 2, 3, 4, 5, 6, 7, 8], latitude: lat, longitude: lon }), { prj: false, sinal }).catch(() => null),
+      const [cob] = await Promise.all([cobertura().catch(() => null)]);
+      if (tudo || !E.dados || E.dados.chave !== pxk(px.ix, px.iy)) {
+        const [ter, hcob, hfogo, hborda] = await Promise.all([
+          territorio(px.ix, px.iy).catch(() => ({})),
+          cob ? histPublico(COB, cob.itens.map((i) => i.v), cob.legenda, px.ix, px.iy).catch(() => []) : [],
+          histPublico(FOGO, FOGO.valores, FOGO.legenda, px.ix, px.iy).catch(() => []),
+          histPublico(BORDA, BORDA.valores, BORDA.legenda, px.ix, px.iy).catch(() => []),
         ]);
-        return { c, cob, hc, ter, hcob, hfogo, hborda };
-      })().catch((e) => { cache.delete(k); throw e; }));
-      const r = await cache.get(k);
-      if (sinal.aborted) return;
-      mostrar(lat, lon, r, anoPedido);
+        E.dados = { chave: pxk(px.ix, px.iy), ter, hcob, hfogo, hborda, cob, viz: new Map() };
+      }
+      // série do pixel central e dos 8 vizinhos na fonte atual (guardadas por fonte)
+      const D = E.dados;
+      if (!D.viz.has(f.chave)) {
+        const nove = []; for (let dy = 1; dy >= -1; dy--) for (let dx = -1; dx <= 1; dx++) nove.push({ ix: px.ix + dx, iy: px.iy + dy });
+        const centro = await histCarbono(f, px.ix, px.iy).catch(() => null);
+        if (meu !== pedidoN) return;
+        D.viz.set(f.chave, { nove, h: nove.map((p) => (p.ix === px.ix && p.iy === px.iy ? centro : undefined)) });
+        mostrar(meu); // mostra o centro já, os vizinhos chegam depois
+        const hs = await emLotes(nove, 4, (p) => (p.ix === px.ix && p.iy === px.iy ? Promise.resolve(centro) : histCarbono(f, p.ix, p.iy)));
+        if (meu !== pedidoN) return;
+        D.viz.get(f.chave).h = hs;
+      }
+      await mostrar(meu);
     } catch (e) {
-      if (sinal.aborted) return;
-      $("pt-status").textContent = "A plataforma não respondeu agora. Tente de novo em instantes.";
+      if (meu === pedidoN) $("pt-status").textContent = "A plataforma não respondeu agora. Tente de novo em instantes.";
     }
   }
 
-  function territorio(ter) {
-    const ts = (ter && (ter.territories || ter)) || [], o = {};
-    for (const t of Array.isArray(ts) ? ts : []) {
-      const cat = nomePt(t.category && t.category.name) || nomePt(t.categoryName) || "", n = nomePt(t.name);
-      if (/^bioma/i.test(cat)) o.bioma = n; else if (/^estado/i.test(cat)) o.uf = n; else if (/^regi/i.test(cat)) o.regiao = n; else if (/^munic/i.test(cat)) o.mun = n;
-    }
-    return o;
-  }
-
-  let atualR = null;
-  function mostrar(lat, lon, r, anoPedido) {
-    atualR = r;
-    const T = territorio(r.ter);
-    const serie = (r.hc && r.hc.history || []).map((h) => ({ ano: h.year, v: h.rawPixelValue != null ? +h.rawPixelValue : h.pixelValue === 0 ? 0 : null, cls: h.pixelValue })).filter((h) => h.ano).sort((a, b) => a.ano - b.ano);
-    const cobH = (r.hcob && r.hcob.history || []);
-    const classeEm = (ano) => { const h = cobH.find((x) => x.year === ano) || cobH[cobH.length - 1]; return h ? h.pixelValue : null; };
-    const nomeClasse = (c) => { const i = r.cob && r.cob.itens.find((x) => x.v === c); return i ? i.nome : c != null ? "classe " + c : "classe desconhecida"; };
-    const validos = serie.filter((h) => h.v != null);
-    let ano = anoPedido && validos.some((h) => h.ano === anoPedido) ? anoPedido : validos.length ? validos[validos.length - 1].ano : (r.c.anos || []).slice(-1)[0];
-    const pv = validos.find((h) => h.ano === ano);
-    const classe = classeEm(ano), eco = ecoDe(classe, T.bioma);
-    let dens = pv ? pv.v : null, media = false;
-    if (dens == null) { dens = window.MV && window.MV.mediaClasse(T.bioma, classe); media = dens != null; }
+  async function mostrar(meu) {
+    const f = E.fonte, D = E.dados, px = E.px, V = D.viz.get(f.chave), T = D.ter || {};
+    const L = await legendaFonte(f).catch(() => null);
+    const ano = E.ano, anoCob = ano ? Math.max(1985, Math.min(2025, ano)) : 2025;
+    const iC = V.nove.findIndex((p) => p.ix === px.ix && p.iy === px.iy), hC = V.h[iC];
+    const serie = (hC || []).map(([a, pv, raw]) => ({ ano: a, v: raw != null ? raw * f.fator : pv === 0 ? 0 : null, cls: pv }));
+    const classeEm = (a) => { const h = (D.hcob || []).find((x) => x[0] === a) || (D.hcob || []).slice(-1)[0]; return h ? h[1] : null; };
+    const nomeClasse = (c) => { const i = D.cob && D.cob.itens.find((x) => x.v === c); return i ? i.nome : c != null ? "classe " + c : "classe desconhecida"; };
+    const classe = classeEm(anoCob), eco = ecoDe(classe, T.bioma);
+    let dens = f.anos.length ? valorEm(hC, ano, f.fator) : undefined, media = false;
+    if (dens === undefined) dens = null;
     const local = [T.mun, T.uf, T.bioma].filter(Boolean).join(" · ");
     $("pt-status").textContent = "";
     $("pt-res").hidden = false;
     $("pt-local").innerHTML = `<b>${esc(local || "Fora dos limites do Brasil")}</b>${T.regiao ? ` <span>· ${esc(T.regiao)}</span>` : ""}`;
-    $("pt-classe").innerHTML = classe != null ? `Cobertura em ${ano}: <b>${esc(nomeClasse(classe))}</b> (Coleção 11)` : "Cobertura: sem resposta da Coleção 11.";
-    $("pt-valor").innerHTML = dens != null
-      ? `<span class="pt-num">${F(dens)}</span> t C/ha em ${ano}` + (media ? ` <span class="aviso">média da classe: o pixel não respondeu</span>` : "")
-      : `<span class="aviso">Sem valor de carbono neste ponto.</span>`;
-    desenharSerie(serie, ano, r.c, (a) => mostrar(lat, lon, r, a));
-    // saltos: queda forte num ano e volta no seguinte costuma ser troca de fonte ou de classe, não perda real
+    $("pt-classe").innerHTML = classe != null ? `Cobertura em ${anoCob}: <b>${esc(nomeClasse(classe))}</b> (Coleção 11)` : "Cobertura: sem resposta da Coleção 11.";
+    desenharSerie(serie, ano, L, (a) => { parar(); irAno(a); });
+    $("pt-serie-box").hidden = !serie.length;
+    // saltos: queda forte que volta em até 3 anos costuma ser troca de fonte ou de classe, não perda real
     const saltos = [];
     for (let i = 1; i < serie.length - 1; i++) {
       const a = serie[i - 1].v;
       if (!(a > 2) || serie[i].v == null || serie[i].v >= a * 0.4 || saltos.includes(serie[i].ano)) continue;
-      for (let j = i + 1; j < Math.min(serie.length, i + 4); j++) { // volta em até 3 anos
-        if (serie[j].v != null && serie[j].v > a * 0.6) { for (let x = i; x < j; x++) saltos.push(serie[x].ano); break; }
-      }
+      for (let j = i + 1; j < Math.min(serie.length, i + 4); j++) if (serie[j].v != null && serie[j].v > a * 0.6) { for (let x = i; x < j; x++) saltos.push(serie[x].ano); break; }
     }
-    $("pt-saltos").textContent = saltos.length ? `Atenção: em ${saltos.length > 1 ? saltos.slice(0, -1).join(", ") + " e " + saltos.slice(-1) : saltos[0]} o valor despenca e depois volta. Isso costuma ser troca de fonte ou de classe no mapa integrado, não perda real de vegetação.` : "";
+    $("pt-saltos").textContent = saltos.length ? `Atenção: em ${saltos.length > 1 ? saltos.slice(0, -1).join(", ") + " e " + saltos.slice(-1) : saltos[0]} o valor despenca e depois volta. Isso costuma ser troca de fonte ou de classe, não perda real de vegetação.` : "";
     $("pt-saltos").hidden = !saltos.length;
-    const at = atributos(r, cobH, ano);
+    const at = atributos(D, anoCob);
     $("pt-attrs").innerHTML = textoAtributos(at, classe);
-    const base = { lat, lon, ano, dens, densPixel: dens, eco, media, local, bioma: T.bioma, classePixel: classe, classe: nomeClasse(classe), versao: r.c.versao, attrs: at };
-    if (dens != null && window.MV) window.MV.aplicarPonto(base);
-    mostrarCamada(ano);
-    lerArea(base, r);
+    // janela 3 × 3
+    const nove = V.nove.map((p, i) => ({ ...p, v: f.anos.length ? valorEm(V.h[i], ano, f.fator) : undefined }));
+    const base = { lat: AREA.centroDe(px.ix, px.iy).lat, lon: AREA.centroDe(px.ix, px.iy).lon, ano: ano || null, fonteSlug: f.chave.replace(/-[a-z0-9]{6}$/, ""), dens, densPixel: dens, eco, media, local, bioma: T.bioma,
+      classePixel: classe, classe: nomeClasse(classe), versao: f.nome, fonteNome: f.nome, attrs: at };
+    const escreverValor = () => { $("pt-valor").innerHTML = base.dens != null
+      ? `<span class="pt-num">${F(base.dens)}</span> t C/ha${ano ? " em " + ano : ""} <span class="pt-fonte-nome">· ${esc(f.nome)}</span>` + (base.pelaCor ? ` <span class="aviso">pela cor do mapa (faixa)</span>` : "")
+      : `<span class="aviso">${f.anos.length ? "Sem valor de carbono" : "Lendo o valor no mapa"} neste ponto em ${esc(f.nome)}${ano ? " (" + ano + ")" : ""}.</span>`; };
+    // o valor exato do pixel aparece na hora; a área em volta (blocos) chega depois
+    escreverValor(); desenharJanela(nove, null, L, f);
+    if (E.tocando && f.anos.length) { const i = f.anos.indexOf(ano), prox = f.anos[(i + 1) % f.anos.length]; lerArea(f, prox, Math.max(1985, Math.min(2025, prox)), [], L).catch(() => null); } // adianta o próximo ano
+    const g = await lerArea(f, ano, anoCob, nove, L).catch(() => null);
+    if (meu !== pedidoN) return;
+    if (dens == null && g) { const q = px.ix - g.ix0, r = g.iyN - px.iy, k = q >= 0 && r >= 0 && q < g.nx && r < g.nz ? g.cmid[r * g.nx + q] : null; if (k != null) { base.dens = base.densPixel = k; base.pelaCor = true; } }
+    escreverValor();
+    desenharJanela(nove, g, L, f);
+    if (g) mostrarArea(g, base);
+    if (window.MV) {
+      const est = window.MV_ESTADO || {}, usarArea = g && est.area !== "pixel" && g.resumo.densMedia != null;
+      if (base.dens != null || usarArea) window.MV.aplicarPonto({ ...base, dens: usarArea ? g.resumo.densMedia : base.dens, deArea: !!usarArea, grade: g });
+    }
+    mostrarCamada();
   }
 
-  // ---------- atributos do pixel: fogo, idade da vegetação secundária, borda ----------
-  function atributos(r, cobH, ano) {
-    const queimas = (r.hfogo && r.hfogo.history || []).filter((h) => h.pixelValue === 1 && h.year <= ano).map((h) => h.year);
-    // idade da secundária: anos seguidos como vegetação nativa até `ano`, depois de algum uso humano
-    const H = cobH.filter((h) => h.year <= ano).sort((a, b) => a.year - b.year);
+  // ---------- atributos do pixel ----------
+  function atributos(D, ano) {
+    const queimas = (D.hfogo || []).filter((h) => h[1] === 1 && h[0] <= ano).map((h) => h[0]);
+    const H = (D.hcob || []).filter((h) => h[0] <= ano).sort((a, b) => a[0] - b[0]);
     let idade = null, primaria = false;
-    if (H.length && AREA.NATIVA.has(H[H.length - 1].pixelValue)) {
-      let i = H.length - 1; while (i > 0 && AREA.NATIVA.has(H[i - 1].pixelValue)) i--;
-      if (i > 0 && AREA.HUMANO.has(H[i - 1].pixelValue)) idade = ano - H[i].year + 1; else primaria = i === 0;
+    if (H.length && AREA.NATIVA.has(H[H.length - 1][1])) {
+      let i = H.length - 1; while (i > 0 && AREA.NATIVA.has(H[i - 1][1])) i--;
+      if (i > 0 && AREA.HUMANO.has(H[i - 1][1])) idade = ano - H[i][0] + 1; else primaria = i === 0;
     }
-    const hb = (r.hborda && r.hborda.history || []).filter((h) => h.rawPixelValue != null && h.year <= ano).sort((a, b) => a.year - b.year).pop();
-    return { queimas, ultimaQueima: queimas.length ? queimas[queimas.length - 1] : null, idade, primaria, bordaPixel: hb ? +hb.rawPixelValue : null, anoBorda: hb ? hb.year : null };
+    const hb = (D.hborda || []).filter((h) => h[2] != null && h[0] <= ano).sort((a, b) => a[0] - b[0]).pop();
+    return { queimas, ultimaQueima: queimas.length ? queimas[queimas.length - 1] : null, idade, primaria, bordaPixel: hb ? +hb[2] : null, anoBorda: hb ? hb[0] : null, ano };
   }
   function textoAtributos(a, classe) {
     const l = [];
-    if (a.queimas.length) l.push(`🔥 Queimou <b>${a.queimas.length} ${a.queimas.length > 1 ? "vezes" : "vez"}</b> desde 1985; a última em <b>${a.ultimaQueima}</b> (MapBiomas Fogo).`);
-    else l.push("🔥 Sem queima registrada neste pixel desde 1985 (MapBiomas Fogo).");
-    if (a.idade != null) l.push(`🌱 Vegetação secundária com <b>${a.idade} ${a.idade > 1 ? "anos" : "ano"}</b>: voltou a ser nativa depois de um uso humano.`);
-    else if (a.primaria) l.push("🌳 Vegetação nativa desde 1985, sem uso humano registrado.");
+    if (a.queimas.length) l.push(`🔥 Queimou <b>${a.queimas.length} ${a.queimas.length > 1 ? "vezes" : "vez"}</b> de 1985 a ${a.ano}; a última em <b>${a.ultimaQueima}</b> (MapBiomas Fogo).`);
+    else l.push(`🔥 Sem queima registrada neste pixel de 1985 a ${a.ano} (MapBiomas Fogo).`);
+    if (a.idade != null) l.push(`🌱 Vegetação secundária com <b>${a.idade} ${a.idade > 1 ? "anos" : "ano"}</b> em ${a.ano}: voltou a ser nativa depois de um uso humano.`);
+    else if (a.primaria) l.push(`🌳 Vegetação nativa de 1985 a ${a.ano}, sem uso humano registrado.`);
     if (a.bordaPixel != null) l.push(`↔️ A <b>${F(a.bordaPixel, 3)} m</b> da borda com uso humano em ${a.anoBorda} (MapBiomas Degradação).`);
     else if (AREA.LENHOSA.has(classe)) l.push("↔️ A mais de 1 km da borda, ou fora da camada de borda.");
     return l.map((t) => `<li>${t}</li>`).join("");
   }
 
-  // ---------- a área em volta ----------
-  const urlsCob = new Map();
-  async function urlCobertura(ano) {
-    const cob = await cobertura();
-    if (!urlsCob.has(ano)) urlsCob.set(ano, pedir(PUB + "/maps/map?" + qs({ tenantId: "mapbiomas", region: "brazil", subthemeKey: COB.subtema, legendKey: cob.legenda, pixelValue: cob.itens.map((i) => i.v), year: ano }), { prj: false }).then((x) => x.url).catch((e) => { urlsCob.delete(ano); throw e; }));
-    return urlsCob.get(ano);
-  }
-  async function urlCarbono(ano) {
-    const c = await camada();
-    if (!urlsCamada.has(ano)) urlsCamada.set(ano, (await pedir(PRJ + "/maps/map?" + qs({ subthemeKey: c.chave, legendKey: c.legenda, pixelValue: c.itens.map((i) => i.v), year: ano }))).url);
-    return urlsCamada.get(ano);
-  }
-  let pedidoArea = 0;
+  // ---------- área em volta ----------
   const cacheArea = new Map();
-  async function lerArea(base, r) {
-    const est = window.MV_ESTADO || {}, A = est.A || { lx: 100, wz: 100 }, areaKey = est.area || "ha";
-    const chave = [base.lat.toFixed(4), base.lon.toFixed(4), base.ano, A.lx, A.wz].join("|");
-    const meu = ++pedidoArea;
-    $("pt-area").innerHTML = `<p class="sub">Lendo a área em volta (${F(A.lx)} × ${F(A.wz)} m) nos mapas de cobertura e de carbono…</p>`;
-    try {
-      if (!cacheArea.has(chave)) cacheArea.set(chave, (async () => {
-        const [cob, c] = await Promise.all([cobertura(), camada()]);
-        const [urlCob, urlC] = await Promise.all([urlCobertura(Math.min(base.ano, 2025)), urlCarbono(base.ano).catch(() => null)]);
-        return AREA.ler({ lat: base.lat, lon: base.lon, lx: A.lx, wz: A.wz, urlCob, urlC, palCob: cob.itens, palC: c.itens });
-      })().catch((e) => { cacheArea.delete(chave); throw e; }));
-      const g = await cacheArea.get(chave);
-      if (meu !== pedidoArea) return;
-      const R = g.resumo, nomes = new Map((r.cob ? r.cob.itens : []).map((i) => [i.v, i]));
-      const comp = R.composicao.filter((x) => x.frac >= 0.005);
-      const cor = (v) => (nomes.get(v) || {}).cor || "#999", nome = (v) => (nomes.get(v) || {}).nome || "classe " + v;
-      const barra = comp.map((x) => `<i style="flex:${x.frac};background:${cor(x.v)}" title="${esc(nome(x.v))} ${F(x.frac * 100, 2)}%"></i>`).join("");
-      const lista = comp.slice(0, 6).map((x) => `<span><i class="sw" style="background:${cor(x.v)}"></i>${esc(nome(x.v))} ${F(x.frac * 100, 2)}%</span>`).join("");
-      const B = R.borda;
-      $("pt-area").innerHTML = `<p class="pt-area-tit">Na área em volta (${F(R.areaHa, 3)} ha)</p><div class="pt-comp">${barra}</div><div class="legend pt-comp-leg">${lista}</div>` +
-        (R.densMedia != null ? `<p class="sub">Carbono pelas faixas do mapa: <b>${F(R.densMedia)} t C/ha</b> em média, ${F(R.tC)} t C no total. O pixel clicado tem ${base.densPixel != null ? F(base.densPixel) : "—"} t C/ha.</p>` : "") +
-        (B ? (B.ate300 > 0 ? `<p class="sub">Borda: ${F(B.ate30 * 100, 2)}% da vegetação lenhosa está a até 30 m de uso humano, ${F(B.ate100 * 100, 2)}% a até 100 m e ${F(B.ate300 * 100, 2)}% a até 300 m.</p>` : `<p class="sub">Borda: nenhuma vegetação lenhosa da área está a menos de 300 m de uso humano.</p>`) : "");
-      if (window.MV) {
-        const usarArea = areaKey !== "pixel" && R.densMedia != null;
-        window.MV.aplicarPonto({ ...base, dens: usarArea ? R.densMedia : base.dens != null ? base.dens : R.densMedia, deArea: usarArea, grade: g });
-      }
-    } catch (e) {
-      if (meu !== pedidoArea) return;
-      $("pt-area").innerHTML = `<p class="sub">Não deu para ler a área em volta agora; a paisagem usa só o pixel clicado.</p>`;
+  async function lerArea(f, ano, anoCob, nove, L) {
+    const est = window.MV_ESTADO || {}, A = est.A || { lx: 100, wz: 100 }, px = E.px;
+    const k = [pxk(px.ix, px.iy), f.chave, ano, anoCob, A.lx, A.wz].join("|");
+    if (!cacheArea.has(k)) {
+      if (!E.tocando && nove.length) $("pt-area").innerHTML = `<p class="sub">Lendo a área em volta (${F(A.lx)} × ${F(A.wz)} m) nos mapas de cobertura e de carbono…</p>`;
+      cacheArea.set(k, (async () => {
+        const [cob, urlCob, urlC] = await Promise.all([cobertura(), urlCobertura(anoCob), urlCarbono(f, ano).catch(() => null)]);
+        const c = AREA.centroDe(px.ix, px.iy);
+        return AREA.ler({ lat: c.lat, lon: c.lon, lx: A.lx, wz: A.wz, urlCob, urlC, palCob: cob.itens, palC: L ? L.itens : [], fatorC: f.fator });
+      })().catch((e) => { cacheArea.delete(k); throw e; }));
     }
+    const g = await cacheArea.get(k);
+    const exatos = nove.filter((p) => p.v != null && p.v !== undefined);
+    return exatos.length ? AREA.aplicarExatos(g, exatos) : g;
   }
-  // trocar a área (pixel, campo, ha, km²) com um ponto ativo relê a vizinhança
-  let areaAnterior = null;
-  window.addEventListener("mv:estado", (e) => {
-    const d = e.detail, P = window.MV && window.MV.ponto();
-    const k = d.A ? d.A.lx + "x" + d.A.wz : "";
-    if (areaAnterior !== null && k !== areaAnterior && P && atualR) lerArea({ ...P, dens: P.densPixel }, atualR);
-    areaAnterior = k;
-  });
+  function mostrarArea(g, base) {
+    const R = g.resumo, D = E.dados, nomes = new Map((D.cob ? D.cob.itens : []).map((i) => [i.v, i]));
+    const comp = R.composicao.filter((x) => x.frac >= 0.005);
+    const cor = (v) => (nomes.get(v) || {}).cor || "#999", nome = (v) => (nomes.get(v) || {}).nome || "classe " + v;
+    const barra = comp.map((x) => `<i style="flex:${x.frac};background:${cor(x.v)}" title="${esc(nome(x.v))} ${F(x.frac * 100, 2)}%"></i>`).join("");
+    const lista = comp.slice(0, 6).map((x) => `<span><i class="sw" style="background:${cor(x.v)}"></i>${esc(nome(x.v))} ${F(x.frac * 100, 2)}%</span>`).join("");
+    const B = R.borda, nEx = g.exato.filter(Boolean).length;
+    $("pt-area").innerHTML = `<p class="pt-area-tit">Na área em volta: ${g.nx} × ${g.nz} pixels de 30 m (${F(R.areaHa, 3)} ha)</p><div class="pt-comp">${barra}</div><div class="pt-comp-leg">${lista}</div>` +
+      (R.densMedia != null ? `<p class="sub">Carbono: <b>${F(R.densMedia)} t C/ha</b> em média, ${F(R.tC)} t C no total. ${nEx ? `${nEx} ${nEx > 1 ? "pixels com valor exato" : "pixel com valor exato"}, os demais pelo meio da faixa de cor do mapa.` : "Todos pelo meio da faixa de cor do mapa: esta camada não tem consulta por pixel."}</p>` : "") +
+      (B ? (B.ate300 > 0 ? `<p class="sub">Borda: ${F(B.ate30 * 100, 2)}% da vegetação lenhosa está a até 30 m de uso humano, ${F(B.ate100 * 100, 2)}% a até 100 m e ${F(B.ate300 * 100, 2)}% a até 300 m.</p>` : `<p class="sub">Borda: nenhuma vegetação lenhosa da área está a menos de 300 m de uso humano.</p>`) : "");
+  }
 
-
-  function desenharSerie(serie, ano, c, escolher) {
+  // ---------- desenhos ----------
+  const corDe = (L, v) => { if (!L || v == null) return "var(--paper-2)"; const b = AREA.MEIO_FAIXA.findIndex((m, i) => i === AREA.MEIO_FAIXA.length - 1 || v < (m + AREA.MEIO_FAIXA[i + 1]) / 2); const it = L.itens.find((x) => x.v === b); return it ? it.cor : "#999"; };
+  function desenharJanela(nove, g, L, f) {
+    const s = 64, gap = 4, W = 3 * s + 2 * gap;
+    const viaCor = (p) => { if (!g) return null; const q = p.ix - g.ix0, r = g.iyN - p.iy; return q >= 0 && r >= 0 && q < g.nx && r < g.nz ? g.cmid[r * g.nx + q] : null; };
+    $("pt-janela").innerHTML = nove.map((p, i) => {
+      const x = (i % 3) * (s + gap), y = Math.floor(i / 3) * (s + gap), centro = i === 4;
+      const v = p.v !== undefined && p.v !== null ? p.v : viaCor(p), exato = p.v !== undefined && p.v !== null;
+      const claro = v == null || v < 30;
+      return `<g class="pt-casa${centro ? " centro" : ""}" data-i="${i}" tabindex="0" role="button" aria-label="${centro ? "Pixel clicado" : "Pixel vizinho"}: ${v != null ? F(v) + " t C/ha" : "carregando ou sem dado"}">` +
+        `<rect x="${x}" y="${y}" width="${s}" height="${s}" rx="6" fill="${corDe(L, v)}"/>` +
+        `<text x="${x + s / 2}" y="${y + s / 2 + 1}" text-anchor="middle" dominant-baseline="middle" class="pt-casa-v${claro ? " escuro" : ""}">${v != null ? F(v, 3) : p.v === undefined ? "…" : "—"}</text>` +
+        (exato ? "" : v != null ? `<text x="${x + s / 2}" y="${y + s - 8}" text-anchor="middle" class="pt-casa-n${claro ? " escuro" : ""}">faixa</text>` : "") + `</g>`;
+    }).join("");
+    $("pt-janela").setAttribute("viewBox", `-2 -2 ${W + 4} ${W + 4}`);
+    $("pt-janela").querySelectorAll(".pt-casa").forEach((el) => {
+      const i = +el.dataset.i; if (i === 4) return;
+      const ir = () => { const c = AREA.centroDe(nove[i].ix, nove[i].iy); executar(c.lat, c.lon); };
+      el.addEventListener("click", ir); el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ir(); } });
+    });
+    const vs = nove.map((p) => (p.v !== undefined && p.v !== null ? p.v : viaCor(p))).filter((v) => v != null);
+    $("pt-janela-nota").textContent = vs.length ? `Média dos ${vs.length} pixels: ${F(vs.reduce((a, b) => a + b, 0) / vs.length)} t C/ha (cerca de 0,7 ha). Toque num vizinho para ir até ele.` : "";
+  }
+  function desenharSerie(serie, ano, L, escolher) {
     const W = 560, H = 120, b = 22, n = serie.length || 1, bw = (W - 10) / n, mx = Math.max(1, ...serie.map((h) => h.v || 0));
-    const cor = (cls) => { const i = c.itens.find((x) => x.v === cls); return i ? i.cor : "#999"; };
     $("pt-serie").innerHTML = serie.map((h, i) => {
       const hh = h.v != null ? Math.max(2, ((H - b - 14) * h.v) / mx) : 0, x = 5 + i * bw;
       return `<g class="pt-barra${h.ano === ano ? " sel" : ""}" data-ano="${h.ano}" tabindex="0" role="button" aria-label="${h.ano}: ${h.v != null ? F(h.v) + " t C/ha" : "sem dado"}">` +
         `<rect x="${x + 2}" y="0" width="${bw - 4}" height="${H - b + 4}" class="pt-alvo"/>` +
-        `<rect x="${x + 3}" y="${H - b - hh}" width="${bw - 6}" height="${hh}" rx="2" fill="${cor(h.cls)}"/>` +
+        `<rect x="${x + 3}" y="${H - b - hh}" width="${bw - 6}" height="${hh}" rx="2" fill="${corDe(L, h.v)}"/>` +
         `<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle" class="pt-ano">${String(h.ano).slice(2)}</text>` +
         (h.ano === ano && h.v != null ? `<text x="${x + bw / 2}" y="${H - b - hh - 4}" text-anchor="middle" class="pt-rot">${F(h.v)}</text>` : "") + `</g>`;
     }).join("");
@@ -279,6 +408,22 @@
     });
   }
 
+  // ---------- pontos recentes (guardados no navegador) ----------
+  const REC = "carboncal:massa-volume:recentes";
+  function lembrarRecente(lat, lon) {
+    let l = []; try { l = JSON.parse(localStorage.getItem(REC) || "[]"); } catch (_) {}
+    l = [[+lat.toFixed(5), +lon.toFixed(5)], ...l.filter(([a, b]) => Math.abs(a - lat) > 1e-4 || Math.abs(b - lon) > 1e-4)].slice(0, 6);
+    try { localStorage.setItem(REC, JSON.stringify(l)); } catch (_) {}
+    desenharRecentes(l);
+  }
+  function desenharRecentes(l) {
+    if (!l) { try { l = JSON.parse(localStorage.getItem(REC) || "[]"); } catch (_) { l = []; } }
+    $("pt-recentes").hidden = !l.length;
+    $("pt-recentes-chips").innerHTML = l.map(([a, b]) => `<button type="button" class="chip" data-pt="${a},${b}">${F(a, 5)}, ${F(b, 5)}</button>`).join("");
+    $("pt-recentes-chips").querySelectorAll("[data-pt]").forEach(ligarAtalho);
+  }
+  function ligarAtalho(btn) { btn.addEventListener("click", () => { const [lat, lon] = btn.dataset.pt.split(",").map(Number); map.setView([lat, lon], 15); inspecionar(lat, lon); }); }
+
   // ---------- entradas ----------
   map.on("click", (e) => inspecionar(e.latlng.lat, e.latlng.lng));
   $("pt-form").addEventListener("submit", (e) => {
@@ -287,21 +432,33 @@
     if (!m) { $("pt-status").textContent = "Escreva latitude e longitude, por exemplo: -15.6, -47.7"; return; }
     const lat = +m[1].replace(",", "."), lon = +m[2].replace(",", ".");
     if (Math.abs(lat) > 90 || Math.abs(lon) > 180) { $("pt-status").textContent = "Coordenada fora do intervalo."; return; }
-    map.setView([lat, lon], Math.max(map.getZoom(), 12)); inspecionar(lat, lon);
+    map.setView([lat, lon], Math.max(map.getZoom(), 15)); inspecionar(lat, lon);
   });
   $("pt-gps").addEventListener("click", () => {
     if (!navigator.geolocation) { $("pt-status").textContent = "Este navegador não informa a localização."; return; }
     $("pt-status").textContent = "Pedindo sua localização ao navegador…";
-    navigator.geolocation.getCurrentPosition((p) => { map.setView([p.coords.latitude, p.coords.longitude], 14); inspecionar(p.coords.latitude, p.coords.longitude); },
+    navigator.geolocation.getCurrentPosition((p) => { map.setView([p.coords.latitude, p.coords.longitude], 15); inspecionar(p.coords.latitude, p.coords.longitude); },
       () => { $("pt-status").textContent = "Localização não autorizada. Clique no mapa ou escreva a coordenada."; }, { timeout: 15000 });
   });
-  document.querySelectorAll("[data-pt]").forEach((b) => b.addEventListener("click", () => {
-    const [lat, lon] = b.dataset.pt.split(",").map(Number); map.setView([lat, lon], 13); inspecionar(lat, lon);
-  }));
+  document.querySelectorAll(".pt-atalhos [data-pt]").forEach(ligarAtalho);
   window.addEventListener("mb:tema", () => map.invalidateSize());
+  // trocar a área (pixel, campo, ha, km²) com um ponto ativo relê a vizinhança
+  let areaAnterior = null;
+  window.addEventListener("mv:estado", (e) => {
+    const k = e.detail.A ? e.detail.A.lx + "x" + e.detail.A.wz : "";
+    if (areaAnterior !== null && k !== areaAnterior && E.px && E.dados) atualizar(false);
+    areaAnterior = k;
+  });
 
-  // ponto vindo da URL (?lat=…&lon=…&ano=…)
-  const ini = window.MV_INICIO || {}, la = ini.lat, lo = ini.lon;
-  if (Number.isFinite(la) && Number.isFinite(lo)) { map.setView([la, lo], 13); executar(la, lo, ini.ano); }
-  mostrarCamada();
+  // ---------- início ----------
+  desenharRecentes();
+  fontes().then((fs) => {
+    E.fontes = fs; E.fonte = fs.find((f) => f.grupo === "integrado") || fs[0];
+    const ini = window.MV_INICIO || {};
+    if (ini.fonte) E.fonte = fs.find((f) => f.chave.includes(ini.fonte)) || E.fonte;
+    montarFontes();
+    if (ini.ano && E.fonte.anos.includes(ini.ano)) E.ano = ini.ano;
+    montarAnos(); mostrarCamada();
+    if (Number.isFinite(ini.lat) && Number.isFinite(ini.lon)) { map.setView([ini.lat, ini.lon], 15); executar(ini.lat, ini.lon); }
+  }).catch(() => { $("pt-status").textContent = "A lista de camadas da plataforma não carregou. Recarregue a página em instantes."; });
 })();

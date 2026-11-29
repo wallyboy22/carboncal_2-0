@@ -144,6 +144,21 @@ input[type="range"] { flex:1; min-width:0; width:100%; accent-color:var(--accent
 .pt-barra.sel .pt-ano { fill:var(--ink); font-weight:700; }
 .pt-rot { font:600 11px var(--mono); fill:var(--ink); }
 .pt-saltos { margin:4px 0 0; }
+.pt-tempo { display:flex; align-items:center; gap:10px; }
+.pt-ano-out { font:700 1.3rem/1 var(--ppt); min-width:3.2ch; font-variant-numeric:tabular-nums; }
+.pt-ano-esc { padding:0 3.5em 0 6.2em; }
+.pt-fonte-nome { font-size:.85rem; color:var(--muted); }
+.pt-dupla { display:grid; gap:14px; grid-template-columns:minmax(150px,200px) minmax(0,1fr); align-items:start; margin-top:8px; }
+@media (max-width:520px) { .pt-dupla { grid-template-columns:minmax(0,1fr); } .pt-janela { max-width:220px; } }
+.pt-janela { width:100%; height:auto; display:block; }
+.pt-casa { cursor:pointer; outline:none; }
+.pt-casa.centro { cursor:default; }
+.pt-casa.centro rect { stroke:var(--ink); stroke-width:3; }
+.pt-casa:hover rect, .pt-casa:focus-visible rect { stroke:var(--accent); stroke-width:3; }
+.pt-casa-v { font:700 15px var(--mono); fill:#fff; }
+.pt-casa-n { font:500 9px var(--mono); fill:rgba(255,255,255,.85); }
+.pt-casa-v.escuro, .pt-casa-n.escuro { fill:#2a2119; }
+#pt-recentes-chips { display:inline-flex; }
 .pt-attrs { list-style:none; margin:4px 0 0; padding:0; font-size:.85rem; color:var(--ink-2); }
 .pt-attrs li { margin:3px 0; }
 .pt-area-tit { margin:10px 0 4px; font-weight:700; font-size:.9rem; }

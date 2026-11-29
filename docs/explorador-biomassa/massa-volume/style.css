@@ -162,16 +162,22 @@ input[type="range"] { flex:1; min-width:0; width:100%; accent-color:var(--accent
 .pt-ano-out { font:700 1.3rem/1 var(--ppt); min-width:3.2ch; font-variant-numeric:tabular-nums; }
 .pt-ano-esc { padding:0 3.5em 0 6.2em; }
 .pt-fonte-nome { font-size:.85rem; color:var(--muted); }
-.pt-dupla { display:grid; gap:14px; grid-template-columns:minmax(150px,200px) minmax(0,1fr); align-items:start; margin-top:8px; }
-@media (max-width:520px) { .pt-dupla { grid-template-columns:minmax(0,1fr); } .pt-janela { max-width:220px; } }
+.pt-dupla { display:grid; gap:14px; grid-template-columns:minmax(200px,270px) minmax(0,1fr); align-items:start; margin-top:8px; }
+@media (max-width:620px) { .pt-dupla { grid-template-columns:minmax(0,1fr); } .pt-janela { max-width:300px; } }
 .pt-janela { width:100%; height:auto; display:block; }
 .pt-casa { cursor:pointer; outline:none; }
 .pt-casa.centro { cursor:default; }
 .pt-casa.centro rect { stroke:var(--ink); stroke-width:3; }
 .pt-casa:hover rect, .pt-casa:focus-visible rect { stroke:var(--accent); stroke-width:3; }
-.pt-casa-v { font:700 15px var(--mono); fill:#fff; }
-.pt-casa-n { font:500 9px var(--mono); fill:rgba(255,255,255,.85); }
-.pt-casa-v.escuro, .pt-casa-n.escuro { fill:#2a2119; }
+.pt-casa-v { font:700 16px var(--mono); fill:#fff; letter-spacing:-.02em; }
+.pt-casa-un { font:600 7.5px var(--body); letter-spacing:0; opacity:.85; }
+.pt-casa-num { font:700 10.5px var(--mono); fill:rgba(255,255,255,.95); }
+.pt-casa-sg { font-family:var(--body); font-weight:700; font-size:12px; }
+.pt-casa-n { font:600 9px var(--body); fill:rgba(255,255,255,.9); }
+.pt-flag { opacity:.8; font-size:12px; } .pt-flag.forte { opacity:1; font-weight:800; font-size:13px; }
+.pt-flag2 { font-size:15px; font-weight:800; }
+.pt-casa-v.escuro, .pt-casa-n.escuro, .pt-casa-num.escuro { fill:#2a2119; }
+#pt-janela-nota { font-size:.76rem; }
 #pt-recentes-chips { display:inline-flex; }
 .pt-attrs { list-style:none; margin:4px 0 0; padding:0; font-size:.85rem; color:var(--ink-2); }
 .pt-attrs li { margin:3px 0; }

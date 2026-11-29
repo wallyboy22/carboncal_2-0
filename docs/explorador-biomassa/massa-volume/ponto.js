@@ -149,6 +149,15 @@
     return "vazio";
   }
 
+  // ---------- símbolos das classes da Col. 11 (como na tabela periódica: número + sigla) ----------
+  const SIMB = { 3: ["Fl", "Floresta"], 4: ["Sv", "Savana"], 5: ["Mg", "Mangue"], 6: ["Fa", "Fl. alagável"], 49: ["Ra", "Restinga arb."],
+    11: ["Al", "Campo alagado"], 12: ["Ca", "Campo"], 32: ["Ap", "Apicum"], 29: ["Af", "Afloramento"], 50: ["Rh", "Restinga herb."],
+    13: ["Nf", "Outra não flor."], 77: ["Ha", "Herb.-arbust."], 84: ["Ms", "Marisma"], 7: ["Sa", "Sav. alagada"],
+    15: ["Ps", "Pastagem"], 9: ["Si", "Silvicultura"], 21: ["Mo", "Mosaico"], 39: ["Sj", "Soja"], 20: ["Cn", "Cana"], 40: ["Ar", "Arroz"],
+    62: ["Ad", "Algodão"], 41: ["Lt", "Lav. temporária"], 46: ["Cf", "Café"], 47: ["Ct", "Citrus"], 35: ["Dd", "Dendê"], 48: ["Lp", "Lav. perene"],
+    24: ["Ur", "Urbano"], 30: ["Mn", "Mineração"], 25: ["Nv", "Não vegetada"], 23: ["Pr", "Praia"], 33: ["Ag", "Água"], 31: ["Aq", "Aquicultura"], 75: ["Fv", "Fotovoltaica"] };
+  const simbolo = (c) => SIMB[c] || [c != null ? "?" : "–", c != null ? "classe " + c : "sem dado"];
+
   // ---------- estado ----------
   const E = { fonte: null, fontes: [], ano: null, px: null, dados: null, tocando: false, laco: null };
 
@@ -249,6 +258,14 @@
       }
       // série do pixel central e dos 8 vizinhos na fonte atual (guardadas por fonte)
       const D = E.dados;
+      if (!D.fogoViz) {
+        D.fogoViz = new Map();
+        const nove9 = []; for (let dy = 1; dy >= -1; dy--) for (let dx = -1; dx <= 1; dx++) nove9.push({ ix: px.ix + dx, iy: px.iy + dy });
+        emLotes(nove9, 4, (p) => histPublico(FOGO, FOGO.valores, FOGO.legenda, p.ix, p.iy)).then((hs) => {
+          nove9.forEach((p, i) => D.fogoViz.set(pxk(p.ix, p.iy), hs[i] || []));
+          if (E.dados === D && D.viz.has(E.fonte.chave)) mostrar(pedidoN);
+        });
+      }
       if (!D.viz.has(f.chave)) {
         const nove = []; for (let dy = 1; dy >= -1; dy--) for (let dx = -1; dx <= 1; dx++) nove.push({ ix: px.ix + dx, iy: px.iy + dy });
         const centro = await histCarbono(f, px.ix, px.iy).catch(() => null);
@@ -302,13 +319,14 @@
       ? `<span class="pt-num">${F(base.dens)}</span> t C/ha${ano ? " em " + ano : ""} <span class="pt-fonte-nome">· ${esc(f.nome)}</span>` + (base.pelaCor ? ` <span class="aviso">pela cor do mapa (faixa)</span>` : "")
       : `<span class="aviso">${f.anos.length ? "Sem valor de carbono" : "Lendo o valor no mapa"} neste ponto em ${esc(f.nome)}${ano ? " (" + ano + ")" : ""}.</span>`; };
     // o valor exato do pixel aparece na hora; a área em volta (blocos) chega depois
-    escreverValor(); desenharJanela(nove, null, L, f);
+    const ctxJ = { ano: anoCob, classeC: classe, at, D };
+    escreverValor(); desenharJanela(nove, null, L, f, ctxJ);
     if (E.tocando && f.anos.length) { const i = f.anos.indexOf(ano), prox = f.anos[(i + 1) % f.anos.length]; lerArea(f, prox, Math.max(1985, Math.min(2025, prox)), [], L).catch(() => null); } // adianta o próximo ano
     const g = await lerArea(f, ano, anoCob, nove, L).catch(() => null);
     if (meu !== pedidoN) return;
     if (dens == null && g) { const q = px.ix - g.ix0, r = g.iyN - px.iy, k = q >= 0 && r >= 0 && q < g.nx && r < g.nz ? g.cmid[r * g.nx + q] : null; if (k != null) { base.dens = base.densPixel = k; base.pelaCor = true; } }
     escreverValor();
-    desenharJanela(nove, g, L, f);
+    desenharJanela(nove, g, L, f, ctxJ);
     if (g) mostrarArea(g, base);
     if (window.MV) {
       const est = window.MV_ESTADO || {}, usarArea = g && est.area !== "pixel" && g.resumo.densMedia != null;
@@ -371,17 +389,39 @@
 
   // ---------- desenhos ----------
   const corDe = (L, v) => { if (!L || v == null) return "var(--paper-2)"; const b = AREA.MEIO_FAIXA.findIndex((m, i) => i === AREA.MEIO_FAIXA.length - 1 || v < (m + AREA.MEIO_FAIXA[i + 1]) / 2); const it = L.itens.find((x) => x.v === b); return it ? it.cor : "#999"; };
-  function desenharJanela(nove, g, L, f) {
-    const s = 64, gap = 4, W = 3 * s + 2 * gap;
-    const viaCor = (p) => { if (!g) return null; const q = p.ix - g.ix0, r = g.iyN - p.iy; return q >= 0 && r >= 0 && q < g.nx && r < g.nz ? g.cmid[r * g.nx + q] : null; };
+  // cada casa é um "elemento": número e sigla da classe no canto, bandeiras de fogo, borda e idade,
+  // o carbono no meio, o nome curto embaixo e uma faixa com a cor oficial da classe
+  function desenharJanela(nove, g, L, f, ctx) {
+    const s = 84, gap = 5, W = 3 * s + 2 * gap, D = ctx.D, ano = ctx.ano;
+    const naGrade = (p, arr) => { if (!g) return null; const q = p.ix - g.ix0, r = g.iyN - p.iy; return q >= 0 && r >= 0 && q < g.nx && r < g.nz ? arr[r * g.nx + q] : null; };
+    const corCob = (c) => { const it = D.cob && D.cob.itens.find((x) => x.v === c); return it ? it.cor : "#999"; };
+    const legiveis = [];
     $("pt-janela").innerHTML = nove.map((p, i) => {
       const x = (i % 3) * (s + gap), y = Math.floor(i / 3) * (s + gap), centro = i === 4;
-      const v = p.v !== undefined && p.v !== null ? p.v : viaCor(p), exato = p.v !== undefined && p.v !== null;
-      const claro = v == null || v < 30;
-      return `<g class="pt-casa${centro ? " centro" : ""}" data-i="${i}" tabindex="0" role="button" aria-label="${centro ? "Pixel clicado" : "Pixel vizinho"}: ${v != null ? F(v) + " t C/ha" : "carregando ou sem dado"}">` +
-        `<rect x="${x}" y="${y}" width="${s}" height="${s}" rx="6" fill="${corDe(L, v)}"/>` +
-        `<text x="${x + s / 2}" y="${y + s / 2 + 1}" text-anchor="middle" dominant-baseline="middle" class="pt-casa-v${claro ? " escuro" : ""}">${v != null ? F(v, 3) : p.v === undefined ? "…" : "—"}</text>` +
-        (exato ? "" : v != null ? `<text x="${x + s / 2}" y="${y + s - 8}" text-anchor="middle" class="pt-casa-n${claro ? " escuro" : ""}">faixa</text>` : "") + `</g>`;
+      const exato = p.v !== undefined && p.v !== null, v = exato ? p.v : g ? naGrade(p, g.cmid) : null;
+      const cls = centro ? ctx.classeC : g ? naGrade(p, g.cls) : null, [sg, nm] = simbolo(cls);
+      const fogo = (D.fogoViz && D.fogoViz.get(pxk(p.ix, p.iy))) || null;
+      const queimas = fogo ? fogo.filter((h) => h[1] === 1 && h[0] <= ano).map((h) => h[0]) : [];
+      const ult = queimas.length ? queimas[queimas.length - 1] : null, recente = ult != null && ano - ult <= 1;
+      const borda = centro ? ctx.at && ctx.at.bordaPixel != null && ctx.at.bordaPixel <= 30 : g && AREA.LENHOSA.has(cls) && naGrade(p, g.borda) <= g.cel * 1.5;
+      const idade = centro && ctx.at ? ctx.at.idade : null;
+      const escuro = v == null || v < 30, tc = escuro ? "escuro" : "";
+      const flags = [];
+      if (ult != null) flags.push(`<tspan class="pt-flag${recente ? " forte" : ""}">🔥${String(ult).slice(2)}</tspan>`);
+      const linha2 = [];
+      if (borda) linha2.push("↔");
+      if (idade != null) linha2.push("🌱" + idade);
+      const desc = [`${cls != null ? cls + " " + sg + " · " + nm : "classe sem dado"}`, v != null ? F(v) + " t C/ha" + (exato ? "" : " (faixa do mapa)") : "carbono sem dado",
+        ult != null ? `última queima em ${ult} (${queimas.length} desde 1985)` : fogo ? "sem queima desde 1985" : "", borda ? "na borda com uso humano" : "", idade != null ? `vegetação secundária com ${idade} anos` : ""].filter(Boolean).join("; ");
+      legiveis.push(desc);
+      return `<g class="pt-casa${centro ? " centro" : ""}" data-i="${i}" tabindex="0" role="button" aria-label="${centro ? "Pixel clicado" : "Pixel vizinho"}: ${esc(desc)}"><title>${esc(desc)}</title>` +
+        `<rect x="${x}" y="${y}" width="${s}" height="${s}" rx="7" fill="${corDe(L, v)}" class="pt-casa-fundo"/>` +
+        `<path d="M${x} ${y + s - 9}h${s}v2a7 7 0 0 1 -7 7h-${s - 14}a7 7 0 0 1 -7 -7z" fill="${cls != null ? corCob(cls) : "transparent"}"/>` +
+        `<text x="${x + 6}" y="${y + 14}" class="pt-casa-num ${tc}">${cls != null ? cls : "–"} <tspan class="pt-casa-sg">${sg}</tspan></text>` +
+        (flags.length ? `<text x="${x + s - 5}" y="${y + 14}" text-anchor="end" class="pt-casa-num ${tc}">${flags.join("")}</text>` : "") +
+        (linha2.length ? `<text x="${x + s - 5}" y="${y + 30}" text-anchor="end" class="pt-casa-num pt-flag2 ${tc}">${linha2.join(" ")}</text>` : "") +
+        `<text x="${x + s / 2}" y="${y + s / 2 + 6}" text-anchor="middle" class="pt-casa-v ${tc}">${v != null ? (exato ? "" : "≈") + F(v, 3) + '<tspan class="pt-casa-un" dx="2">tC/ha</tspan>' : p.v === undefined ? "…" : "—"}</text>` +
+        `<text x="${x + s / 2}" y="${y + s - 15}" text-anchor="middle" class="pt-casa-n ${tc}">${esc(nm)}</text></g>`;
     }).join("");
     $("pt-janela").setAttribute("viewBox", `-2 -2 ${W + 4} ${W + 4}`);
     $("pt-janela").querySelectorAll(".pt-casa").forEach((el) => {
@@ -389,8 +429,9 @@
       const ir = () => { const c = AREA.centroDe(nove[i].ix, nove[i].iy); executar(c.lat, c.lon); };
       el.addEventListener("click", ir); el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ir(); } });
     });
-    const vs = nove.map((p) => (p.v !== undefined && p.v !== null ? p.v : viaCor(p))).filter((v) => v != null);
-    $("pt-janela-nota").textContent = vs.length ? `Média dos ${vs.length} pixels: ${F(vs.reduce((a, b) => a + b, 0) / vs.length)} t C/ha (cerca de 0,7 ha). Toque num vizinho para ir até ele.` : "";
+    const vs = nove.map((p) => (p.v !== undefined && p.v !== null ? p.v : g ? naGrade(p, g.cmid) : null)).filter((v) => v != null);
+    $("pt-janela-nota").innerHTML = (vs.length ? `Média dos ${vs.length} pixels: <b>${F(vs.reduce((a, b) => a + b, 0) / vs.length)} t C/ha</b> (cerca de 0,7 ha). ` : "") +
+      `Canto: número e sigla da classe da Col. 11 em ${ano}; faixa de baixo: cor da classe. 🔥 ano da última queima (forte se foi no ano ou no anterior), ↔ borda com uso humano, 🌱 idade da vegetação secundária; ≈ valor pela faixa do mapa. Toque num vizinho para ir até ele.`;
   }
   function desenharSerie(serie, ano, L, escolher) {
     const W = 560, H = 120, b = 22, n = serie.length || 1, bw = (W - 10) / n, mx = Math.max(1, ...serie.map((h) => h.v || 0));

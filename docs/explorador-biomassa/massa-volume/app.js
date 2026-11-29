@@ -191,7 +191,7 @@ function iniciar(doc, win) {
       (v) => {
         S.lugar = v; S.ponto = null; S.dens = densLugar(lugarAtual()); render();
         const l = lugarAtual();
-        if (l && l.pt && win.PT) { win.PT.ir(l.pt[0], l.pt[1]); const c = doc.getElementById("cartao-ponto"); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }
+        if (l && l.pt && win.PT) { win.PT.ir(l.pt[0], l.pt[1]); irSecao("ponto"); }
       });
     chips("areas", Object.entries(AREAS).map(([k, a]) => [k, esc(a.nome), a.rot]), S.area, (v) => { S.area = v; render(); });
     chips("objetos", Object.entries(OBJETOS).map(([k, o]) => [k, `${o.icone} ${esc(o.um)}`, o.nota]), S.obj, (v) => { S.obj = v; render(); });
@@ -387,7 +387,7 @@ function iniciar(doc, win) {
   $("des-novo").addEventListener("click", novoDesafio);
   $("des-ver").addEventListener("click", () => {
     const d = desafio.atual; S.lugar = d.lug.id; S.dens = densLugar(d.lug); S.area = "ha"; S.obj = d.ob; render();
-    $("resultado").scrollIntoView({ behavior: "smooth", block: "start" });
+    irSecao("ponto");
   });
 
   // ---------- Brasil inteiro (só com o integrado a 30 m) ----------
@@ -399,6 +399,24 @@ function iniciar(doc, win) {
       `<div class="card kpi"><div class="label">Se virasse CO₂</div><div class="value">${num(co2)}<small>bilhões de t CO₂</small></div><div class="tnote">≈ ${num(co2 / 37.4, 2)} anos das emissões fósseis do mundo (37,4 bilhões de t CO₂ em 2024)</div></div>` +
       `<div class="card kpi"><div class="label">Comparado com todas as pessoas do planeta</div><div class="value">${num(pg / 0.06)}<small>vezes</small></div><div class="tnote">o carbono de toda a humanidade é cerca de 0,06 bilhão de t C</div></div></div>`;
   }
+
+  // ---------- seções (abas do topo) e abas pequenas do ponto ----------
+  // uma seção por vez: a pessoa só rola quando escolhe outra seção; a escolhida fica no endereço (#comparacoes…)
+  function irSecao(id, rolar = true) {
+    const ok = doc.querySelector(`[data-secao-corpo="${id}"]`) ? id : "ponto";
+    doc.querySelectorAll("[data-secao]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.secao === ok)));
+    doc.querySelectorAll("[data-secao-corpo]").forEach((c) => { c.hidden = c.dataset.secaoCorpo !== ok; });
+    try { const u = new URL(win.location.href); u.hash = ok === "ponto" ? "" : ok; win.history.replaceState(null, "", u); } catch (_) {}
+    win.dispatchEvent(new win.Event("resize")); // o mapa e a cena 3D se reajustam ao voltar a aparecer
+    if (rolar) { const n = doc.querySelector(".secoes"); if (n && n.getBoundingClientRect().top < 0) n.scrollIntoView({ block: "start" }); }
+  }
+  doc.querySelectorAll("[data-secao]").forEach((b) => b.addEventListener("click", () => irSecao(b.dataset.secao)));
+  if (win.location.hash) irSecao(win.location.hash.slice(1), false);
+  doc.querySelectorAll("[data-aba]").forEach((b) => b.addEventListener("click", () => {
+    const lista = b.closest("[role=tablist]"), pai = lista.parentElement;
+    lista.querySelectorAll("[data-aba]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+    pai.querySelectorAll(":scope > [data-aba-corpo]").forEach((c) => { c.hidden = c.dataset.abaCorpo !== b.dataset.aba; });
+  }));
 
   // ---------- ponte com a inspeção do ponto (ponto.js) ----------
   // classe da Col. 11 → série do dados.json que o integrado usa nela (para a média de reserva)

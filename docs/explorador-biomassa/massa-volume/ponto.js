@@ -492,7 +492,7 @@
   const REC = "carboncal:massa-volume:recentes";
   function lembrarRecente(lat, lon) {
     let l = []; try { l = JSON.parse(localStorage.getItem(REC) || "[]"); } catch (_) {}
-    l = [[+lat.toFixed(5), +lon.toFixed(5)], ...l.filter(([a, b]) => Math.abs(a - lat) > 1e-4 || Math.abs(b - lon) > 1e-4)].slice(0, 6);
+    l = [[+lat.toFixed(5), +lon.toFixed(5)], ...l.filter(([a, b]) => Math.abs(a - lat) > 1e-4 || Math.abs(b - lon) > 1e-4)].slice(0, 4);
     try { localStorage.setItem(REC, JSON.stringify(l)); } catch (_) {}
     desenharRecentes(l);
   }

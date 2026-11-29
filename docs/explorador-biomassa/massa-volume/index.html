@@ -2,106 +2,137 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Massa e volume · Explorador do carbono na biomassa</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Mono:wght@500;600&family=Josefin+Sans:wght@300;600&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
   <script defer src="app.js"></script>
+  <script type="module" src="paisagem.js"></script>
 </head>
 <body>
 <div id="mb-topo"></div>
-<script src="../topo.js" data-pagina="massa-volume" data-tema="nao"></script>
-  <main class="wrap layout">
-    <aside class="painel" aria-label="Entradas da simulação">
-      <div><span class="eyebrow">Experiência</span><div class="seg" role="group" aria-label="Modo de apresentação">
-        <button type="button" data-mode="padrao" aria-pressed="true">Padrão</button>
-        <button type="button" data-mode="cientifico" aria-pressed="false">Científico</button>
-      </div><p class="hint">Os modos compartilham as mesmas entradas e os mesmos cálculos.</p></div>
-      <div><span class="eyebrow">Origem dos valores</span><p class="hint" id="transferencia-estado" role="status">Entrada manual. Aguardando verificação de snapshot da sessão.</p></div>
-      <button type="button" class="btn exemplo" id="exemplo">Usar exemplo ilustrativo</button>
-      <p class="hint">Opcional: 47 t C/ha em 1 ha. Valores fictícios, não dados do explorador. As hipóteses atuais de carbono e volume permanecem ativas; confira-as no resumo.</p>
-      <form id="form" novalidate>
-        <label for="origem">Como informar o carbono</label>
-        <select id="origem"><option value="massa">Massa total de carbono</option><option value="densidade">Densidade de carbono e área</option></select>
-        <div id="entrada-massa">
-        <label for="carbono">Massa de carbono <span>t C</span></label>
-        <input id="carbono" inputmode="decimal" type="text" placeholder="Ex.: informe um valor" aria-describedby="carbono-ajuda carbono-erro">
-        <p class="hint" id="carbono-ajuda">Informe uma massa total, não uma densidade em t C/ha.</p><p class="error" id="carbono-erro"></p>
-        </div>
-        <div id="entrada-densidade" hidden>
-          <p class="hint">A multiplicação só é aplicada nesta opção, usando a área declarada abaixo. Use uma área coerente com a densidade e seu denominador.</p>
-          <label for="densidade-carbono">Densidade de carbono <span>t C/ha</span></label>
-          <input id="densidade-carbono" inputmode="decimal" type="text" placeholder="Informe a densidade" aria-describedby="dc-erro"><p class="error" id="dc-erro"></p>
-          <label for="area">Área declarada <span>ha</span></label>
-          <input id="area" inputmode="decimal" type="text" placeholder="Informe a área" aria-describedby="area-erro"><p class="error" id="area-erro"></p>
-        </div>
-        <label for="fracao-carbono">Fração de carbono na biomassa seca <span>%</span></label>
-        <input id="fracao-carbono" inputmode="decimal" type="text" value="47" placeholder="Informe a hipótese" aria-describedby="fc-ajuda fc-erro">
-        <p class="hint" id="fc-ajuda">Hipótese inicial: 47% (IPCC 2006, conforme conversão usada no explorador). Pode ser alterada; avalie sua pertinência ao compartimento.</p><p class="error" id="fc-erro"></p>
-        <fieldset id="opcoes-volume" hidden><legend>Hipótese para volume <span>opcional · Científico</span></legend>
-          <p class="hint">Preencha os três campos para estimar o volume de um material específico.</p>
-          <label for="material">Material considerado</label>
-          <input id="material" type="text" placeholder="Ex.: material definido por você" aria-describedby="material-erro"><p class="error" id="material-erro"></p>
-          <label for="fracao-material">Fração da biomassa seca correspondente <span>%</span></label>
-          <input id="fracao-material" inputmode="decimal" type="text" placeholder="Informe a hipótese" aria-describedby="fm-erro"><p class="error" id="fm-erro"></p>
-          <label for="densidade">Densidade do material <span>t de matéria seca/m³</span></label>
-          <input id="densidade" inputmode="decimal" type="text" placeholder="Informe a hipótese" aria-describedby="densidade-ajuda densidade-erro">
-          <p class="hint" id="densidade-ajuda">Massa seca por volume, coerente com o material e o estado definidos.</p><p class="error" id="densidade-erro"></p>
-        </fieldset>
-      </form>
-      <a class="btn ir-resultados" href="#resultados">Ver resultados ↓</a>
-    </aside>
-    <div class="conteudo">
-      <p class="eyebrow">Da massa à hipótese</p>
-      <h2>O que o carbono representa?</h2>
-      <p class="intro">Parta de uma massa de carbono e explore a biomassa seca correspondente. Um volume só é calculado sob uma hipótese explícita para parte dessa biomassa.</p>
-      <div class="kpis" id="resultados" aria-live="polite" aria-atomic="true">
-        <section class="card tile"><h3>Massa de carbono</h3><p class="value" id="resultado-carbono">—</p><p class="hint" id="origem-nota">Massa total · entrada manual</p></section>
-        <section class="card tile"><h3>Biomassa seca estimada</h3><p class="value" id="resultado-biomassa">—</p><p class="hint">Depende da fração de carbono informada</p></section>
-        <section class="card tile"><h3>Volume hipotético</h3><p class="value" id="resultado-volume">—</p><p class="hint" id="volume-nota">Aguardando hipótese de material, fração e densidade.</p></section>
-      </div>
-      <section class="card bloco" aria-labelledby="suposicoes-titulo"><h3 id="suposicoes-titulo">Suposições desta leitura</h3>
-        <p id="resumo-origem"></p><p id="resumo-fracao"></p><p id="resumo-volume"></p>
-        <p class="hint">Os parâmetros de volume são ajustados no modo Científico; continuam ativos ao retornar ao Padrão.</p>
-      </section>
-      <div class="note"><strong>Antes de interpretar:</strong> biomassa acima do solo pode incluir folhas, galhos e outros componentes. Ela não é toda madeira. O volume estimado não é volume comercial, estoque de madeira nem autorização de uso.</div>
-      <section class="card bloco" aria-labelledby="visual-titulo"><h3 id="visual-titulo">Veja as proporções</h3>
-        <p>Esquemas de massa e volume usam escalas separadas; não compare o comprimento entre os dois.</p>
-        <div class="visual"><h4>Composição da massa seca</h4>
-          <p class="hint" id="massa-escala">Aguardando massa de carbono e fração de carbono válidas.</p>
-          <div class="mass-bar" aria-hidden="true"><div id="massa-carbono-bar"></div><div id="massa-resto-bar"></div></div>
-          <p id="massa-descricao">Sem dados suficientes para representar a composição.</p>
-          <p class="hint">A faixa verde representa a participação da massa de carbono na biomassa seca, não um bloco físico de carbono puro. O restante é a diferença de massa, não uma identificação de materiais.</p>
-        </div>
-        <div class="visual"><h4>Quanto pesa a biomassa seca?</h4>
-          <p class="hint" id="peso-escala">Aguardando biomassa seca válida.</p>
-          <div class="bar-row"><span>Biomassa seca</span><div class="track" aria-hidden="true"><div id="peso-bar"></div></div></div>
-          <div class="bar-row"><span>Referência: 1 t</span><div class="track" aria-hidden="true"><div id="peso-referencia-bar"></div></div></div>
-          <p id="peso-descricao">Sem dados suficientes para comparar massas.</p>
-          <p class="hint">Referência fixa de massa, não um objeto ou equivalência ecológica. Escala independente da composição e do volume.</p>
-        </div>
-        <div class="visual"><h4>Volume do material hipotético</h4>
-          <p class="hint" id="volume-escala">Aguardando hipótese completa de volume.</p>
-          <div class="bar-row"><span>Material hipotético</span><div class="track" aria-hidden="true"><div id="volume-bar"></div></div></div>
-          <div class="bar-row"><span>Referência: 1 m³</span><div class="track" aria-hidden="true"><div id="referencia-bar"></div></div></div>
-          <p id="volume-descricao">Sem dados suficientes para comparar volumes.</p>
-          <p class="hint">A referência é uma unidade de volume, não um objeto real. O volume calculado não representa necessariamente o volume total do estoque de biomassa; isso depende das hipóteses de material, fração e densidade.</p>
-        </div>
-      </section>
-      <section class="card bloco"><h3>Como interpretar</h3>
-        <p>Carbono é apenas uma parte da massa seca. A estimativa de biomassa divide a massa de carbono pela fração de carbono, expressa como proporção.</p>
-        <p>Para o volume, aplica-se à biomassa seca a fração atribuída ao material informado; essa massa é dividida pela densidade informada. As hipóteses devem corresponder ao mesmo material e compartimento.</p>
-        <p>O resultado é uma aproximação dependente dos dados e das hipóteses, sem quantificação de incerteza. Não representa medição direta, biodiversidade, integridade ecológica ou potencial de extração.</p>
-      </section>
-      <section class="card bloco" id="cientifico" hidden><h3>Memória de cálculo</h3>
-        <p><code>carbono (t C) = densidade de carbono (t C/ha) × área declarada (ha)</code>, somente na opção de densidade e área.</p>
-        <p><code>biomassa seca (t) = carbono (t C) ÷ (fração de carbono / 100)</code></p>
-        <p><code>massa do material (t) = biomassa seca (t) × (fração do material / 100)</code></p>
-        <p><code>volume (m³) = massa do material (t) ÷ densidade (t de matéria seca/m³)</code></p>
-        <p>Fração de material entre 0% e 100%; densidade positiva. Zero é um valor válido de massa ou fração de material, diferente de campo vazio. Valores e hipóteses são informados pela pessoa usuária, sem fonte atribuída automaticamente.</p>
-      </section>
-      <noscript><p class="note">Ative o JavaScript para calcular os resultados.</p></noscript>
+<script src="../topo.js" data-pagina="massa-volume"></script>
+<main class="wrap layout">
+  <aside class="painel" aria-label="Escolhas da simulação">
+    <div class="pgrupo">
+      <span class="flabel">1 · Escolha um lugar</span>
+      <div class="chips" id="lugares" role="group" aria-label="Lugares"></div>
+      <p class="pnota">Números em t C/ha: média de 2020, estatística de 30 m.</p>
     </div>
-  </main>
-  <footer class="wrap">Página exploratória · snapshot da sessão, quando recebido, não acompanha alterações posteriores no explorador.</footer>
+    <div class="pgrupo">
+      <label class="flabel" for="dens-slider">…ou ajuste o carbono acima do solo</label>
+      <div class="dens-row"><input type="range" id="dens-slider" min="0" max="1000" step="1" aria-describedby="dens-esc">
+        <input id="dens-num" class="num" inputmode="decimal" aria-label="Carbono em toneladas por hectare"><span class="un">t C/ha</span></div>
+      <div class="range-scale" id="dens-esc"><span>0,1</span><span>1</span><span>10</span><span>100</span><span>300</span></div>
+    </div>
+    <div class="pgrupo">
+      <span class="flabel">2 · Escolha a área</span>
+      <div class="chips" id="areas" role="group" aria-label="Área"></div>
+    </div>
+    <div class="pgrupo">
+      <span class="flabel">3 · Compare com</span>
+      <div class="chips" id="objetos" role="group" aria-label="Objeto de comparação"></div>
+    </div>
+    <div class="pgrupo">
+      <span class="flabel">Grades de satélite</span>
+      <label class="tog"><input type="checkbox" id="g30"> Landsat, pixel de 30 m</label>
+      <label class="tog"><input type="checkbox" id="g10"> Sentinel-2, pixel de 10 m</label>
+    </div>
+    <details class="pgrupo params">
+      <summary class="flabel">Parâmetros</summary>
+      <label class="prm" for="fc">Fração de carbono na biomassa seca <output id="fc-out"></output></label>
+      <input type="range" id="fc" min="40" max="55" step="1">
+      <label class="prm" for="rho">Densidade básica da madeira <output id="rho-out"></output></label>
+      <input type="range" id="rho" min="0.3" max="1.1" step="0.01">
+      <p class="pnota">Densidade básica = massa seca ÷ volume da madeira verde. Florestas tropicais ficam, em média, perto de 0,6 g/cm³.</p>
+      <button type="button" class="chip" id="repor">Voltar ao padrão</button>
+    </details>
+  </aside>
+
+  <div class="conteudo">
+    <p class="eyebrow">Da mancha no mapa ao peso nas mãos</p>
+    <h2>Quanto pesa o carbono de um lugar?</h2>
+    <p class="intro">O mapa diz quantas toneladas de carbono há em cada hectare. Aqui você vê o que isso significa: quanto pesa, quanto espaço ocupa e o que vira se for queimado.</p>
+    <p class="origem" id="origem" role="status"></p>
+
+    <section id="resultado" aria-live="polite">
+      <p class="eyebrow" id="k-area"></p>
+      <div class="kpis cadeia">
+        <div class="card kpi"><div class="label">Carbono</div><div class="value" id="k-c">—</div><div class="tnote" id="k-c-nota"></div></div>
+        <div class="card kpi"><div class="label">Biomassa seca acima do solo</div><div class="value" id="k-b">—</div><div class="tnote" id="k-b-nota"></div></div>
+        <div class="card kpi"><div class="label">Volume, se fosse só madeira</div><div class="value" id="k-v">—</div><div class="tnote" id="k-v-nota"></div></div>
+        <div class="card kpi"><div class="label">CO₂, se fosse queimada</div><div class="value" id="k-co2">—</div><div class="tnote" id="k-co2-nota"></div></div>
+      </div>
+    </section>
+
+    <section class="card bloco" id="cartao-paisagem" aria-labelledby="pais-tit">
+      <div class="card-head"><div><h3 id="pais-tit">A paisagem</h3><p class="sub" id="pais-sub">Uma representação do lugar escolhido. Arraste para girar, use a roda ou dois dedos para aproximar.</p></div>
+        <div class="seg" role="group" aria-label="Câmera"><button type="button" data-cam="iso" aria-pressed="true">Por cima</button><button type="button" data-cam="rente" aria-pressed="false">Rente ao chão</button></div></div>
+      <div class="cena" id="cena"><p class="cena-msg" id="cena-msg">Carregando a paisagem 3D…</p></div>
+      <p class="sub" id="pais-nota"></p>
+    </section>
+
+    <div class="grid2">
+      <section class="card" aria-labelledby="cima-tit">
+        <h3 id="cima-tit">Visto de cima</h3>
+        <p class="sub" id="eq-titulo"></p>
+        <svg id="cima" class="svg" role="img" viewBox="0 0 640 640"></svg>
+        <p class="sub" id="eq-nota"></p>
+        <p class="sub" id="cima-nota"></p>
+      </section>
+      <section class="card" aria-labelledby="lado-tit">
+        <h3 id="lado-tit">Visto de lado, na mesma escala</h3>
+        <p class="sub">A biomassa compactada num cubo de madeira, o carbono sozinho num cubo de grafite e o CO₂ que sairia da queima.</p>
+        <svg id="lado" class="svg" role="img" viewBox="0 0 640 300"></svg>
+        <p class="sub" id="lado-nota"></p>
+      </section>
+    </div>
+
+    <section class="card bloco desafio" aria-labelledby="des-tit">
+      <div class="card-head"><div><h3 id="des-tit">Desafio</h3><p class="sub" id="des-pergunta"></p></div><span class="tag" id="des-placar" aria-live="polite"></span></div>
+      <div class="chips" id="des-ops"></div>
+      <p class="sub resp" id="des-resp" hidden></p>
+      <div class="acoes"><button type="button" class="chip" id="des-novo">Outro desafio</button><button type="button" class="chip" id="des-ver" hidden>Ver este lugar</button></div>
+    </section>
+
+    <section class="card bloco" aria-labelledby="br-tit">
+      <h3 id="br-tit">E o Brasil inteiro?</h3>
+      <div id="br-corpo"></div>
+    </section>
+
+    <section class="card bloco prosa" aria-labelledby="ler-tit">
+      <h3 id="ler-tit">Como ler</h3>
+      <ul>
+        <li><b>Só a vegetação viva acima do solo.</b> Raízes, madeira morta, serapilheira e o carbono do solo ficam de fora. O estoque total do lugar é maior.</li>
+        <li><b>Biomassa não é toda madeira.</b> Inclui folhas, galhos e capim. O cubo de madeira mostra o volume <i>se</i> toda essa massa seca tivesse a densidade de uma madeira, não o volume de tora que se poderia tirar.</li>
+        <li><b>Seca, não fresca.</b> A árvore viva pesa mais, porque tem água. Os números aqui são de massa seca.</li>
+        <li><b>A camada de CO₂ é um experimento mental.</b> No ar de verdade, o gás se mistura e se espalha pela atmosfera inteira.</li>
+        <li><b>Médias escondem variação.</b> Cada lugar é a média de todos os pixels daquela classe no bioma. Um hectare real pode ter bem mais ou bem menos.</li>
+      </ul>
+    </section>
+
+    <section class="card bloco prosa metodo" aria-labelledby="met-tit">
+      <h3 id="met-tit">Como calculamos</h3>
+      <p><code>carbono (t C) = densidade (t C/ha) × área (ha)</code></p>
+      <p><code>biomassa seca (t) = carbono ÷ 0,47</code></p>
+      <p><code>volume de madeira (m³) = biomassa seca ÷ densidade básica (t/m³)</code></p>
+      <p><code>grafite (m³) = carbono ÷ 2,26 t/m³</code> · <code>CO₂ (t) = carbono × 44/12</code></p>
+      <p><code>altura da camada de CO₂ (m) = CO₂ (kg) ÷ 1,80 kg/m³ ÷ área (m²)</code> · <code>gasolina (L) = CO₂ (kg) ÷ 2,27</code></p>
+      <h4>Fontes</h4>
+      <ul class="fontes">
+        <li>Densidades por lugar: estatística de 30 m por carta do explorador (dados.json, 29/11/2026), ano 2020, série que o mapa integrado alfa v0_1 usa em cada classe e bioma. Quando o integrado a 30 m entrar no explorador, a página passa a usá-lo sozinha.</li>
+        <li>Fração de carbono 0,47: IPCC (2006), Diretrizes para Inventários Nacionais, v. 4, cap. 4, tabela 4.3.</li>
+        <li>Densidade da madeira: Chave et al. (2009), <i>Ecology Letters</i> 12: 351–366; Zanne et al. (2009), Global Wood Density Database.</li>
+        <li>Gasolina: fator de emissão 69,3 t CO₂/TJ e poder calorífico 44,3 TJ/Gg, IPCC (2006), v. 2, cap. 1, tabelas 1.2 e 1.4; densidade 0,74 kg/L.</li>
+        <li>CO₂ a 25 °C e 1 atm: 44,01 g/mol ÷ 24,47 L/mol. Grafite: 2,26 g/cm³.</li>
+        <li>Humanidade ≈ 0,06 bilhão de t C: Bar-On, Phillips e Milo (2018), <i>PNAS</i> 115: 6506–6511. Emissões fósseis de 2024: Global Carbon Budget 2024.</li>
+        <li>Massas dos objetos: valores típicos e arredondados, só para comparação.</li>
+      </ul>
+    </section>
+  </div>
+</main>
+<footer class="wrap">Página exploratória do Explorador do carbono na biomassa. A paisagem 3D é ilustrativa; os números vêm do cálculo acima.</footer>
 </body>
 </html>

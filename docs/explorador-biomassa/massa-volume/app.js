@@ -1,194 +1,404 @@
 "use strict";
+/* Massa e volume · Explorador do carbono na biomassa (revisão de 29/11/2026).
+   Parte da densidade de carbono acima do solo (t C/ha) de um lugar e de uma área, e mostra o que ela pesa e ocupa:
+   biomassa seca, madeira, carbono puro (grafite) e CO₂. Os números de cada lugar vêm da estatística de 30 m do
+   explorador (../dados.json); se ela não carregar, a página usa a cópia de 29/11 que está em LUGARES. */
 
-const CHAVE_TRANSFERENCIA = "carboncal:biomassa-massa-volume:v1";
+// ---------- constantes físicas e ecológicas (fontes no rodapé da página) ----------
+const K = {
+  fc: 0.47,           // fração de carbono na biomassa seca (IPCC 2006, v.4, cap. 4, tab. 4.3); a mesma do explorador
+  co2PorC: 44 / 12,   // massa molar CO₂ / C
+  rhoMadeira: 0.60,   // densidade básica da madeira, t/m³ = g/cm³ (massa seca ÷ volume verde); média tropical
+  rhoGrafite: 2.26,   // grafite, g/cm³ (carbono puro sólido)
+  rhoCO2: 1.80,       // CO₂ gasoso a 25 °C e 1 atm, kg/m³ (44,01 g/mol ÷ 24,47 L/mol)
+  co2PorLitro: 2.27,  // kg de CO₂ por litro de gasolina pura queimada (IPCC 2006, v.2: 69,3 t/TJ × 44,3 TJ/Gg × 0,74 kg/L)
+  alturaPessoa: 1.75,
+};
 
-// Valida estrutura e coerência, não autenticidade nem exatidão dos dados.
-function validarSnapshot(s) {
-  const texto = x => typeof x === "string" && x.trim().length > 0 && x.length <= 500;
-  const opcional = x => x === null || texto(x);
-  const numero = x => typeof x === "number" && Number.isFinite(x) && x >= 0;
-  const ano = x => Number.isInteger(x) && x >= 1000 && x <= 9999;
-  const proximo = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b), Number.MIN_VALUE);
-  if (!s || typeof s !== "object" || s.versao !== 1 || s.tipo !== "carboncal-biomassa-massa-volume" || s.autenticado !== false ||
-      typeof s.data !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(s.data) ||
-      !Number.isFinite(Date.parse(s.data)) || new Date(s.data).toISOString() !== s.data) return false;
-  const f = s.fonte, r = s.recorte, a = s.areas, c = s.carbono;
-  if (!f || !texto(f.id) || !texto(f.nome) || !["gt", "referencia"].includes(f.tipo) ||
-      (f.id.startsWith("ref_") !== (f.tipo === "referencia")) ||
-      !["AGB", "C"].includes(f.unidadeOriginal) || f.fatorCarbono !== (f.unidadeOriginal === "AGB" ? 0.47 : 1) ||
-      !ano(s.ano) || !ano(s.anoSelecionado) || (f.tipo === "gt" && s.ano !== s.anoSelecionado)) return false;
-  if (!r || !opcional(r.bioma) || !opcional(r.uf) || !r.cobertura ||
-      !texto(r.cobertura.codigo) || !texto(r.cobertura.nome)) return false;
-  const g = s.coberturaGeografica;
-  const ufsValidas = xs => Array.isArray(xs) && xs.length > 0 && xs.length <= 27 &&
-    xs.every(x => typeof x === "string" && /^[A-Z]{2}$/.test(x)) && new Set(xs).size === xs.length;
-  if (!g || !ufsValidas(g.ufsCadastradas) || !ufsValidas(g.ufsComPixel) ||
-      !g.ufsComPixel.every(u => g.ufsCadastradas.includes(u)) ||
-      (r.uf !== null && (!g.ufsCadastradas.includes(r.uf) || g.ufsComPixel.some(u => u !== r.uf)))) return false;
-  if (!a || a.unidade !== "ha" || !numero(a.classe) || !numero(a.comPixel) || a.comPixel <= 0 ||
-      (a.comPixel > a.classe && !proximo(a.comPixel, a.classe))) return false;
-  if (!c || c.unidadeEstoque !== "t C" || c.unidadeDensidade !== "t C/ha" ||
-      c.compartimento !== "biomassa viva acima do solo" || !numero(c.estoque) || !numero(c.densidade) ||
-      !Number.isFinite(c.estoque / a.comPixel) || !proximo(c.densidade, c.estoque / a.comPixel)) return false;
-  return true;
+// áreas (m): lx = comprimento, wz = largura
+const AREAS = {
+  pixel: { nome: "Pixel Landsat", rot: "30 × 30 m", lx: 30, wz: 30 },
+  campo: { nome: "Campo de futebol", rot: "105 × 68 m", lx: 105, wz: 68 },
+  ha: { nome: "1 hectare", rot: "100 × 100 m", lx: 100, wz: 100 },
+  km2: { nome: "1 km²", rot: "1.000 × 1.000 m", lx: 1000, wz: 1000 },
+};
+const areaHa = (a) => (a.lx * a.wz) / 1e4;
+
+// objetos de comparação: massa típica (kg) e pegada no chão (m)
+const OBJETOS = {
+  // m3d = elemento da biblioteca 3D (flora.js) que representa o objeto na paisagem
+  saca: { um: "saca de soja", varios: "sacas de soja", kg: 60, icone: "🌾", pe: [0.9, 0.5], nota: "saca padrão de 60 kg" },
+  capivara: { um: "capivara", varios: "capivaras", kg: 50, icone: "🦫", pe: [1.1, 0.5], nota: "capivara adulta, cerca de 50 kg", m3d: "capivara" },
+  pessoa: { um: "pessoa", varios: "pessoas", kg: 70, icone: "🧍", pe: [0.5, 0.4], nota: "adulto de referência, 70 kg", m3d: "pessoa" },
+  onca: { um: "onça-pintada", varios: "onças-pintadas", kg: 90, icone: "🐆", pe: [1.6, 0.5], nota: "onça-pintada macho, cerca de 90 kg", m3d: "onca" },
+  moto: { um: "moto", varios: "motos", kg: 150, icone: "🏍️", pe: [2, 0.8], nota: "moto de 150 cilindradas, cerca de 150 kg", m3d: "moto" },
+  vaca: { um: "vaca Nelore", varios: "vacas Nelore", kg: 450, icone: "🐄", pe: [2.2, 0.8], nota: "vaca adulta, cerca de 450 kg", m3d: "nelore" },
+  carro: { um: "carro", varios: "carros", kg: 1200, icone: "🚗", pe: [4.2, 1.8], nota: "carro de passeio, cerca de 1,2 t", m3d: "carro" },
+  elefante: { um: "elefante", varios: "elefantes", kg: 6000, icone: "🐘", pe: [6, 2.5], nota: "elefante-africano macho adulto, cerca de 6 t" },
+  onibus: { um: "ônibus", varios: "ônibus", kg: 13000, icone: "🚌", pe: [12, 2.5], nota: "ônibus urbano vazio, cerca de 13 t", m3d: "onibus" },
+  cegonha: { um: "caminhão-cegonha", varios: "caminhões-cegonha", kg: 30000, icone: "🚛", pe: [22, 2.6], nota: "caminhão-cegonha com 7 carros, cerca de 30 t", m3d: "cegonha" },
+  baleia: { um: "baleia-azul", varios: "baleias-azuis", kg: 150000, icone: "🐋", pe: [25, 4], nota: "baleia-azul adulta, até cerca de 150 t" },
+};
+
+// lugares: densidade média de 2020 (ano comum a todas as fontes), estatística 30 m por carta, soma de todas as UFs.
+// "fonte" é a série do dados.json usada pelo integrado alfa v0_1 naquela classe e bioma; "dens" é a cópia de 29/11.
+const LUGARES = [
+  { id: "amazonia", nome: "Floresta amazônica", bioma: "Amazônia", classe: 3, fonte: "esa", dens: 123.4 },
+  { id: "mata", nome: "Floresta da Mata Atlântica", bioma: "Mata Atlântica", classe: 3, fonte: "esa", dens: 70.2 },
+  { id: "silvi", nome: "Silvicultura (Mata Atlântica)", bioma: "Mata Atlântica", classe: 9, fonte: "agricultura", dens: 42.8 },
+  { id: "cerradao", nome: "Floresta no Cerrado", bioma: "Cerrado", classe: 3, fonte: "gt_cerrado", dens: 25.2 },
+  { id: "caatinga", nome: "Caatinga (savana)", bioma: "Caatinga", classe: 4, fonte: "esa", dens: 14.2 },
+  { id: "savana", nome: "Savana do Cerrado", bioma: "Cerrado", classe: 4, fonte: "gt_cerrado", dens: 8.3 },
+  { id: "soja", nome: "Soja (Cerrado)", bioma: "Cerrado", classe: 39, fonte: "agricultura", dens: 4.7 },
+  { id: "pantanal", nome: "Campo do Pantanal", bioma: "Pantanal", classe: 12, fonte: "campos_gpp", dens: 0.8 },
+  { id: "pastagem", nome: "Pastagem (Cerrado)", bioma: "Cerrado", classe: 15, fonte: "pastagem_gpp", dens: 0.5 },
+  { id: "pampa", nome: "Campo nativo do Pampa", bioma: "Pampa", classe: 12, fonte: "pampa_campo", dens: 0.4 },
+];
+const NOME_FONTE = {
+  esa: "ESA CCI Biomass (entrada provisória do integrado)",
+  agricultura: "GT Agricultura",
+  gt_cerrado: "GT Cerrado LT v1_2",
+  campos_gpp: "Campos nativos por GPP (provisório)",
+  pastagem_gpp: "GT Pastagem (GPP)",
+  pampa_campo: "GT Campos do Pampa",
+};
+const ehIntegrado = (f) => f === "integrado" || String(f).startsWith("integrado_");
+
+// ---------- cálculo (funções puras, testadas em test.js) ----------
+function calcular(dens, ha, p = {}) {
+  const fc = p.fc ?? K.fc, rho = p.rhoMadeira ?? K.rhoMadeira;
+  const C = Math.max(0, dens) * ha;            // t C
+  const B = C / fc;                            // t de biomassa seca
+  const Vm = B / rho;                          // m³ de madeira verde (com água e poros), se toda a biomassa fosse madeira
+  const Vg = C / K.rhoGrafite;                 // m³ de grafite
+  const CO2 = C * K.co2PorC;                   // t CO₂
+  const m2 = ha * 1e4;
+  return {
+    C, B, Vm, Vg, CO2,
+    ladoMadeira: Math.cbrt(Vm), ladoGrafite: Math.cbrt(Vg),
+    hCO2: m2 > 0 ? (CO2 * 1000) / K.rhoCO2 / m2 : 0,     // m: CO₂ puro espalhado sobre a área
+    camadaMadeira: m2 > 0 ? Vm / m2 : 0,               // m: madeira espalhada sobre a área
+    litros: (CO2 * 1000) / K.co2PorLitro,              // L de gasolina com o mesmo CO₂
+  };
 }
 
-// A mesma função serve aos dois modos; vazio nunca é interpretado como zero.
-function calcular(entrada) {
-  const erros = {};
-  function numero(chave, nome, minimo, maximo, exclusivo) {
-    const texto = String(entrada[chave] ?? "").trim();
-    if (!texto) return null;
-    const normalizado = texto.replace(",", ".");
-    const n = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(normalizado) ? Number(normalizado) : NaN;
-    if (!Number.isFinite(n) || (exclusivo ? n <= minimo : n < minimo) || n > maximo) {
-      erros[chave] = nome;
-      return null;
-    }
-    return n;
-  }
-  const porDensidade = entrada.origem === "densidade";
-  let carbono;
-  if (porDensidade) {
-    const dc = numero("densidade-carbono", "Informe um número maior ou igual a zero.", 0, Infinity, false);
-    const area = numero("area", "Informe uma área maior ou igual a zero.", 0, Infinity, false);
-    carbono = dc === null || area === null ? null : dc * area;
-    if (carbono !== null && !Number.isFinite(carbono)) {
-      erros.area = "A combinação produz um resultado fora do intervalo calculável.";
-      carbono = null;
-    }
-  } else {
-    carbono = numero("carbono", "Informe um número maior ou igual a zero.", 0, Infinity, false);
-  }
-  const fc = numero("fracao-carbono", "Informe uma porcentagem maior que 0 e até 100.", 0, 100, true);
-  const material = String(entrada.material ?? "").trim();
-  const fm = numero("fracao-material", "Informe uma porcentagem entre 0 e 100.", 0, 100, false);
-  const densidade = numero("densidade", "Informe uma densidade maior que zero.", 0, Infinity, true);
-  const temVolume = ["material", "fracao-material", "densidade"].some(k => String(entrada[k] ?? "").trim() !== "");
-  if (temVolume) {
-    if (!material) erros.material = "Informe o material considerado.";
-    if (fm === null && !erros["fracao-material"]) erros["fracao-material"] = "Informe a fração do material.";
-    if (densidade === null && !erros.densidade) erros.densidade = "Informe a densidade do material.";
-  }
-  let biomassa = carbono !== null && fc !== null ? carbono / (fc / 100) : null;
-  if (biomassa !== null && !Number.isFinite(biomassa)) {
-    erros["fracao-carbono"] = "A combinação produz um resultado fora do intervalo calculável.";
-    biomassa = null;
-  }
-  let volume = biomassa !== null && temVolume && !erros.material && fm !== null && densidade !== null ? biomassa * (fm / 100) / densidade : null;
-  if (volume !== null && !Number.isFinite(volume)) {
-    erros.densidade = "A combinação produz um resultado fora do intervalo calculável.";
-    volume = null;
-  }
-  return { carbono, biomassa, volume, material, erros };
+function equivalencia(Bt, obj, area) {
+  const n = (Bt * 1000) / obj.kg;
+  const ocupacao = (n * obj.pe[0] * obj.pe[1]) / (area.lx * area.wz);
+  return { n, ocupacao, camadas: Math.max(1, Math.ceil(ocupacao)) };
 }
 
-function proporcoes(r) {
-  const massaDisponivel = r.biomassa !== null;
-  const carbono = massaDisponivel && r.biomassa > 0 ? r.carbono / r.biomassa : 0;
-  const escalaVolume = r.volume === null ? null : Math.max(1, r.volume);
-  const escalaPeso = r.biomassa === null ? null : Math.max(1, r.biomassa);
-  return { massaDisponivel, carbono, resto: massaDisponivel && r.biomassa > 0 ? 1 - carbono : 0,
-    escalaVolume, volume: escalaVolume === null ? 0 : r.volume / escalaVolume,
-    referencia: escalaVolume === null ? 0 : 1 / escalaVolume, escalaPeso,
-    peso: escalaPeso === null ? 0 : r.biomassa / escalaPeso,
-    referenciaPeso: escalaPeso === null ? 0 : 1 / escalaPeso };
+// cada ícone vale k unidades (1, 2, 5, 10, 20, 50…) para que haja no máximo `max` ícones
+function passoIcone(n, max = 400) {
+  if (!(n > max)) return 1;
+  const alvo = n / max, e = Math.pow(10, Math.floor(Math.log10(alvo)));
+  for (const m of [1, 2, 5, 10]) if (m * e >= alvo) return m * e;
+  return 10 * e;
 }
 
-function iniciar(doc, obterStorage = () => doc.defaultView.sessionStorage) {
-  const ids = ["carbono", "densidade-carbono", "area", "fracao-carbono", "material", "fracao-material", "densidade"];
-  const errosIds = { carbono:"carbono-erro", "densidade-carbono":"dc-erro", area:"area-erro", "fracao-carbono":"fc-erro", material:"material-erro", "fracao-material":"fm-erro", densidade:"densidade-erro" };
-  const el = id => doc.getElementById(id);
-  const formato = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4, maximumSignificantDigits: 6 });
-  const exibir = (n, unidade) => n === null ? "—" : formato.format(n) + " " + unidade;
-  let exemploAtivo = false;
-  let snapshot = null;
-  let avisoTransferencia = "Entrada manual. Nenhum snapshot recebido nesta sessão.";
+// densidade média (t C/ha) de uma série × bioma × classe × ano, a partir das linhas do dados.json
+// linha = [fonte, ano, uf, bioma, classe, área da classe, área com pixel, soma, …]
+function densidadeLugar(D, lugar, fonte, ano) {
+  const fi = D.fontes.indexOf(fonte), bi = D.biomas.indexOf(lugar.bioma);
+  if (fi < 0 || bi < 0) return null;
+  const fator = D.unidade[fonte] === "AGB" ? (D.meta && D.meta.agb_para_carbono) || K.fc : 1;
+  let a = 0, s = 0;
+  for (const l of D.linhas) if (l[0] === fi && l[1] === ano && l[3] === bi && l[4] === lugar.classe) { a += l[6]; s += l[7]; }
+  return a > 0 && s >= 0 ? { dens: (s * fator) / a, areaHa: a } : null;
+}
+
+// integrado mais recente (se já estiver no dados.json) ou a série de entrada daquele lugar, ano 2020
+function escolherFonte(D, lugar) {
+  const ints = (D.fontes || []).filter(ehIntegrado).sort();
+  if (ints.length) {
+    const f = ints[ints.length - 1], anos = D.anos[f] || [], ano = anos[anos.length - 1];
+    const r = densidadeLugar(D, lugar, f, ano);
+    if (r) return { ...r, fonte: f, ano, integrado: true };
+  }
+  const r = densidadeLugar(D, lugar, lugar.fonte, 2020);
+  return r ? { ...r, fonte: lugar.fonte, ano: 2020, integrado: false } : null;
+}
+
+function totalBrasil(D) {
+  const ints = (D.fontes || []).filter(ehIntegrado).sort();
+  if (!ints.length) return null;
+  const f = ints[ints.length - 1], fi = D.fontes.indexOf(f), anos = D.anos[f] || [], ano = anos[anos.length - 1];
+  const fator = D.unidade[f] === "AGB" ? K.fc : 1;
+  let s = 0;
+  for (const l of D.linhas) if (l[0] === fi && l[1] === ano) s += l[7];
+  return s > 0 ? { tC: s * fator, ano, fonte: f } : null;
+}
+
+// alternativas do desafio: a certa, ×10 e ÷10, embaralhadas
+function opcoesDesafio(certo, rand = Math.random) {
+  const ops = [certo, certo * 10, certo / 10].map((v) => ({ v, certo: v === certo }));
+  for (let i = ops.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [ops[i], ops[j]] = [ops[j], ops[i]]; }
+  return ops;
+}
+
+// ---------- formatação ----------
+const NF = (d) => new Intl.NumberFormat("pt-BR", { maximumSignificantDigits: d });
+const num = (n, d = 3) => (n === 0 ? "0" : NF(d).format(n));
+function massa(t) {
+  if (t < 1) return num(t * 1000) + " kg";
+  if (t >= 1e9) return num(t / 1e9) + " bilhões de t";
+  if (t >= 1e6) return num(t / 1e6) + " milhões de t";
+  return num(t) + " t";
+}
+const volume = (m3) => (m3 < 1 ? num(m3 * 1000) + " L" : num(m3) + " m³");
+const comprimento = (m) => (m < 1 ? num(m * 100, 2) + " cm" : num(m, m < 10 ? 2 : 3) + " m");
+const contagem = (n) => (n >= 1 ? num(n, n < 10 ? 2 : 3) : num(n, 2));
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// ---------- página ----------
+function iniciar(doc, win) {
+  const $ = (id) => doc.getElementById(id);
+  const S = { lugar: "amazonia", dens: 123.4, area: "ha", obj: "vaca", l30: true, l10: false, fc: K.fc, rho: K.rhoMadeira, info: null };
+  const DADOS = { D: null, por: {} }; // por[id] = {dens, fonte, ano, integrado}
+  const desafio = { atual: null, acertos: 0, total: 0 };
+
+  // estado inicial pela URL (?c=…&area=…&obj=…&lugar=…)
   try {
-    const storage = obterStorage();
-    const bruto = storage.getItem(CHAVE_TRANSFERENCIA);
-    if (bruto !== null) {
-      storage.removeItem(CHAVE_TRANSFERENCIA);
-      let recebido;
-      try { recebido = JSON.parse(bruto); } catch (_) { recebido = null; }
-      if (validarSnapshot(recebido)) {
-        snapshot = recebido;
-        el("origem").value = "massa";
-        el("carbono").value = String(snapshot.carbono.estoque);
-      } else avisoTransferencia = "Snapshot inválido ou incompleto; nenhum valor foi importado.";
-    }
-  } catch (_) {
-    avisoTransferencia = "Armazenamento da sessão indisponível; use a entrada manual.";
+    const q = new URL(win.location.href).searchParams;
+    if (q.get("lugar") && LUGARES.some((l) => l.id === q.get("lugar"))) S.lugar = q.get("lugar");
+    const lug = LUGARES.find((l) => l.id === S.lugar); S.dens = lug.dens;
+    const c = parseFloat(String(q.get("c") || "").replace(",", "."));
+    if (Number.isFinite(c) && c >= 0 && c <= 1000) { S.dens = c; if (!q.get("lugar")) S.lugar = null; }
+    if (AREAS[q.get("area")]) S.area = q.get("area");
+    if (OBJETOS[q.get("obj")]) S.obj = q.get("obj");
+  } catch (_) {}
+
+  const lugarAtual = () => LUGARES.find((l) => l.id === S.lugar) || null;
+  const densLugar = (l) => (DADOS.por[l.id] ? DADOS.por[l.id].dens : l.dens);
+
+  // controle deslizante em escala log: 0,1 a 300 t C/ha
+  const LMIN = Math.log10(0.1), LMAX = Math.log10(300);
+  const paraSlider = (d) => Math.round(((Math.log10(Math.max(0.1, Math.min(300, d))) - LMIN) / (LMAX - LMIN)) * 1000);
+  const doSlider = (v) => Math.pow(10, LMIN + (v / 1000) * (LMAX - LMIN));
+
+  function chips(id, itens, atual, aoEscolher) {
+    $(id).innerHTML = itens.map(([v, rot, tit]) => `<button type="button" class="chip" data-v="${v}" aria-pressed="${v === atual}"${tit ? ` title="${esc(tit)}"` : ""}>${rot}</button>`).join("");
+    $(id).querySelectorAll("button").forEach((b) => (b.onclick = () => aoEscolher(b.dataset.v)));
   }
-  function removerAtribuicao() {
-    if (snapshot) {
-      snapshot = null;
-      avisoTransferencia = "Entrada alterada: atribuição do snapshot removida.";
-    }
+
+  function montarControles() {
+    chips("lugares", LUGARES.map((l) => [l.id, `${esc(l.nome)} <small>${num(densLugar(l), 2)}</small>`, `${l.bioma} · ${num(densLugar(l))} t C/ha`]), S.lugar,
+      (v) => { S.lugar = v; S.dens = densLugar(lugarAtual()); render(); });
+    chips("areas", Object.entries(AREAS).map(([k, a]) => [k, esc(a.nome), a.rot]), S.area, (v) => { S.area = v; render(); });
+    chips("objetos", Object.entries(OBJETOS).map(([k, o]) => [k, `${o.icone} ${esc(o.um)}`, o.nota]), S.obj, (v) => { S.obj = v; render(); });
   }
-  function removerSeCarbonoAlterado() {
-    if (snapshot && (el("origem").value !== "massa" ||
-        calcular({ origem:"massa", carbono:el("carbono").value }).carbono !== snapshot.carbono.estoque)) removerAtribuicao();
-  }
-  function render() {
-    const entrada = Object.fromEntries(ids.map(id => [id, el(id).value]));
-    entrada.origem = el("origem").value;
-    const r = calcular(entrada);
-    const p = proporcoes(r);
-    el("entrada-massa").hidden = entrada.origem === "densidade";
-    el("entrada-densidade").hidden = entrada.origem !== "densidade";
-    ids.forEach(id => {
-      el(errosIds[id]).textContent = r.erros[id] || "";
-      el(id).setAttribute("aria-invalid", r.erros[id] ? "true" : "false");
-    });
-    el("resultado-carbono").textContent = exibir(r.carbono, "t C");
-    el("resultado-biomassa").textContent = exibir(r.biomassa, "t");
-    el("resultado-volume").textContent = exibir(r.volume, "m³");
-    el("volume-nota").textContent = r.volume === null ? "Aguardando entradas válidas e hipótese completa de material, fração e densidade." : "Hipótese para o material: " + r.material + ".";
-    el("origem-nota").textContent = snapshot ? "Estoque total · snapshot não autenticado" : entrada.origem === "densidade" ? "Densidade × área declarada · entradas manuais" : "Massa total · entrada manual";
-    const informado = v => String(v).trim() || "não informado";
-    const percentual = v => String(v).trim() ? String(v).trim() + "%" : "não informado";
-    const recorte = snapshot ? [snapshot.recorte.bioma, snapshot.recorte.uf].filter(Boolean).join(" · ") || "todos disponíveis na base" : "";
-    el("transferencia-estado").textContent = snapshot ? "Snapshot recebido nesta sessão, não autenticado e sem verificação independente. Os dados podem ter sido alterados; a cobertura real pode ser parcial." : avisoTransferencia;
-    el("resumo-origem").textContent = snapshot
-      ? "Snapshot não autenticado: fonte " + snapshot.fonte.nome + " (" + snapshot.fonte.id + ", " + snapshot.fonte.tipo + "); " + (snapshot.fonte.tipo === "referencia" ? "ano nominal " : "ano ") + snapshot.ano + " (ano selecionado " + snapshot.anoSelecionado + "); recorte: " + recorte + "; UFs com pixel no recorte: " + snapshot.coberturaGeografica.ufsComPixel.join(", ") + "; UFs cadastradas na base: " + snapshot.coberturaGeografica.ufsCadastradas.join(", ") + ". A lista de UFs cadastradas não comprova completude da cobertura; mesmo uma UF com pixels pode estar parcialmente coberta; cobertura: " + snapshot.recorte.cobertura.nome + " (" + snapshot.recorte.cobertura.codigo + "); área com pixel: " + exibir(snapshot.areas.comPixel, "ha") + "; área da classe: " + exibir(snapshot.areas.classe, "ha") + "; estoque: " + exibir(snapshot.carbono.estoque, "t C") + "; compartimento: " + snapshot.carbono.compartimento + "; unidade original: " + snapshot.fonte.unidadeOriginal + ", fator de carbono: " + snapshot.fonte.fatorCarbono + "."
-      : (exemploAtivo ? "Exemplo fictício: " : "Entrada manual: ") + (entrada.origem === "densidade" ? "densidade " + informado(entrada["densidade-carbono"]) + " t C/ha × área declarada " + informado(entrada.area) + " ha." : "massa de carbono " + informado(entrada.carbono) + " t C.");
-    el("resumo-fracao").textContent = "Fração de carbono na biomassa seca: " + percentual(entrada["fracao-carbono"]) + ". Hipótese inicial de 47%: IPCC 2006, conforme o explorador; confira a adequação da hipótese.";
-    el("resumo-volume").textContent = "Hipótese de volume — material: " + informado(entrada.material) + "; fração da biomassa seca: " + percentual(entrada["fracao-material"]) + "; densidade: " + informado(entrada.densidade) + " t de matéria seca/m³. " + (r.volume === null ? "Volume não calculado." : "Volume calculado com estas hipóteses.");
-    const largura = (id, proporcao) => { el(id).style.width = (proporcao * 100) + "%"; };
-    largura("massa-carbono-bar", p.carbono); largura("massa-resto-bar", p.resto);
-    largura("volume-bar", p.volume); largura("referencia-bar", p.referencia);
-    largura("peso-bar", p.peso); largura("peso-referencia-bar", p.referenciaPeso);
-    el("massa-escala").textContent = !p.massaDisponivel ? "Aguardando massa de carbono e fração de carbono válidas." : r.biomassa === 0 ? "Massa seca zero: não há comprimento a representar." : "Faixa completa = " + exibir(r.biomassa, "t de biomassa seca") + " (100%).";
-    el("massa-descricao").textContent = !p.massaDisponivel ? "Sem dados suficientes para representar a composição." : "Carbono: " + exibir(r.carbono, "t C") + "; diferença de massa: " + exibir(Math.max(0, r.biomassa - r.carbono), "t") + ".";
-    el("volume-escala").textContent = p.escalaVolume === null ? "Aguardando hipótese completa de volume." : "Comprimento total da escala = " + exibir(p.escalaVolume, "m³") + ".";
-    el("volume-descricao").textContent = r.volume === null ? "Sem dados suficientes para comparar volumes." : "Material hipotético: " + exibir(r.volume, "m³") + "; referência: 1 m³.";
-    el("peso-escala").textContent = p.escalaPeso === null ? "Aguardando biomassa seca válida." : "Comprimento total da escala = " + exibir(p.escalaPeso, "t") + ".";
-    el("peso-descricao").textContent = r.biomassa === null ? "Sem dados suficientes para comparar massas." : "Biomassa seca: " + exibir(r.biomassa, "t") + "; referência: 1 t.";
-  }
-  doc.getElementById("form").addEventListener("input", e => {
-    removerSeCarbonoAlterado();
-    if (e && e.target && ["origem", "carbono", "densidade-carbono", "area"].includes(e.target.id)) exemploAtivo = false;
+
+  $("dens-slider").addEventListener("input", (e) => { S.dens = doSlider(+e.target.value); S.lugar = null; render("slider"); });
+  $("dens-num").addEventListener("change", (e) => {
+    const v = parseFloat(String(e.target.value).replace(",", "."));
+    if (Number.isFinite(v) && v >= 0 && v <= 1000) { S.dens = v; S.lugar = null; }
     render();
   });
-  doc.getElementById("origem").addEventListener("change", () => { removerSeCarbonoAlterado(); exemploAtivo = false; render(); });
-  doc.getElementById("form").addEventListener("submit", e => e.preventDefault());
-  const botoes = doc.querySelectorAll("[data-mode]");
-  botoes.forEach(botao => botao.addEventListener("click", () => {
-    botoes.forEach(b => b.setAttribute("aria-pressed", String(b === botao)));
-    el("cientifico").hidden = botao.dataset.mode !== "cientifico";
-    el("opcoes-volume").hidden = botao.dataset.mode !== "cientifico";
-    render();
-  }));
-  el("exemplo").addEventListener("click", () => {
-    removerAtribuicao();
-    exemploAtivo = true;
-    el("origem").value = "densidade";
-    el("densidade-carbono").value = "47";
-    el("area").value = "1";
-    render();
+  $("g30").addEventListener("change", (e) => { S.l30 = e.target.checked; desenharCima(calcAtual()); });
+  $("g10").addEventListener("change", (e) => { S.l10 = e.target.checked; desenharCima(calcAtual()); });
+  $("fc").addEventListener("input", (e) => { S.fc = +e.target.value / 100; render(); });
+  $("rho").addEventListener("input", (e) => { S.rho = +e.target.value; render(); });
+  $("repor").addEventListener("click", () => { S.fc = K.fc; S.rho = K.rhoMadeira; render(); });
+
+  const calcAtual = () => calcular(S.dens, areaHa(AREAS[S.area]), { fc: S.fc, rhoMadeira: S.rho });
+
+  function render(origem) {
+    montarControles();
+    const A = AREAS[S.area], O = OBJETOS[S.obj], lug = lugarAtual(), r = calcAtual();
+    if (origem !== "slider") $("dens-slider").value = paraSlider(S.dens);
+    $("dens-num").value = num(S.dens, 3).replace(/\./g, "");
+    $("fc").value = Math.round(S.fc * 100); $("fc-out").textContent = Math.round(S.fc * 100) + "%";
+    $("rho").value = S.rho; $("rho-out").textContent = num(S.rho, 2) + " g/cm³";
+    $("g30").checked = S.l30; $("g10").checked = S.l10;
+
+    // de onde vem o número
+    const info = lug && DADOS.por[lug.id];
+    $("origem").innerHTML = lug
+      ? `<b>${esc(lug.nome)}</b>: média de ${num(S.dens)} t C/ha em ${info ? info.ano : 2020}, ${esc(info && info.integrado ? "mapa integrado " + info.fonte.replace(/^integrado_?/, "").replace(/_/g, " ") : NOME_FONTE[lug.fonte])}. Estatística de 30 m${info ? "" : " (cópia de 29/11; o dados.json não carregou)"}, todos os estados do bioma.`
+      : `<b>Valor livre</b>: ${num(S.dens)} t C/ha escolhidos por você.`;
+
+    // cartões da cadeia
+    const titulo = `${A.nome} (${num(areaHa(A), 3)} ha)`;
+    $("k-area").textContent = titulo;
+    $("k-c").textContent = massa(r.C);
+    $("k-c-nota").textContent = `${num(S.dens)} t C/ha × ${num(areaHa(A), 3)} ha`;
+    $("k-b").textContent = massa(r.B);
+    $("k-b-nota").textContent = `carbono ÷ ${num(S.fc, 2)}: o resto é oxigênio, hidrogênio e um pouco de minerais`;
+    $("k-v").textContent = volume(r.Vm);
+    $("k-v-nota").textContent = `cubo de ${comprimento(r.ladoMadeira)} de aresta, se tudo fosse madeira de ${num(S.rho, 2)} g/cm³`;
+    $("k-co2").textContent = massa(r.CO2);
+    $("k-co2-nota").textContent = `o mesmo CO₂ de queimar ${num(r.litros)} litros de gasolina`;
+
+    // equivalência com o objeto
+    const e = equivalencia(r.B, O, A);
+    $("eq-titulo").innerHTML = `${O.icone} A biomassa seca de ${esc(A.nome.toLowerCase())} pesa o mesmo que <b>${contagem(e.n)} ${esc(e.n >= 0.995 && e.n < 1.005 ? O.um : e.n < 1 ? "de " + O.um : O.varios)}</b>`;
+    $("eq-nota").textContent = e.n === 0 ? "Sem biomassa: nada a desenhar." :
+      `Lado a lado, ${e.n < 1 ? "esta fração" : "elas"} ocupariam ${num(Math.min(e.ocupacao * 100, 1e6), 2)}% do chão` +
+      (e.ocupacao > 1 ? `: não cabem numa camada só; seriam ${e.camadas} camadas empilhadas.` : ".") + ` (${O.nota}.)`;
+    desenharCima(r, e);
+    desenharLado(r);
+    // a paisagem 3D (paisagem.js) escuta este evento
+    const estado = { lugar: lug ? lug.id : null, nome: lug ? lug.nome : null, dens: S.dens, area: S.area, A, B: r.B, obj: S.obj, objNome: O.varios, objUm: O.um, m3d: O.m3d || null, n: e.n };
+    win.MV_ESTADO = estado;
+    try { win.dispatchEvent(new win.CustomEvent("mv:estado", { detail: estado })); } catch (_) {}
+
+    // URL compartilhável
+    try {
+      const u = new URL(win.location.href);
+      u.search = new URLSearchParams(lug ? { lugar: lug.id, area: S.area, obj: S.obj } : { c: String(+S.dens.toFixed(3)), area: S.area, obj: S.obj }).toString();
+      win.history.replaceState(null, "", u);
+    } catch (_) {}
+  }
+
+  // ---------- visto de cima: a área, as grades de satélite e os objetos ----------
+  function desenharCima(r, e) {
+    const A = AREAS[S.area], O = OBJETOS[S.obj];
+    e = e || equivalencia(r.B, O, A);
+    const W = 640, H = Math.round((W * A.wz) / A.lx), px = W / A.lx;
+    const p = [`<rect x="0" y="0" width="${W}" height="${H}" class="chao"/>`];
+    if (S.area === "campo") { // linhas do campo (gramado de 105 × 68 m)
+      const m = (x) => (x * px).toFixed(1), hw = A.wz / 2;
+      p.push(`<g class="giz"><line x1="${m(52.5)}" y1="0" x2="${m(52.5)}" y2="${H}"/><circle cx="${m(52.5)}" cy="${m(hw)}" r="${m(9.15)}"/>` +
+        `<rect x="0" y="${m(hw - 20.16)}" width="${m(16.5)}" height="${m(40.32)}"/><rect x="${m(105 - 16.5)}" y="${m(hw - 20.16)}" width="${m(16.5)}" height="${m(40.32)}"/></g>`);
+    }
+    const grade = (passo, cls) => { let s = ""; for (let x = passo; x < A.lx - 1e-6; x += passo) s += `M${(x * px).toFixed(1)} 0V${H}`; for (let y = passo; y < A.wz - 1e-6; y += passo) s += `M0 ${(y * px).toFixed(1)}H${W}`; return `<path class="${cls}" d="${s}"/>`; };
+    const denso10 = 10 * px < 3, denso30 = 30 * px < 3;
+    if (S.l10 && !denso10) p.push(grade(10, "g10"));
+    if (S.l30 && !denso30) p.push(grade(30, "g30"));
+    // ícones
+    const k = passoIcone(e.n), nIc = e.n > 0 ? Math.max(1, Math.ceil(e.n / k - 1e-9)) : 0, frac = e.n / k - Math.floor(e.n / k + 1e-9);
+    const real = Math.max(O.pe[0], O.pe[1]) * px;
+    const cols = Math.max(1, Math.ceil(Math.sqrt((nIc * A.lx) / A.wz))), rows = Math.max(1, Math.ceil(nIc / cols));
+    const cw = W / cols, ch = H / rows, tam = Math.max(10, Math.min(real, Math.min(cw, ch) * 0.92));
+    let sem = 7;
+    const rnd = () => { sem = (sem * 16807) % 2147483647; return sem / 2147483647; };
+    const ic = [];
+    for (let i = 0; i < nIc; i++) {
+      const c = i % cols, rr = Math.floor(i / cols);
+      const x = (c + 0.5) * cw + (rnd() - 0.5) * Math.max(0, cw - tam) * 0.8, y = (rr + 0.5) * ch + (rnd() - 0.5) * Math.max(0, ch - tam) * 0.8;
+      const parcial = i === nIc - 1 && frac > 0.001 && frac < 0.999;
+      if (parcial) {
+        ic.push(`<clipPath id="cl-parcial"><rect x="${(x - tam / 2).toFixed(1)}" y="${(y - tam / 2).toFixed(1)}" width="${(tam * frac).toFixed(1)}" height="${tam.toFixed(1)}"/></clipPath>` +
+          `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${tam.toFixed(1)}" class="ic fantasma">${O.icone}</text>` +
+          `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${tam.toFixed(1)}" class="ic" clip-path="url(#cl-parcial)">${O.icone}</text>`);
+      } else ic.push(`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${tam.toFixed(1)}" class="ic">${O.icone}</text>`);
+    }
+    p.push(ic.join(""));
+    p.push(`<rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" class="borda"/>`);
+    $("cima").setAttribute("viewBox", `0 0 ${W} ${H}`);
+    $("cima").innerHTML = p.join("");
+    $("cima").setAttribute("aria-label", `${A.nome} visto de cima com ${contagem(e.n)} ${O.varios}`);
+    const notas = [`${A.nome}: ${A.rot}.`];
+    if (k > 1) notas.push(`Cada ícone vale ${num(k)} ${O.varios}.`);
+    if (tam > real * 1.05) notas.push("Ícones ampliados para ficarem visíveis.");
+    else if (tam < real * 0.95) notas.push("Ícones reduzidos para caberem.");
+    else notas.push("Ícones no tamanho real.");
+    if (S.l30) notas.push(denso30 ? "Grade Landsat oculta: densa demais nesta escala." : `Grade Landsat: ${num((A.lx * A.wz) / 900, 3)} pixels de 30 m.`);
+    if (S.l10) notas.push(denso10 ? "Grade Sentinel-2 oculta: densa demais nesta escala." : `Grade Sentinel-2: ${num((A.lx * A.wz) / 100, 3)} pixels de 10 m.`);
+    $("cima-nota").textContent = notas.join(" ");
+  }
+
+  // ---------- visto de lado: tudo na mesma escala vertical ----------
+  function desenharLado(r) {
+    const W = 640, chao = 268, esq = 46, estreito = win.matchMedia && win.matchMedia("(max-width: 640px)").matches;
+    const itens = [
+      { id: "pessoa", larg: 0.5, alt: K.alturaPessoa, rot: "pessoa", val: "1,75 m" },
+      { id: "caixa", larg: 1, alt: 1, rot: "caixa-d'água", val: "1 m³" },
+      { id: "madeira", larg: r.ladoMadeira, alt: r.ladoMadeira, rot: "madeira", val: volume(r.Vm) },
+      { id: "grafite", larg: r.ladoGrafite, alt: r.ladoGrafite, rot: "carbono puro", val: volume(r.Vg) },
+    ];
+    const hMax = Math.max(K.alturaPessoa, r.ladoMadeira * 1.3, r.ladoGrafite * 1.3, r.hCO2, 1) * 1.12;
+    let s = (chao - 26) / hMax;
+    const gap = 26, minW = estreito ? 92 : 62;
+    // garante que tudo caiba na largura, contando a largura mínima reservada para os rótulos
+    for (let i = 0; i < 20 && itens.reduce((a, it) => a + Math.max(it.larg * 1.3 * s, minW) + gap, 0) > W - esq - 10; i++) s *= 0.85;
+    const p = [];
+    // camada de CO₂ ao fundo
+    const hc = r.hCO2 * s;
+    p.push(`<rect x="${esq}" y="${(chao - hc).toFixed(1)}" width="${W - esq}" height="${hc.toFixed(1)}" class="co2"/>` +
+      `<line x1="${esq}" x2="${W}" y1="${(chao - hc).toFixed(1)}" y2="${(chao - hc).toFixed(1)}" class="co2-topo"/>` +
+      `<text x="${W - 6}" y="${Math.max(12, chao - hc - 5).toFixed(1)}" text-anchor="end" class="rot co2-rot">camada de CO₂: ${comprimento(r.hCO2)}</text>`);
+    // régua
+    const passoR = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].find((v) => (chao - 26) / s / v <= 6) || 1000;
+    for (let v = 0; v <= (chao - 20) / s; v += passoR) {
+      const y = chao - v * s;
+      p.push(`<line x1="${esq - 5}" x2="${esq}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" class="eixo"/><text x="${esq - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" class="tick">${num(v)} m</text>`);
+    }
+    p.push(`<line x1="${esq}" x2="${esq}" y1="${chao}" y2="14" class="eixo"/><line x1="${esq}" x2="${W}" y1="${chao}" y2="${chao}" class="solo"/>`);
+    let x = esq + gap;
+    for (const it of itens) {
+      const w = it.larg * s, h = it.alt * s, cx = x + w / 2;
+      if (it.id === "pessoa") {
+        const hh = Math.max(h, 4), cab = hh * 0.13;
+        p.push(`<g class="pessoa"><circle cx="${cx.toFixed(1)}" cy="${(chao - hh + cab).toFixed(1)}" r="${cab.toFixed(1)}"/><rect x="${(cx - Math.max(w, 2) / 2).toFixed(1)}" y="${(chao - hh + cab * 2.1).toFixed(1)}" width="${Math.max(w, 2).toFixed(1)}" height="${(hh - cab * 2.1).toFixed(1)}" rx="${(Math.max(w, 2) / 3).toFixed(1)}"/></g>`);
+      } else if (h > 0) {
+        const d = Math.min(w * 0.3, 40);
+        p.push(`<g class="cubo ${it.id}"><path class="topo" d="M${x.toFixed(1)} ${(chao - h).toFixed(1)}l${d.toFixed(1)} ${(-d * 0.55).toFixed(1)}h${w.toFixed(1)}l${(-d).toFixed(1)} ${(d * 0.55).toFixed(1)}z"/>` +
+          `<path class="lado" d="M${(x + w).toFixed(1)} ${(chao - h).toFixed(1)}l${d.toFixed(1)} ${(-d * 0.55).toFixed(1)}v${h.toFixed(1)}l${(-d).toFixed(1)} ${(d * 0.55).toFixed(1)}z"/>` +
+          `<rect class="frente" x="${x.toFixed(1)}" y="${(chao - h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}"/></g>`);
+      }
+      const yTopo = chao - Math.max(it.alt * s, 4) - (it.id === "pessoa" ? 0 : Math.min(w * 0.3, 40) * 0.55);
+      p.push(`<text x="${cx.toFixed(1)}" y="${(yTopo - 18).toFixed(1)}" text-anchor="middle" class="rot">${it.rot}</text><text x="${cx.toFixed(1)}" y="${(yTopo - 5).toFixed(1)}" text-anchor="middle" class="rot val">${it.val}</text>`);
+      x += Math.max(w * 1.3, minW) + gap;
+    }
+    $("lado").innerHTML = p.join("");
+    $("lado").setAttribute("aria-label", `Cubo de madeira de ${comprimento(r.ladoMadeira)}, cubo de grafite de ${comprimento(r.ladoGrafite)} e camada de CO₂ de ${comprimento(r.hCO2)}, ao lado de uma pessoa de 1,75 m`);
+    $("lado-nota").innerHTML = `Madeira: cubo de <b>${comprimento(r.ladoMadeira)}</b> de aresta (espalhada sobre a área, daria uma camada de ${comprimento(r.camadaMadeira)}). ` +
+      `Carbono puro, compactado como grafite: cubo de <b>${comprimento(r.ladoGrafite)}</b>. ` +
+      `Se todo esse carbono virasse CO₂ e o gás ficasse parado sobre a área, sem se misturar ao ar, a camada teria <b>${comprimento(r.hCO2)}</b> de altura.`;
+  }
+
+  // ---------- desafio ----------
+  function novoDesafio() {
+    const ls = LUGARES.filter((l) => densLugar(l) > 0), lug = ls[Math.floor(Math.random() * ls.length)];
+    const objs = ["vaca", "carro", "elefante", "pessoa"], ob = objs[Math.floor(Math.random() * objs.length)];
+    const r = calcular(densLugar(lug), 1, { fc: K.fc, rhoMadeira: K.rhoMadeira }), n = equivalencia(r.B, OBJETOS[ob], AREAS.ha).n;
+    desafio.atual = { lug, ob, r, n, ops: opcoesDesafio(n), resp: null };
+    desenharDesafio();
+  }
+  function desenharDesafio() {
+    const d = desafio.atual, O = OBJETOS[d.ob];
+    $("des-pergunta").innerHTML = `Em <b>1 hectare de ${esc(d.lug.nome.toLowerCase())}</b>, a biomassa seca acima do solo pesa o mesmo que quantos ${O.icone} <b>${esc(O.varios)}</b>?`;
+    $("des-ops").innerHTML = d.ops.map((o, i) => `<button type="button" class="chip opcao${d.resp === null ? "" : o.certo ? " certa" : d.resp === i ? " errada" : ""}" data-i="${i}"${d.resp === null ? "" : " disabled"}>≈ ${contagem(o.v)}</button>`).join("");
+    $("des-ops").querySelectorAll("button").forEach((b) => (b.onclick = () => {
+      d.resp = +b.dataset.i; desafio.total++; if (d.ops[d.resp].certo) desafio.acertos++; desenharDesafio();
+    }));
+    $("des-placar").textContent = desafio.total ? `${desafio.acertos} de ${desafio.total}` : "";
+    $("des-resp").hidden = d.resp === null; $("des-ver").hidden = d.resp === null;
+    if (d.resp !== null) {
+      $("des-resp").innerHTML = `${d.ops[d.resp].certo ? "<b>Acertou!</b>" : "<b>Quase.</b>"} ${num(densLugar(d.lug))} t C ÷ ${num(K.fc, 2)} = ${massa(d.r.B)} de biomassa seca ÷ ${num(O.kg)} kg = <b>${contagem(d.n)} ${esc(O.varios)}</b>.`;
+    }
+  }
+  $("des-novo").addEventListener("click", novoDesafio);
+  $("des-ver").addEventListener("click", () => {
+    const d = desafio.atual; S.lugar = d.lug.id; S.dens = densLugar(d.lug); S.area = "ha"; S.obj = d.ob; render();
+    $("resultado").scrollIntoView({ behavior: "smooth", block: "start" });
   });
+
+  // ---------- Brasil inteiro (só com o integrado a 30 m) ----------
+  function desenharBrasil() {
+    const t = DADOS.D && totalBrasil(DADOS.D);
+    if (!t) { $("br-corpo").innerHTML = `<p class="sub">Aparece aqui quando a estatística de 30 m do mapa integrado alfa v0_1 entrar no explorador. Até lá, esta aba não usa totais nacionais de prévias em outras escalas.</p>`; return; }
+    const pg = t.tC / 1e9, co2 = (t.tC * K.co2PorC) / 1e9;
+    $("br-corpo").innerHTML = `<div class="kpis"><div class="card kpi"><div class="label">Carbono acima do solo, Brasil, ${t.ano}</div><div class="value">${num(pg)}<small>bilhões de t C</small></div><div class="tnote">${esc(t.fonte.replace(/_/g, " "))}, estatística 30 m</div></div>` +
+      `<div class="card kpi"><div class="label">Se virasse CO₂</div><div class="value">${num(co2)}<small>bilhões de t CO₂</small></div><div class="tnote">≈ ${num(co2 / 37.4, 2)} anos das emissões fósseis do mundo (37,4 bilhões de t CO₂ em 2024)</div></div>` +
+      `<div class="card kpi"><div class="label">Comparado com todas as pessoas do planeta</div><div class="value">${num(pg / 0.06)}<small>vezes</small></div><div class="tnote">o carbono de toda a humanidade é cerca de 0,06 bilhão de t C</div></div></div>`;
+  }
+
+  // ---------- dados ----------
   render();
+  novoDesafio();
+  desenharBrasil();
+  if (typeof win.fetch === "function") {
+    win.fetch("../dados.json").then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((D) => {
+      DADOS.D = D;
+      for (const l of LUGARES) { const x = escolherFonte(D, l); if (x) DADOS.por[l.id] = x; }
+      const lug = lugarAtual(); if (lug) S.dens = densLugar(lug);
+      render(); desenharBrasil();
+      if (desafio.atual && desafio.atual.resp === null) novoDesafio();
+    }).catch(() => { $("origem").insertAdjacentHTML("beforeend", " <span class=\"aviso\">Os dados do explorador não carregaram; usando a cópia de 29/11.</span>"); });
+  }
 }
-if (typeof module !== "undefined" && module.exports) module.exports = { calcular, proporcoes, iniciar, validarSnapshot, CHAVE_TRANSFERENCIA };
-if (typeof document !== "undefined") iniciar(document);
+
+if (typeof module !== "undefined" && module.exports) module.exports = { K, AREAS, OBJETOS, LUGARES, calcular, equivalencia, passoIcone, densidadeLugar, escolherFonte, totalBrasil, opcoesDesafio, areaHa, num, massa, volume, comprimento };
+if (typeof document !== "undefined" && document.getElementById("cima")) iniciar(document, window);

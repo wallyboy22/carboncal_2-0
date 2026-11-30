@@ -68,10 +68,21 @@ button { font: inherit; }
 .btn[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .tag { font: 600 0.7rem var(--mono); letter-spacing: 0.04em; padding: 5px 10px; border-radius: 999px; background: var(--accent-weak); color: var(--ink-2); white-space: nowrap; }
 
-.layout { display: grid; grid-template-columns: 268px minmax(0, 1fr); gap: 20px; align-items: start; padding-top: 18px; }
-.painel { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; background: var(--surface); border: 1px solid var(--ring); border-radius: 14px; box-shadow: var(--shadow); padding: 14px 14px 16px; display: flex; flex-direction: column; gap: 15px; }
+.layout { display: grid; grid-template-columns: 268px minmax(0, 1fr); gap: 24px; align-items: start; padding-top: 16px; }
+.painel { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; background: var(--surface); border: 1px solid var(--ring); border-radius: 14px; box-shadow: var(--shadow); padding: 16px; display: flex; flex-direction: column; gap: 16px; }
 @media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } .painel { position: static; max-height: none; } }
 .pgrupo { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+/* "mais filtros": sempre aberto na tela larga; no celular fica recolhido com um resumo da seleção (revisão de espaço, 30/11) */
+.mais > summary { display: none; }
+.mais-corpo { display: flex; flex-direction: column; gap: 16px; }
+@media (max-width: 900px) {
+  .mais > summary { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; cursor: pointer; font-weight: 700; font-size: 0.86rem; color: var(--ink); padding: 6px 0; list-style: none; }
+  .mais > summary::-webkit-details-marker { display: none; }
+  .mais > summary::before { content: "▸"; color: var(--muted); }
+  .mais[open] > summary::before { content: "▾"; }
+  .mais > summary span { font-weight: 400; color: var(--muted); font-size: 0.8rem; }
+  .mais[open] > summary { margin-bottom: 8px; }
+}
 .flabel { font: 600 0.66rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--axis); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: 4px 10px; font-size: 0.8rem; font-weight: 600; cursor: pointer; line-height: 1.3; }
@@ -89,7 +100,8 @@ input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor
 .seg button { border: 0; background: transparent; padding: 5px 10px; border-radius: 7px; font-size: 0.78rem; font-weight: 600; color: var(--ink-2); cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 
-.abas { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--axis); margin-bottom: 16px; }
+.abas { display: flex; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--axis); margin-bottom: 16px; }
+@media (max-width: 640px) { .abas { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; } .abas button { white-space: nowrap; padding: 8px 11px; } }
 .abas button { border: 0; background: transparent; padding: 9px 14px; font-size: 0.92rem; font-weight: 600; color: var(--ink-2); cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1px; }
 .abas button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
 .aba[hidden] { display: none; }
@@ -102,16 +114,31 @@ input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor
 .glifo { width: 13px; height: 13px; flex: none; }
 
 .kpis { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); margin-bottom: 16px; }
-.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 16px 18px; min-width: 0; box-shadow: var(--shadow); }
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 16px; min-width: 0; box-shadow: var(--shadow); }
 .bloco { margin-bottom: 16px; }
 /* cartões no estilo do PPT do Solo: rótulo pequeno, número grande, variação colorida */
 .kpi { border: 1px solid var(--ring); border-radius: 12px; }
 .kpi .label { font: 500 0.82rem var(--ppt); color: var(--ink-2); letter-spacing: 0.01em; }
-.kpi .value { font: 700 2.3rem/1.1 var(--ppt); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.kpi .value { font: 700 2rem/1.1 var(--ppt); margin-top: 4px; font-variant-numeric: tabular-nums; }
 .kpi .value small { font: 700 1.05rem var(--ppt); margin-left: 6px; }
-.kpi .delta { font: 500 0.95rem var(--ppt); color: var(--destaque); margin-top: 6px; }
+.kpi .delta { font: 500 0.9rem var(--ppt); color: var(--destaque); margin-top: 4px; }
 .kpi .tnote { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
 .grid2 { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin-bottom: 16px; align-items: start; }
+.grid2 > div > .card, .col > div > .card { margin-bottom: 0; }
+.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.col > div:empty { display: none; }
+.col .note { margin: 0; }
+.col > .kpis { margin: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.col > .kpis .kpi { padding: 12px; }
+.col > .kpis .value { font-size: 1.7rem; }
+.col > .kpis .delta { font-size: 0.8rem; }
+@media (max-width: 520px) { .col > .kpis { grid-template-columns: minmax(0, 1fr); } }
+/* tela estreita: uma coluna na ordem de leitura (números, mapa, série, nota, códigos) */
+@media (max-width: 1180px) { .grid2.mapa > .col { display: contents; } #kpis { order: 1; } #card-mapa { order: 2; } #card-serie { order: 3; } #nota-foco { order: 4; } #card-codigos { order: 5; } }
+table.compacto th, table.compacto td { padding: 5px 6px; }
+.grupos-f { display: flex; flex-wrap: wrap; gap: 0 24px; align-items: flex-start; }
+.gf { flex: var(--n, 1) 1 calc(var(--n, 1) * 196px); min-width: min(100%, 196px); }
+.gf .cards-f { grid-template-columns: repeat(auto-fill, minmax(min(186px, 100%), 1fr)); gap: 8px; }
 .grid2.mapa { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); }
 @media (max-width: 1180px) { .grid2, .grid2.mapa { grid-template-columns: minmax(0, 1fr); } }
 .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 10px; }
@@ -123,7 +150,7 @@ input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); cursor
 .cv { position: relative; }
 .cv canvas { display: block; width: 100%; }
 .tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--page); padding: 7px 10px; border-radius: 7px; font-size: 0.8rem; z-index: 40; max-width: 320px; display: none; }
-.multiplos { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
+.multiplos { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); }
 .mini { border: 1px solid var(--ring); border-top: 3px solid var(--c); border-radius: 10px; padding: 10px 12px 8px; min-width: 0; }
 .mini-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .mini h4 { margin: 0; font-size: 0.95rem; }
@@ -143,7 +170,7 @@ td .sw { margin-right: 6px; vertical-align: -1px; }
 tr.tot td { font-weight: 700; border-top: 1.5px solid var(--ink); }
 /* mapa */
 .mapa-box { position: relative; background: var(--paper-2); border-radius: 10px; min-height: 260px; display: flex; align-items: center; justify-content: center; padding: 8px; }
-.mapa-box img { max-width: 100%; max-height: 520px; display: block; }
+.mapa-box img { max-width: 100%; max-height: min(460px, 52vh); display: block; }
 .mapa-ano { position: absolute; top: 8px; left: 12px; font: 500 1.6rem var(--ppt); color: var(--ink); }
 .mapa-vazio { color: var(--muted); font-size: 0.86rem; text-align: center; padding: 30px; }
 .barra-leg { display: grid; grid-template-columns: repeat(13, 1fr); margin-top: 8px; }
@@ -155,7 +182,7 @@ tr.tot td { font-weight: 700; border-top: 1.5px solid var(--ink); }
 .method dl { display: grid; grid-template-columns: minmax(140px, 220px) minmax(0, 1fr); gap: 8px 16px; margin: 0; font-size: 0.9rem; }
 .method dt { font-weight: 700; } .method dd { margin: 0; color: var(--ink-2); }
 @media (max-width: 640px) { .method dl { grid-template-columns: minmax(0, 1fr); } }
-.faixa-t { font: 700 0.74rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 22px 0 10px; display: flex; gap: 10px; align-items: center; }
+.faixa-t { font: 700 0.74rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 24px 0 8px; display: flex; gap: 10px; align-items: center; }
 .faixa-t:first-child { margin-top: 0; }
 .faixa-t::after { content: ""; flex: 1; height: 1px; background: var(--axis); }
 .faixa-t b { color: var(--ink); font-weight: 700; letter-spacing: 0.04em; }
@@ -171,8 +198,16 @@ tr.tot td { font-weight: 700; border-top: 1.5px solid var(--ink); }
 .selo { font: 600 0.6rem var(--mono); padding: 1px 5px; border-radius: 5px; background: var(--paper-2); color: var(--ink-2); letter-spacing: 0.02em; }
 .chip[aria-pressed="true"] .selo { background: rgba(255,255,255,0.25); color: inherit; }
 tr.grp td { font-weight: 700; background: var(--paper-2); }
-.pg-tit { font: 700 1.2rem/1.3 var(--ppt); margin: 0 0 12px; letter-spacing: 0; }
-.pg-tit #titulo-recorte { color: var(--accent); }
+.eyebrow { font: 700 0.74rem/1.3 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 4px; }
+.eyebrow #titulo-recorte { color: var(--accent); }
+.pg-tit { font: 700 1.35rem/1.3 var(--ppt); margin: 0 0 16px; letter-spacing: 0; max-width: 70ch; }
+/* aviso de versão: faixa fina; o texto completo abre no clique */
+.aviso-c { margin: 0 0 16px; font-size: 0.8rem; color: var(--ink-2); }
+.aviso-c > summary { cursor: pointer; list-style: none; display: inline-flex; gap: 8px; align-items: baseline; border-left: 4px solid var(--warn-line); background: var(--warn-bg); padding: 4px 10px; border-radius: 0 8px 8px 0; }
+.aviso-c > summary::-webkit-details-marker { display: none; }
+.aviso-c > summary i { font-style: normal; color: var(--muted); text-decoration: underline; }
+.aviso-c[open] > summary { margin-bottom: 8px; }
+.aviso-c .note { margin: 0; }
 .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--page); padding: 8px 14px; border-radius: 8px; font-size: 0.85rem; z-index: 50; }
 footer { padding-block: 20px 40px; font-size: 0.8rem; color: var(--muted); }
 </style>
@@ -186,11 +221,12 @@ footer { padding-block: 20px 40px; font-size: 0.8rem; color: var(--muted); }
 <main class="wrap layout">
   <aside class="painel" aria-label="Filtros">
     <div class="pgrupo"><span class="flabel" id="l-bioma">Bioma</span><div class="chips" id="f-bioma" role="group" aria-labelledby="l-bioma"></div></div>
-    <label class="pgrupo"><span class="flabel">Estado</span><select id="f-uf"></select></label>
     <div class="pgrupo"><span class="flabel" id="l-ano">Ano</span>
       <div class="year-row"><output id="f-ano-val"></output><input type="range" id="f-ano" step="1" aria-labelledby="l-ano"></div>
       <div class="range-scale"><span id="ano-min"></span><span id="ano-max"></span></div>
     </div>
+    <details class="mais" id="mais-filtros" open><summary>Mais filtros<span id="mais-resumo"></span></summary><div class="mais-corpo">
+    <label class="pgrupo"><span class="flabel">Estado</span><select id="f-uf"></select></label>
     <label class="pgrupo"><span class="flabel">Cobertura (Col. 11)</span><select id="f-cob"></select></label>
     <div class="pgrupo"><span class="flabel" id="l-nivel">Nível da legenda</span><div class="seg" id="f-nivel" role="group" aria-labelledby="l-nivel"></div>
       <p class="pnota" id="nivel-nota"></p></div>
@@ -198,6 +234,7 @@ footer { padding-block: 20px 40px; font-size: 0.8rem; color: var(--muted); }
     <div class="pgrupo" id="g-base" hidden><span class="flabel" id="l-base">Referência (base)</span><div class="chips" id="f-base" role="group" aria-labelledby="l-base"></div></div>
     <div class="pgrupo"><span class="flabel">Unidade</span><span class="tag" style="align-self:flex-start;white-space:normal" title="Fontes em biomassa (AGB) convertidas com C = 0,47 × AGB">t C/ha · carbono vivo acima do solo</span>
       <p class="pnota">As fontes se sobrepõem: os valores não devem ser somados entre fontes.</p></div>
+    </div></details>
   </aside>
 
   <div class="conteudo" id="conteudo"></div>
@@ -437,7 +474,7 @@ function hachura(ctx, T, k) {
   c.beginPath(); c.moveTo(0, 8 * k); c.lineTo(8 * k, 0); c.moveTo(-2 * k, 2 * k); c.lineTo(2 * k, -2 * k); c.moveTo(6 * k, 10 * k); c.lineTo(10 * k, 6 * k); c.stroke();
   return ctx.createPattern(p, "repeat");
 }
-function alturaCanvas(spec, W) { return spec.tipo === "pares" ? 14 + spec.linhas.length * 58 + 42 : (spec.ref ? 34 : 6) + spec.linhas.length * (W < 560 ? 44 : 46) + 6; }
+function alturaCanvas(spec, W) { return spec.tipo === "pares" ? 14 + spec.linhas.length * 48 + 42 : (spec.ref ? 34 : 6) + spec.linhas.length * (W < 560 ? 44 : 46) + 6; }
 // desenha em ctx (já escalado) numa largura W; devolve regiões para o tooltip
 function pintar(ctx, spec, T, W) {
   const zonas = [];
@@ -489,7 +526,7 @@ function pintar(ctx, spec, T, W) {
     ctx.font = `500 13px ${FONTE_CV}`;
     const rot = Math.min(Math.max(110, W * 0.3), Math.max(90, ...spec.linhas.map((l) => ctx.measureText(l.nome).width + 14)));
     const corta = (t) => { if (ctx.measureText(t).width <= rot - 14) return t; while (t.length > 3 && ctx.measureText(t + "…").width > rot - 14) t = t.slice(0, -1); return t + "…"; };
-    const x0 = rot, larg = W - rot - 10, rowH = 58, bh = 19, topo = 14;
+    const x0 = rot, larg = W - rot - 10, rowH = 48, bh = 17, topo = 14;
     const max = spec.max || Math.max(1e-9, ...spec.linhas.flatMap((l) => [l.a.v, l.b.v])) * 1.25;
     const esc = (v) => larg * Math.max(0, v) / max;
     // grade vertical
@@ -559,22 +596,42 @@ function temPixelRecorte(f) { return linhasRecorte([f]).some((l) => l[6] > 0); }
 // Explorador
 // =====================================================================
 function htmlExplorador() {
-  return `<h1 class="pg-tit"><span id="titulo-pagina">Carbono na biomassa acima do solo</span> · <span id="titulo-recorte"></span></h1><div id="aviso"></div>
+  return `<p class="eyebrow">Carbono na biomassa acima do solo · <span id="titulo-recorte"></span></p><h1 class="pg-tit" id="conclusao"></h1><div id="aviso"></div>
   <div class="abas" role="tablist">${[["geral", "Visão geral"], ["cobertura", "Por cobertura"], ["regioes", "Por recorte"], ["fontes", "Fontes"], ["metodo", "Método"]]
     .map(([v, t]) => `<button type="button" role="tab" data-aba="${v}" aria-selected="${v === S.aba}">${t}</button>`).join("")}</div>
-  <div class="aba" data-aba="geral"><h2 class="faixa-t" id="faixa-foco"></h2><div class="kpis" id="kpis"></div>
-    <div class="grid2 mapa"><div id="card-mapa"></div><div id="card-serie"></div></div>
-    <div id="nota-foco"></div><div id="card-codigos"></div>
-    <h2 class="faixa-t">Dados de entrada (GT)</h2><div class="cards-f" id="cards-entrada"></div>
-    <h2 class="faixa-t">Bases alternativas (candidatas)</h2><div class="cards-f" id="cards-alt"></div>
-    <h2 class="faixa-t">Referências bibliográficas</h2><div class="cards-f" id="cards-ref"></div>
-    <h2 class="faixa-t">Tudo junto</h2><div id="card-tudo"></div><div id="card-tudo-tab"></div><div id="card-pares"></div></div>
-  <div class="aba" data-aba="cobertura"><div id="card-cob"></div><div id="card-comp"></div><div id="card-tabcob"></div></div>
-  <div class="aba" data-aba="regioes"><div id="card-reg"></div><div id="card-tabreg"></div></div>
+  <div class="aba" data-aba="geral"><h2 class="faixa-t" id="faixa-foco"></h2>
+    <div class="grid2 mapa"><div class="col"><div id="card-mapa"></div><div id="nota-foco"></div></div><div class="col"><div class="kpis" id="kpis"></div><div id="card-serie"></div><div id="card-codigos"></div></div></div>
+    <div class="grupos-f"><div class="gf" id="gf-entrada"><h2 class="faixa-t">Dados de entrada (GT)</h2><div class="cards-f" id="cards-entrada"></div></div>
+      <div class="gf" id="gf-alt"><h2 class="faixa-t">Bases alternativas (candidatas)</h2><div class="cards-f" id="cards-alt"></div></div>
+      <div class="gf" id="gf-ref"><h2 class="faixa-t">Referências bibliográficas</h2><div class="cards-f" id="cards-ref"></div></div></div>
+    <h2 class="faixa-t">Tudo junto</h2><div class="grid2"><div id="card-tudo"></div><div id="card-tudo-tab"></div></div><div id="card-pares"></div></div>
+  <div class="aba" data-aba="cobertura"><div class="grid2"><div id="card-cob"></div><div id="card-tabcob"></div></div><div id="card-comp"></div></div>
+  <div class="aba" data-aba="regioes"><div class="grid2"><div id="card-reg"></div><div id="card-tabreg"></div></div></div>
   <div class="aba" data-aba="fontes"><div id="card-mult"></div><div id="card-dot"></div></div>
   <div class="aba" data-aba="metodo">${metodoHtml()}</div>`;
 }
+// título-conclusão: o que a pessoa precisa saber desta aba, em uma frase
+function conclusaoExplorador() {
+  const f = S.foco, R = nomeRecorte(), quem = ehIntegrado(f) ? "" : ` segundo ${nomeF(f)}`;
+  const t = serieAnual(f)[S.ano];
+  if (S.aba === "metodo") return "De onde vem cada número desta página";
+  if (!t) return `${nomeF(f)} não tem dado em ${S.ano} neste recorte`;
+  const c = t.b * fator(f), d = dens(t, f);
+  if (S.aba === "cobertura" || S.aba === "regioes") {
+    const det = S.aba === "cobertura" ? "cob" : detAuto(S.det), rs = porRegiao(f, S.ano, det).filter((r) => r.b > 0).sort((a, b) => b.b - a.b);
+    if (!rs.length) return `${R}: sem carbono em ${S.ano}`;
+    const tb = rs.reduce((x, r) => x + r.b, 0), ta = rs.reduce((x, r) => x + r.ac, 0), r0 = rs[0];
+    return S.aba === "cobertura" ? `${r0.nome} guarda ${pct(100 * r0.b / tb)} do carbono em ${pct(100 * r0.ac / ta)} da área (${S.ano})${quem}`
+      : `Por ${nomeDet(det)}, ${r0.nome} guarda ${pct(100 * r0.b / tb)} do carbono do recorte em ${S.ano}${quem}`;
+  }
+  if (S.aba === "fontes") {
+    const ds = FONTES.filter(temPixelRecorte).map((x) => { const tx = serieAnual(x)[anoUsado(x)]; return tx ? dens(tx, x) : null; }).filter((x) => x != null && x > 0);
+    return ds.length > 1 ? `As fontes vão de ${f1.format(Math.min(...ds))} a ${f1.format(Math.max(...ds))} t C/ha neste recorte; ${nomeF(f)} fica em ${f1.format(d)}` : `${R}: ${f1.format(d)} t C/ha`;
+  }
+  return `${R} tem ${massaTxt(c)} acima do solo em ${S.ano}, ${f1.format(d)} t C/ha em média${quem}`;
+}
 function renderExplorador() {
+  $("conclusao").textContent = conclusaoExplorador();
   const f = S.foco, T = tokens(temaAtual());
   const sa = serieAnual(f), anos = Object.keys(sa).map(Number).sort((a, b) => a - b);
   const temAno = !!sa[S.ano];
@@ -591,8 +648,7 @@ function renderExplorador() {
       <div class="card kpi"><div class="label">Densidade média · ${S.ano}</div><div class="value">${d == null ? "—" : f1.format(d)}<small>t C/ha</small></div>
         <div class="delta">${d0 != null && anos[0] < S.ano ? `${f1.format(d0)} t C/ha em ${anos[0]}` : "Σ carbono ÷ área com pixel"}</div></div>
       <div class="card kpi"><div class="label">Área com dado · ${S.ano}</div><div class="value">${area(t.a).replace(/^([\d.,]+) (.+)$/, "$1<small>$2</small>")}</div>
-        <div class="delta">${t.ac ? pct(100 * t.a / t.ac) : "—"} da área do recorte (${area(t.ac)})</div>
-        <div class="tnote">${esc(nomeF(f))} · ${esc(nomeCob())}</div></div>`;
+        <div class="delta">${t.ac ? pct(100 * t.a / t.ac) : "—"} da área do recorte (${area(t.ac)})</div></div>`;
   } else $("kpis").innerHTML = `<p class="note"><b>${esc(nomeF(f))}</b> não tem dado em ${S.ano} neste recorte. Anos: ${(D.anos[f] || []).join(", ")}.</p>`;
 
   // mapa
@@ -624,6 +680,7 @@ function renderExplorador() {
   };
   const comPix = FONTES.filter(temPixelRecorte);
   ["entrada", "alt", "ref"].forEach((g) => { const fs = comPix.filter((x) => grupoF(x) === g);
+    $("gf-" + g).style.setProperty("--n", Math.max(1, fs.length));
     $("cards-" + g).innerHTML = fs.length ? fs.map(cartaoF).join("") : `<p class="pnota">Nenhuma fonte deste grupo com pixel neste recorte.</p>`; });
   renderNotaFoco(f); renderCodigos(f);
   renderTudoJunto(f, comPix);
@@ -684,8 +741,8 @@ function renderExplorador() {
   // tabela por cobertura
   CARTOES["tabcob"] = { titulo: `Tabela por cobertura (nível ${S.nivel}) · ${S.ano}`, unidade: "ha, t C e t C/ha", metodo: "densidade = carbono ÷ área com pixel", csv: CARTOES["c-cob"].csv };
   $("card-tabcob").innerHTML = cardHtml("tabcob", `Tabela por cobertura (nível ${S.nivel}) · ${S.ano}`, `${esc(nomeF(f))} · ${esc(nomeRecorte())}`, "",
-    `<div class="scroll"><table><thead><tr><th>Cobertura</th><th>Área da classe</th><th>Área com pixel</th><th>Carbono</th><th>t C/ha</th></tr></thead><tbody>${nos.map((x) =>
-      `<tr><td><i class="sw" style="background:${x.no.cor};${luminancia(x.no.cor) > 0.72 ? "border:1px solid var(--ink-2)" : ""}"></i>${esc(x.no.nome)}</td><td>${area(x.ac)}</td><td>${area(x.a)}</td><td>${massaTxt(x.b * fator(f))}</td><td>${dens(x, f) == null ? "—" : f1.format(dens(x, f))}</td></tr>`).join("")}
+    `<div class="scroll"><table class="compacto"><thead><tr><th>Cobertura</th><th>Área da classe</th><th>Área c/ pixel</th><th>Carbono</th><th>t C/ha</th></tr></thead><tbody>${nos.map((x) =>
+      `<tr><td style="white-space:normal;min-width:140px"><i class="sw" style="background:${x.no.cor};${luminancia(x.no.cor) > 0.72 ? "border:1px solid var(--ink-2)" : ""}"></i>${esc(x.no.nome)}</td><td>${area(x.ac)}</td><td>${area(x.a)}</td><td>${massaTxt(x.b * fator(f))}</td><td>${dens(x, f) == null ? "—" : f1.format(dens(x, f))}</td></tr>`).join("")}
       <tr class="tot"><td>Total</td><td>${area(tot.ac)}</td><td>${area(tot.a)}</td><td>${massaTxt(tot.b * fator(f))}</td><td>${dMedia == null ? "—" : f1.format(dMedia)}</td></tr></tbody></table></div>`, { soCsv: true });
 
   // por região
@@ -755,9 +812,9 @@ function renderCodigos(f) {
     csv: () => [["codigo", "fonte", "a_confirmar", "carbono_t", "pct_carbono", "area_com_pixel_ha", "densidade_t_C_ha"],
       ...cods.map((c) => [c, nomeC(c), conf.has(c) ? "sim" : "", por[c].t, tT ? 100 * por[c].t / tT : null, por[c].a, por[c].a ? por[c].t / por[c].a : null])] };
   $("card-codigos").innerHTML = cardHtml("c-codigos", tit, `${esc(nomeRecorte())} · todas as coberturas. Cada pixel do integrado guarda o código da fonte usada naquele ano (banda <code>fonte_${ano}</code>).`, "",
-    `<div class="scroll"><table><thead><tr><th>Cód.</th><th>Fonte do pixel</th><th style="min-width:160px">Parte do carbono</th><th>Carbono</th><th>Área com pixel</th><th>t C/ha</th></tr></thead><tbody>${cods.map((c) => {
+    `<div class="scroll"><table class="compacto"><thead><tr><th>Cód.</th><th style="text-align:left">Fonte do pixel</th><th>Parte do carbono</th><th>Carbono</th><th>Área com pixel</th><th>t C/ha</th></tr></thead><tbody>${cods.map((c) => {
       const p = tT ? 100 * por[c].t / tT : 0;
-      return `<tr><td>${c}</td><td>${esc(nomeC(c))}${selos(c)}</td><td><span class="barra-in" style="display:inline-block;vertical-align:middle;height:10px;border-radius:3px;background:var(--ink-2);opacity:.55;width:${Math.max(p, p > 0 ? 1 : 0) * 1.2}px"></span> ${pct(p)}</td><td>${massaTxt(por[c].t)}</td><td>${area(por[c].a)}</td><td>${por[c].a ? f1.format(por[c].t / por[c].a) : "—"}</td></tr>`; }).join("")}
+      return `<tr><td>${c}</td><td style="text-align:left;white-space:normal;min-width:150px">${esc(nomeC(c))}${selos(c)}</td><td><span class="barra-in" style="display:inline-block;vertical-align:middle;height:10px;border-radius:3px;background:var(--ink-2);opacity:.55;width:${Math.max(p, p > 0 ? 1 : 0) * 0.7}px"></span> ${pct(p)}</td><td>${massaTxt(por[c].t)}</td><td>${area(por[c].a)}</td><td>${por[c].a ? f1.format(por[c].t / por[c].a) : "—"}</td></tr>`; }).join("")}
     <tr class="grp"><td></td><td>Total</td><td></td><td>${massaTxt(tT)}</td><td>${area(tA)}</td><td>${tA ? f1.format(tT / tA) : "—"}</td></tr></tbody></table></div>
     <p class="pnota">Códigos +100 = fonte provisória no lugar de uma entrega do GT que ainda falta. Zero por regra (99) é diferente de “sem dado” (0). ${conf.size ? esc(IF.nota_confirmar || `Códigos ${[...conf].join(", ")} em verificação.`) : ""}</p>`, { soCsv: true });
 }
@@ -802,9 +859,9 @@ function renderTudoJunto(f, comPix) {
     csv: () => [["grupo", "fonte", "ano", "carbono_t", "densidade_t_C_ha", "area_com_pixel_ha", "dif_densidade_vs_foco_pct", "entrada_provisoria"],
       ...linhas.map((l) => [grupoF(l.x), nomeF(l.x), l.a, l.t ? l.t.b * fator(l.x) : null, l.d, l.t ? l.t.a : null, l.vs, FM[l.x] && FM[l.x].provis ? "sim" : ""])] };
   $("card-tudo-tab").innerHTML = cardHtml("tudo-tab", CARTOES["tudo-tab"].titulo, `${esc(nomeRecorte())} · ${esc(nomeCob())}. Diferença em relação à densidade da fonte em foco (${esc(nomeF(f))}).`, "",
-    `<div class="scroll"><table><thead><tr><th>Fonte</th><th>Ano</th><th>Carbono</th><th>t C/ha</th><th>Área com pixel</th><th>vs foco</th></tr></thead><tbody>${GRUPOS_F.map(([g, tg]) => {
+    `<div class="scroll"><table class="compacto"><thead><tr><th>Fonte</th><th>Ano</th><th>Carbono</th><th>t C/ha</th><th>Área c/ pixel</th><th>vs foco</th></tr></thead><tbody>${GRUPOS_F.map(([g, tg]) => {
       const ls = linhas.filter((l) => grupoF(l.x) === g); if (!ls.length) return "";
-      return `<tr class="grp"><td colspan="6">${tg}</td></tr>` + ls.map((l) => `<tr${l.x === f ? ' style="font-weight:700"' : ""}><td>${marca(l.x)} ${esc(nomeF(l.x))}${FM[l.x] && FM[l.x].provis ? " *" : ""}</td><td>${l.a}</td><td>${l.t ? massaTxt(l.t.b * fator(l.x)) : "—"}</td><td>${l.d == null ? "—" : f1.format(l.d)}</td><td>${l.t ? area(l.t.a) : "—"}</td><td>${l.x === f ? "foco" : l.vs == null ? "—" : sinal(l.vs, (y) => f0.format(y)) + "%"}</td></tr>`).join("");
+      return `<tr class="grp"><td colspan="6">${tg}</td></tr>` + ls.map((l) => `<tr${l.x === f ? ' style="font-weight:700"' : ""}><td style="white-space:normal;min-width:130px">${marca(l.x)} ${esc(nomeF(l.x))}${FM[l.x] && FM[l.x].provis ? " *" : ""}</td><td>${l.a}</td><td>${l.t ? massaTxt(l.t.b * fator(l.x)) : "—"}</td><td>${l.d == null ? "—" : f1.format(l.d)}</td><td>${l.t ? area(l.t.a) : "—"}</td><td>${l.x === f ? "foco" : l.vs == null ? "—" : sinal(l.vs, (y) => f0.format(y)) + "%"}</td></tr>`).join("");
     }).join("")}</tbody></table></div><p class="pnota">* referência que também entra no integrado como provisória, onde falta entrega do GT.</p>`, { soCsv: true });
 }
 
@@ -827,8 +884,7 @@ function cardMapa() {
   if (!S.mapa || !disp.includes(S.mapa)) S.mapa = disp.includes((FM[S.foco] || {}).mapa) ? FM[S.foco].mapa : disp[0] || "integrado";
   const m = imgMapa(S.mapa, S.ano, recorteMapa());
   return `<section class="card"><div class="card-head"><div><h3>Mapa · ${esc(CAMADAS_MAPA[S.mapa] || "")}</h3><p class="sub">${esc(nomeRecorte())}${m.ano && m.ano !== S.ano ? ` · ano mais próximo com mapa: ${m.ano}` : ""}${ehIntegrado(S.foco) && FM[S.foco].mapa !== S.mapa ? ` · ${esc(nomeF(S.foco))} ainda sem mapa próprio; mostrando ${esc(CAMADAS_MAPA[S.mapa] || S.mapa)}` : ""}. Contornos: ${recorteMapa() === "BR" ? "biomas" : recorteMapa().startsWith("b") ? "estados" : "biomas"}.${notaMapa()}</p></div>
-    <div class="acoes">${m.src ? `<div class="dl"><a class="btn" style="padding:2px 8px;font:600 0.68rem var(--mono)" href="${m.src}" download>PNG</a></div>` : ""}</div></div>
-    <label class="pgrupo" style="margin-bottom:8px"><select data-mapa="1" aria-label="Camada do mapa">${disp.map((c) => `<option value="${c}" ${c === S.mapa ? "selected" : ""}>${esc(CAMADAS_MAPA[c])}</option>`).join("")}</select></label>
+    <div class="acoes"><select data-mapa="1" aria-label="Camada do mapa" style="width:auto;max-width:190px">${disp.map((c) => `<option value="${c}" ${c === S.mapa ? "selected" : ""}>${esc(CAMADAS_MAPA[c])}</option>`).join("")}</select>${m.src ? `<div class="dl"><a class="btn" style="padding:2px 8px;font:600 0.68rem var(--mono)" href="${m.src}" download>PNG</a></div>` : ""}</div></div>
     <div class="mapa-box">${m.html}</div>${barraLegenda()}</section>`;
 }
 document.addEventListener("change", (e) => { if (e.target.matches("select[data-mapa]")) { S.mapa = e.target.value; render(); } });
@@ -872,9 +928,9 @@ function renderFontes() {
 // Comparação (integrado no centro, referências como base)
 // =====================================================================
 function htmlComparacao() {
-  return `<h1 class="pg-tit"><span id="titulo-pagina">Comparação: integrado × referências</span> · <span id="titulo-recorte"></span></h1><div id="aviso"></div><div class="kpis" id="kpis"></div><div id="card-mapas"></div><div id="card-cserie"></div>
-    <div class="grid2"><div id="card-pcob"></div><div id="card-preg"></div></div><div id="card-ctab"></div>
-    <section class="card method bloco">${metodoHtml(true)}</section>`;
+  return `<p class="eyebrow">Comparação: integrado × referências · <span id="titulo-recorte"></span></p><h1 class="pg-tit" id="conclusao"></h1><div id="aviso"></div><div class="kpis" id="kpis"></div><div id="card-mapas"></div>
+    <div class="grid2"><div id="card-cserie"></div><div id="card-ctab"></div></div>
+    <div class="grid2"><div id="card-pcob"></div><div id="card-preg"></div></div><section class="card method bloco">${metodoHtml(true)}</section>`;
 }
 function anoBase(b) { const an = D.anos[b] || []; return an.includes(S.ano) ? S.ano : anoMaisProximo(an, S.ano); }
 function renderComparacao() {
@@ -885,6 +941,7 @@ function renderComparacao() {
   const cf = tf ? tf.b * fator(f) : null, cb = tb ? tb.b * fator(b) : null;
   const card = (rot, v, delta, nota) => `<div class="card kpi"><div class="label">${rot}</div><div class="value">${v}</div><div class="delta">${delta}</div>${nota ? `<div class="tnote">${nota}</div>` : ""}</div>`;
   const mv = (c) => { if (c == null) return "—"; const [v, u] = massa(c); return `${v}<small>${u}</small>`; };
+  $("conclusao").textContent = cf != null && cb ? `${nomeF(f)} fica ${f0.format(Math.abs(100 * (cf - cb) / cb))}% ${cf < cb ? "abaixo" : "acima"} de ${nomeF(b)} (${nomeRecorte()}, ${af === ab ? af : `${af} × ${ab}`})` : `${nomeF(f)} × ${nomeF(b)}`;
   $("kpis").innerHTML = card(`${esc(nomeF(f))} · ${af}`, mv(cf), tf && dens(tf, f) != null ? `${f1.format(dens(tf, f))} t C/ha em ${area(tf.a)}` : "sem dado", "foco")
     + card(`${esc(nomeF(b))} · ${ab}`, mv(cb), tb && dens(tb, b) != null ? `${f1.format(dens(tb, b))} t C/ha em ${area(tb.a)}` : "sem dado", "base")
     + card("Foco ÷ base", cf != null && cb ? `${f2.format(cf / cb)}<small>×</small>` : "—", cf != null && cb != null ? `diferença: ${sinal(cf - cb, massaTxt)}` : "", af !== ab ? `anos diferentes: foco ${af}, base ${ab}` : "mesmo ano");
@@ -994,6 +1051,7 @@ function render() {
   // padrão: a versão mais recente do integrado
   if (!FOCOS.includes(S.foco)) S.foco = [MAIS_RECENTE, "gt_cerrado", "esa"].find((f) => f && FOCOS.includes(f)) || FOCOS[0] || comPixel[0] || FONTES[0];
   chipsGrupos($("f-foco"), FONTES.filter(podeFoco), S.foco, (f) => !comPixel.includes(f), (v) => { S.foco = v; render(); });
+  $("mais-resumo").textContent = [S.uf === "" ? "" : D.ufs[+S.uf], nomeCob(), "nível " + S.nivel, S.foco ? "foco: " + nomeF(S.foco) : ""].filter(Boolean).join(" · ");
   if (MODO === "comparacao") {
     $("g-base").hidden = false;
     const bases = BASES.filter((x) => x !== S.foco);
@@ -1002,7 +1060,7 @@ function render() {
   }
   // aviso de dados
   const faltam = INTEGRADOS.length ? [] : ["integrado"];
-  $("aviso").innerHTML = (D.meta && D.meta.aviso_html ? D.meta.aviso_html : "")
+  $("aviso").innerHTML = (D.meta && D.meta.aviso_html ? `<details class="aviso-c"><summary><b>Versão de trabalho</b> 30 m, estatística por carta · números preliminares <i>detalhes</i></summary>${D.meta.aviso_html}</details>` : "")
     + (faltam.length ? `<p class="note"><b>Em processamento:</b> as estatísticas a 30 m do mapa integrado alfa v0_1 e das referências públicas ainda estão sendo calculadas. Enquanto isso, o foco é ${esc(nomeF(S.foco))}${MODO === "comparacao" ? " e a base é uma das fontes já calculadas" : ""}; os mapas do integrado e das referências já estão disponíveis.</p>` : "");
   if (MODO === "comparacao") renderComparacao(); else renderExplorador();
   document.querySelectorAll(".aba").forEach((a) => (a.hidden = a.dataset.aba !== S.aba));
@@ -1010,6 +1068,7 @@ function render() {
 document.addEventListener("click", (e) => {
   const t = e.target.closest(".abas [data-aba]"); if (!t) return;
   S.aba = t.dataset.aba; document.querySelectorAll(".abas [data-aba]").forEach((x) => x.setAttribute("aria-selected", x === t));
+  if (MODO === "explorador" && D) $("conclusao").textContent = conclusaoExplorador();
   document.querySelectorAll(".aba").forEach((a) => (a.hidden = a.dataset.aba !== S.aba));
   Object.keys(CARTOES).forEach((id) => { const el = $(id); if (el && el.closest(".aba") && !el.closest(".aba").hidden) grafico(id); });
   history.replaceState(null, "", "#" + S.aba);
@@ -1083,6 +1142,7 @@ document.addEventListener("click", async (e) => {
 // tema: o botão fica no topo compartilhado (topo.js), que grava "carboncal:tema" e avisa com "mb:tema"
 addEventListener("mb:tema", () => { if (D) render(); });
 
+if (matchMedia("(max-width: 900px)").matches) $("mais-filtros").open = false;
 (async () => {
   if (!D) D = await (await fetch(BASE + "dados.json")).json();
   try { IDX = await (await fetch(BASE + "mapas/indice.json")).json(); } catch { IDX = {}; }

@@ -196,6 +196,17 @@ section { margin-block: 22px; }
 .mapa.prop { border-left-color: var(--accent); }
 .mapa h4 { margin: 0 0 4px; font-size: 1rem; }
 .mapa p { margin: 0; color: var(--ink-2); font-size: 0.9rem; }
+/* revisão de espaço (30/11): em tela larga o texto corrido ocupa duas colunas e tabela + figura ficam lado a lado */
+section { margin-block: 16px; }
+@media (min-width: 1200px) {
+  section.prosa:not(.card) { max-width: none; column-count: 2; column-gap: 40px; }
+  section.prosa:not(.card) > h2 { column-span: all; }
+  section.prosa:not(.card) > p, section.prosa:not(.card) li { break-inside: avoid-column; }
+  section.prosa:not(.card) > ul, section.prosa:not(.card) > ol { margin-top: 0; }
+  section.card:has(> img[src$="series_brasil.png"]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 22px; align-items: start; }
+  section.card:has(> img[src$="series_brasil.png"]) > h3, section.card:has(> img[src$="series_brasil.png"]) > .sub { grid-column: 1 / -1; }
+  section.card:has(> img[src$="series_brasil.png"]) > img { margin-top: 0 !important; }
+}
 </style>
 </head>
 <body>

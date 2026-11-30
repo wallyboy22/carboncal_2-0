@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meu MapBiomas — Estatísticas de quantidade (rascunho)</title>
+<style>
+:root{
+  --blue:#14667a;--blue-dark:#0c4d60;--blue-soft:#e7f4f7;--border:#d7dadd;--muted:#6f777b;--text:#253238;
+  --surface:#f5f6f5;--carbon:#4f7f31;--carbon-dark:#31551c;--carbon-soft:#eef6e9;
+  --rain:#2f6fa8;--rain-dark:#1d4c78;--rain-soft:#eaf2f9;--area:#a3abaf;--warn:#d37a13;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:var(--text);background:#e9ebeb;font-size:14px;line-height:1.45}
+button,select,input{font:inherit}
+.topbar{background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:18px;padding:10px 18px;flex-wrap:wrap}
+.topbar img{height:40px;width:auto}
+.search{flex:1;max-width:430px;min-width:200px;height:38px;border:1px solid #cfd4d6;border-radius:20px;display:flex;align-items:center;padding:0 14px;color:#7d878b;font-size:14px}
+.top-action{font-weight:650;color:#174f61}
+.crumb{background:#fff;border-bottom:1px solid var(--border);padding:6px 18px;color:#35748a;font-size:12px;font-weight:650}
+.wrap{max-width:1280px;margin:0 auto;padding:16px}
+.draft{background:#fff7ea;border:1px solid #efd3a8;border-left:4px solid var(--warn);border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:13px}
+.card{background:#fff;border:1px solid #e3e6e6;border-radius:10px;padding:16px;margin-bottom:14px}
+h1{font-size:20px;margin:0 0 4px}
+h2{font-size:16px;margin:0 0 10px}
+h3{font-size:13px;margin:14px 0 6px;color:#3d4a50;text-transform:uppercase;letter-spacing:.03em}
+.sub{color:var(--muted);margin:0}
+.filters{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-top:12px}
+.filters label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:4px}
+.filters select{height:36px;border:1px solid #cfd4d6;border-radius:6px;padding:0 10px;background:#fff;color:var(--text);min-width:150px}
+.filters select:disabled{background:#f1f2f2;color:#9aa2a6}
+.formulas{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.formula{border:1px solid #e3e6e6;border-radius:8px;padding:12px 14px;background:var(--surface)}
+.formula .eq{font-size:17px;font-weight:700;margin:4px 0}
+.formula .eq span{font-weight:500;color:var(--muted)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.var-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.dot{width:12px;height:12px;border-radius:50%}
+.tag{font-size:11px;border-radius:10px;padding:2px 8px;font-weight:600}
+.tag.real{background:var(--carbon-soft);color:var(--carbon-dark)}
+.tag.ilus{background:#fdeedd;color:#8a4b06}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kpi{border:1px solid #e3e6e6;border-radius:8px;padding:10px}
+.kpi .lab{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.kpi .val{font-size:22px;font-weight:700;margin-top:2px;white-space:nowrap}
+.kpi .val small{font-size:12px;font-weight:600;color:var(--muted);margin-left:3px}
+.kpi .how{font-size:11px;color:var(--muted);margin-top:2px}
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:auto}
+.tip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-size:12px;box-shadow:0 3px 10px rgba(0,0,0,.12);white-space:nowrap;display:none;z-index:5}
+.legend{display:flex;gap:14px;font-size:12px;color:#3d4a50;margin:4px 0 6px;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{padding:5px 6px;border-bottom:1px solid #eef0f0;text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{font-size:11px;color:var(--muted);font-weight:600}
+td .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px;border:1px solid rgba(0,0,0,.15)}
+.why{border-left:4px solid var(--blue)}
+.why .ex{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.why .box{background:var(--blue-soft);border-radius:8px;padding:12px}
+.big{font-size:18px;font-weight:700}
+.bad{color:#b3261e;font-weight:700}
+.good{color:var(--carbon-dark);font-weight:700}
+code,pre{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+pre{background:#f3f5f5;border:1px solid #e3e6e6;border-radius:6px;padding:10px;overflow:auto;margin:6px 0}
+.schema td,.schema th{text-align:left;white-space:normal}
+.tw{overflow-x:auto;max-width:100%}
+.foot{font-size:12px;color:var(--muted)}
+@media (max-width:860px){
+  .filters label,.filters select{width:100%}
+  .kpis{grid-template-columns:1fr 1fr}
+  th,td{padding:4px 4px;font-size:11.5px}
+  .formulas,.cols,.why .ex{grid-template-columns:1fr}
+  .kpi .val{font-size:19px}
+  .wrap{padding:10px}
+  .topbar img{height:32px}
+  .top-action{display:none}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <img src="logo.png" alt="MapBiomas">
+  <div class="search">Pesquise um território</div>
+  <span class="top-action">Temas</span><span class="top-action">Estatísticas</span><span class="top-action">Downloads</span>
+</header>
+<div class="crumb">Meu MapBiomas › MapBiomas Carbono › Estatísticas de quantidade</div>
+
+<main class="wrap">
+  <div class="draft"><b>Rascunho para a equipe da plataforma.</b>
+    Carbono: números reais das estatísticas a 30 m do MapBiomas Carbono, numa composição <b>anterior à integração oficial</b> (as fontes por classe estão no rodapé).
+    Chuva: <b>valores ilustrativos</b>, só para mostrar que a mesma estatística serve a qualquer variável contínua.</div>
+
+  <section class="card">
+    <h1>Estatísticas de quantidade</h1>
+    <p class="sub">Hoje a plataforma responde “quantos hectares”. Para carbono, chuva, biomassa ou produtividade, a pergunta é “quanto existe” e “quanto por hectare”.</p>
+    <div class="filters">
+      <label>Território<select id="selTerr"></select></label>
+      <label>Município<select disabled><option>exige a mesma tabela por município</option></select></label>
+      <label>Ano<select id="selAno"></select></label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Duas contas, para qualquer variável contínua</h2>
+    <div class="formulas">
+      <div class="formula"><div class="lab">TOTAL</div>
+        <div class="eq">Σ quantidade <span>dos pixels do território</span></div>
+        <div class="sub">carbono em Mt C · chuva em km³ (volume)</div></div>
+      <div class="formula"><div class="lab">DENSIDADE</div>
+        <div class="eq">Σ quantidade ÷ Σ área <span>— nunca média de médias</span></div>
+        <div class="sub">carbono em t C/ha · chuva em mm (lâmina)</div></div>
+    </div>
+  </section>
+
+  <div class="cols" id="cols"></div>
+
+  <section class="card why">
+    <h2>Por que não dá para fazer só com área</h2>
+    <div class="ex">
+      <div class="box" id="why1"></div>
+      <div class="box" id="why2"></div>
+    </div>
+    <p class="sub" style="margin-top:10px">E a estatística de área por faixa de legenda (por exemplo, “ha entre 50 e 100 t C/ha”) também não resolve: para voltar ao total seria preciso supor um valor por faixa, e a última faixa (“mais de 150”) nem tem centro. O total só sai certo quando a soma é feita pixel a pixel, no Earth Engine.</p>
+  </section>
+
+  <section class="card">
+    <h2>O que a plataforma precisaria receber</h2>
+    <p class="sub">Uma tabela por <b>território × classe × ano</b>, com duas somas. A densidade não é guardada: a plataforma calcula na hora, depois de somar classes, anos ou territórios.</p>
+    <div class="tw"><table class="schema" style="margin-top:8px">
+      <tr><th>Coluna</th><th>Exemplo</th><th>O que é</th></tr>
+      <tr><td><code>territorio_id</code></td><td>bioma 3 · UF 52 · município 5300108</td><td>mesmo identificador das estatísticas de área</td></tr>
+      <tr><td><code>classe</code></td><td>4</td><td>classe de cobertura da Coleção 11 (ou faixa da legenda)</td></tr>
+      <tr><td><code>ano</code></td><td>2024</td><td></td></tr>
+      <tr><td><code>soma_quantidade</code></td><td>t C · m³</td><td>Σ (valor do pixel × área do pixel)</td></tr>
+      <tr><td><code>soma_area_ha</code></td><td>ha</td><td>Σ área dos pixels <b>com valor</b> (denominador da densidade)</td></tr>
+      <tr><td><code>area_classe_ha</code></td><td>ha</td><td>área total da classe (mostra quanto da classe tem dado)</td></tr>
+      <tr><td><code>unidade</code></td><td>t C · m³</td><td>unidade de <code>soma_quantidade</code>; a da densidade sai dela ÷ ha</td></tr>
+    </table></div>
+    <h3>Exemplo real: uma linha da nossa estatística M14 (por carta 1:250 mil)</h3>
+    <pre id="m14"></pre>
+    <p class="sub">Aqui <code>agb_t</code> é a <code>soma_quantidade</code> (em biomassa; × 0,47 vira carbono), <code>agb_area_ha</code> é a <code>soma_area_ha</code> e <code>area_classe_ha</code> é a área da classe. Somar as cartas dá o território; a densidade é <code>agb_t ÷ agb_area_ha</code> só no fim. <span id="m14conta"></span></p>
+    <h3>Na API, por analogia com <code>/statistics/area</code> (números de exemplo)</h3>
+    <pre>GET /statistics/quantity?territory=3&amp;year=2024&amp;legend=carbono_agb
+→ [{"classe": 4, "soma_quantidade": 1.92e9, "soma_area_ha": 2.31e7, "unidade": "t C"}, …]
+   a tela mostra: total = Σ soma_quantidade · densidade = Σ soma_quantidade ÷ Σ soma_area_ha</pre>
+  </section>
+
+  <p class="foot" id="foot"></p>
+</main>
+
+<script src="dados.js"></script>
+<script>
+const D = window.DADOS, ANOS = D.anos, G = D.grupos;
+const nf = (x, d=0) => x.toLocaleString('pt-BR', {minimumFractionDigits:d, maximumFractionDigits:d});
+const pct = x => nf(100*x, 1) + '%';
+const VARS = [
+  {id:'c', nome:'Carbono na biomassa acima do solo', cor:'var(--carbon)', hex:'#4f7f31', tag:'<span class="tag real">dados reais</span>',
+   q:r=>r[0], a:r=>r[1],
+   tot:t=> t>=1e9 ? [nf(t/1e9,2),'Gt C'] : [nf(t/1e6,1),'Mt C'],
+   totAx:t=> t>=1e10 ? nf(t/1e9,1)+' Gt' : t>=1e9 ? nf(t/1e9,2)+' Gt' : nf(t/1e6,0)+' Mt',
+   den:(q,a)=> a>0 ? q/a : 0, denU:'t C/ha', denD:1, qNome:'estoque'},
+  {id:'p', nome:'Precipitação anual', cor:'var(--rain)', hex:'#2f6fa8', tag:'<span class="tag ilus">ilustrativo</span>',
+   q:r=>r[3], a:r=>r[2],
+   tot:t=> [nf(t/1e9, t>=1e11?0:1),'km³'],
+   totAx:t=> nf(t/1e9,0)+' km³',
+   den:(q,a)=> a>0 ? q/(a*10) : 0, denU:'mm', denD:0, qNome:'volume'}
+];
+
+const selT = document.getElementById('selTerr'), selA = document.getElementById('selAno');
+let grp = '';
+D.territorios.forEach(t => {
+  if (t.tipo !== grp) { grp = t.tipo; const og = document.createElement('optgroup'); og.label = t.tipo; selT.appendChild(og); }
+  const o = new Option(t.nome, t.id); selT.lastChild.appendChild(o);
+});
+ANOS.slice().reverse().forEach(a => selA.appendChild(new Option(a, a)));
+selA.value = 2024;
+
+const cols = document.getElementById('cols');
+VARS.forEach(v => {
+  cols.insertAdjacentHTML('beforeend', `
+  <section class="card" id="col-${v.id}">
+    <div class="var-head"><span class="dot" style="background:${v.cor}"></span><h2 style="margin:0">${v.nome}</h2>${v.tag}</div>
+    <div class="kpis">
+      <div class="kpi"><div class="lab">Total</div><div class="val" id="${v.id}-tot"></div><div class="how">Σ ${v.qNome}</div></div>
+      <div class="kpi"><div class="lab">Densidade</div><div class="val" id="${v.id}-den"></div><div class="how">Σ ${v.qNome} ÷ Σ área</div></div>
+      <div class="kpi"><div class="lab">Área</div><div class="val" id="${v.id}-area"></div><div class="how" id="${v.id}-cob"></div></div>
+    </div>
+    <h3>Total no tempo <span style="text-transform:none;font-weight:400;color:#6f777b">(eixo não começa em zero)</span></h3><div class="chart" id="${v.id}-ch1"></div>
+    <h3>Densidade no tempo</h3><div class="chart" id="${v.id}-ch2"></div>
+    <h3>Por classe de cobertura</h3>
+    <div class="legend"><span><i style="background:var(--area)"></i>participação na área</span><span><i style="background:${v.cor}"></i>participação no total</span></div>
+    <div class="chart" id="${v.id}-bars"></div>
+    <div class="tw"><table id="${v.id}-tab"></table></div>
+  </section>`);
+});
+
+function linha(el, xs, ys, cor, fmtAx, fmtTip, anoSel) {
+  const W=Math.max(300, el.clientWidth||520), H=W<480?170:150, L=58, R=10, T=10, B=24;
+  const lo = Math.min(...ys), hi = Math.max(...ys), pad = (hi-lo)*0.15 || hi*0.05 || 1;
+  const y0 = Math.max(0, lo-pad), y1 = hi+pad;
+  const X = i => L + i*(W-L-R)/(xs.length-1), Y = v => T + (H-T-B)*(1-(v-y0)/(y1-y0));
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img">`;
+  for (let k=0;k<=3;k++){ const v=y0+(y1-y0)*k/3; s+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eceeee"/><text x="${L-6}" y="${Y(v)+4}" font-size="10" fill="#6f777b" text-anchor="end">${fmtAx(v)}</text>`; }
+  xs.forEach((x,i)=>{ if (i%3===0 || i===xs.length-1) s+=`<text x="${X(i)}" y="${H-6}" font-size="10" fill="#6f777b" text-anchor="middle">${x}</text>`; });
+  s += `<polyline fill="none" stroke="${cor}" stroke-width="2" stroke-linejoin="round" points="${ys.map((v,i)=>X(i)+','+Y(v)).join(' ')}"/>`;
+  const iS = xs.indexOf(anoSel);
+  s += `<circle cx="${X(iS)}" cy="${Y(ys[iS])}" r="4.5" fill="${cor}" stroke="#fff" stroke-width="2"/>`;
+  s += `<line class="xh" x1="0" x2="0" y1="${T}" y2="${H-B}" stroke="#9aa3a7" stroke-dasharray="3 3" visibility="hidden"/>`;
+  s += `<rect x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent"/></svg><div class="tip"></div>`;
+  el.innerHTML = s;
+  const svg = el.querySelector('svg'), tip = el.querySelector('.tip'), xh = el.querySelector('.xh');
+  const mv = ev => {
+    const r = svg.getBoundingClientRect(), px = (ev.clientX-r.left)*W/r.width;
+    const i = Math.max(0, Math.min(xs.length-1, Math.round((px-L)/((W-L-R)/(xs.length-1)))));
+    xh.setAttribute('x1', X(i)); xh.setAttribute('x2', X(i)); xh.setAttribute('visibility','visible');
+    tip.style.display='block'; tip.innerHTML = `<b>${xs[i]}</b> · ${fmtTip(ys[i])}`;
+    const left = X(i)*r.width/W; tip.style.left = Math.min(left+8, r.width-140)+'px'; tip.style.top = '4px';
+  };
+  svg.addEventListener('mousemove', mv); svg.addEventListener('touchstart', e=>mv(e.touches[0]), {passive:true});
+  svg.addEventListener('mouseleave', ()=>{ tip.style.display='none'; xh.setAttribute('visibility','hidden'); });
+}
+
+function barras(el, linhas, cor) {
+  const W=Math.max(300, el.clientWidth||520), rowH=34, L=W<480?118:150, R=48, nmax=W<480?19:24, H=linhas.length*rowH+6;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img">`;
+  linhas.forEach((l,i)=>{
+    const y=i*rowH+4, w=W-L-R;
+    s += `<text x="0" y="${y+15}" font-size="11" fill="#253238">${l.nome.length>nmax? l.nome.slice(0,nmax-1)+'…' : l.nome}</text>`;
+    s += `<rect x="${L}" y="${y+2}" width="${Math.max(1,w*l.sa)}" height="11" rx="3" fill="#a3abaf"/>`;
+    s += `<rect x="${L}" y="${y+15}" width="${Math.max(1,w*l.sq)}" height="11" rx="3" fill="${cor}"/>`;
+    s += `<text x="${L+w*l.sa+4}" y="${y+12}" font-size="10" fill="#6f777b">${pct(l.sa)}</text>`;
+    s += `<text x="${L+w*l.sq+4}" y="${y+25}" font-size="10" fill="#253238" font-weight="600">${pct(l.sq)}</text>`;
+  });
+  el.innerHTML = s + '</svg>';
+}
+
+function render() {
+  const tid = selT.value, ano = +selA.value, iA = ANOS.indexOf(ano), S = D.serie[tid];
+  const tnome = selT.options[selT.selectedIndex].text;
+  VARS.forEach(v => {
+    const somaAno = i => { let q=0,a=0,ac=0; S[i].forEach(r=>{q+=v.q(r); a+=v.a(r); ac+=r[2];}); return {q,a,ac}; };
+    const cur = somaAno(iA);
+    const [tv,tu] = v.tot(cur.q);
+    document.getElementById(v.id+'-tot').innerHTML = `${tv}<small>${tu}</small>`;
+    document.getElementById(v.id+'-den').innerHTML = `${nf(v.den(cur.q,cur.a), v.denD)}<small>${v.denU}</small>`;
+    document.getElementById(v.id+'-area').innerHTML = `${nf(cur.ac/1e6,1)}<small>Mha</small>`;
+    document.getElementById(v.id+'-cob').textContent = v.id==='c' ? `${pct(cur.a/cur.ac)} com dado` : 'área do território';
+    const tots = ANOS.map((_,i)=>somaAno(i));
+    linha(document.getElementById(v.id+'-ch1'), ANOS, tots.map(t=>t.q), v.hex, v.totAx, x=>v.tot(x).join(' '), ano);
+    linha(document.getElementById(v.id+'-ch2'), ANOS, tots.map(t=>v.den(t.q,t.a)), v.hex, x=>nf(x, v.denD), x=>nf(x,v.denD)+' '+v.denU, ano);
+    const rows = G.map((g,k)=>{ const r=S[iA][k]; return {nome:g.nome, cor:g.cor, q:v.q(r), a:v.a(r), ac:r[2]}; }).filter(r=>r.ac>0);
+    rows.forEach(r=>{ r.sa=r.ac/cur.ac; r.sq= cur.q>0 ? r.q/cur.q : 0; });
+    barras(document.getElementById(v.id+'-bars'), rows, v.hex);
+    document.getElementById(v.id+'-tab').innerHTML =
+      `<tr><th>Classe</th><th>Total</th><th>Densidade (${v.denU})</th><th>% área</th><th>% total</th></tr>` +
+      rows.map(r=>`<tr><td><span class="sw" style="background:${r.cor}"></span>${r.nome}</td><td>${v.tot(r.q).join(' ')}</td><td>${nf(v.den(r.q,r.a), v.denD)}</td><td>${pct(r.sa)}</td><td>${pct(r.sq)}</td></tr>`).join('');
+  });
+
+  // exemplo 1: mesma lógica de área, quantidades muito diferentes
+  const rowsC = G.map((g,k)=>({nome:g.nome, q:S[iA][k][0], a:S[iA][k][1], ac:S[iA][k][2]}));
+  const Q = rowsC.reduce((s,r)=>s+r.q,0), AC = rowsC.reduce((s,r)=>s+r.ac,0), A = rowsC.reduce((s,r)=>s+r.a,0);
+  const flo = rowsC[0], pas = rowsC[2];
+  document.getElementById('why1').innerHTML = `<b>1. Área não diz quanto existe.</b><br>Em ${tnome}, ${ano}:
+    a pastagem ocupa <span class="big">${pct(pas.ac/AC)}</span> da área e guarda <span class="big">${pct(pas.q/Q)}</span> do carbono;
+    as formações florestais e savânicas ocupam <span class="big">${pct(flo.ac/AC)}</span> da área e guardam <span class="big">${pct(flo.q/Q)}</span>.
+    <br><span class="sub">Na chuva, as duas participações quase coincidem: é por isso que a área parece bastar, mas só para variáveis que não mudam com a cobertura.</span>`;
+  // exemplo 2: média de médias
+  const val = rowsC.filter(r=>r.ac>0);
+  const media = val.reduce((s,r)=>s+(r.a>0? r.q/r.a : 0),0)/val.length;
+  const certo = Q/A;
+  document.getElementById('why2').innerHTML = `<b>2. Densidade não é média de médias.</b><br>
+    Média simples das densidades das ${val.length} classes: <span class="bad">${nf(media,1)} t C/ha</span><br>
+    Σ carbono ÷ Σ área: <span class="good">${nf(certo,1)} t C/ha</span><br>
+    <span class="sub">A diferença (${nf(100*(media/certo-1),0)}%) vem de dar o mesmo peso a classes com áreas muito diferentes. Por isso a plataforma precisa guardar as <b>duas somas</b>, e não a densidade pronta.</span>`;
+}
+selT.onchange = render; selA.onchange = render;
+let rz; window.addEventListener('resize', ()=>{ clearTimeout(rz); rz=setTimeout(render,150); });
+const E = D.m14_exemplo; document.getElementById('m14').textContent = JSON.stringify(E, null, 1);
+document.getElementById('m14conta').textContent = `Nesta linha: ${nf(E.agb_t,1)} t ÷ ${nf(E.agb_area_ha,1)} ha = ${nf(E.agb_t/E.agb_area_ha,1)} t/ha de biomassa = ${nf(0.47*E.agb_t/E.agb_area_ha,1)} t C/ha.`;
+document.getElementById('foot').innerHTML = `Carbono: ${D.fonte}. Composição por classe (rascunho, não é o mapa integrado oficial): formações florestais e savânicas = GT Cerrado no bioma Cerrado (complementado pela ESA CCI onde falta) e ESA CCI nos demais; campestres = campestre do Pampa no Pampa e NPP estimada por GPP nos demais; pastagem = NPP por GPP; agricultura e silvicultura = GT agricultura; mosaico de usos e outros = ESA CCI; não vegetado e água = 0. Biomassa convertida em carbono por 0,47. ESA: 2013–2014 usam 2015 e 2023–2025 repetem 2022. Chuva: valores ilustrativos por bioma (não são dados).`;
+render();
+</script>
+</body>
+</html>

@@ -868,12 +868,16 @@ function renderTudoJunto(f, comPix) {
 
 // ---------- mapa pré-gerado ----------
 let IDX = null; // mapas/indice.json: { camada: ["BR_2020", ...] }
-const CAMADAS_MAPA = { integrado: "Integrado alfa v0_1", ref_esa_v6: "ESA CCI v6", ref_ifn_cerrado_v1: "IFN Cerrado v1", ref_avitabile: "Avitabile 2016", ref_zimbres: "Zimbres 2021", ref_ometto: "Ometto 2023", ref_ifn_eba_2024: "IFN + EBA 2024" };
+const CAMADAS_MAPA = { integrado: "Integrado alfa v0_1", gt_cerrado: "GT Cerrado LT v1_2", pampa_campo: "Campos do Pampa (GT)", agricultura: "Agricultura MapBiomas",
+  pastagem_gpp: "Pastagem (GPP)", campos_gpp: "Campos nativos (GPP)", ref_ifn_cerrado_v1: "Predição Cerrado v1", alt_herb_brasil_v1: "Herbáceas Brasil v1",
+  alt_herb_cerrado_fidelis: "Herbáceas Cerrado (Fidelis)", ref_esa_v6: "ESA CCI v6", ref_avitabile: "Avitabile 2016", ref_zimbres: "Zimbres 2021", ref_ometto: "Ometto 2023", ref_ifn_eba_2024: "IFN + EBA 2024" };
+// camada de mapa de uma fonte: a declarada em FM ou, se houver miniaturas com o mesmo nome, a própria fonte; sem mapa = null
+const camadaDe = (f) => (FM[f] && FM[f].mapa && anosMapa(FM[f].mapa).length ? FM[f].mapa : anosMapa(f).length ? f : null);
 function anosMapa(cam) { return IDX && IDX[cam] ? [...new Set(IDX[cam].map((s) => +s.split("_").at(-1)))].sort((a, b) => a - b) : []; }
 function imgMapa(cam, ano, rid) {
   const anos = anosMapa(cam); if (!anos.length) return { html: `<div class="mapa-vazio">Mapas desta camada ainda não foram gerados.</div>`, ano: null };
   const a = anos.includes(ano) ? ano : anoMaisProximo(anos, ano), nome = `${rid}_${a}`;
-  if (!IDX[cam].includes(nome)) return { html: `<div class="mapa-vazio">Sem mapa de ${esc(CAMADAS_MAPA[cam])} para ${esc(nomeRecorte())}.</div>`, ano: a };
+  if (!IDX[cam].includes(nome)) return { html: `<div class="mapa-vazio">Mapa não disponível para ${esc(CAMADAS_MAPA[cam] || cam)} em ${esc(nomeRecorte())}: a fonte não cobre este recorte.</div>`, ano: a };
   return { html: `<span class="mapa-ano">${a}</span><img src="${BASE}mapas/${cam}/${nome}.png" alt="${esc(CAMADAS_MAPA[cam])}, ${esc(nomeRecorte())}, ${a}" loading="lazy">`, ano: a, src: `${BASE}mapas/${cam}/${nome}.png` };
 }
 const QUEBRAS = ["0", "0,25", "0,5", "0,75", "1", "2", "5", "10", "25", "50", "100", "150", ""];
@@ -882,9 +886,10 @@ const notaMapa = () => (S.uf !== "" && S.bioma !== "" ? " O mapa mostra o estado
 const barraLegenda = () => `<div class="barra-leg">${CORES_MAPA.map((c) => `<i style="background:${c}"></i>`).join("")}${QUEBRAS.map((q) => `<span>${q}</span>`).join("")}</div><p class="pnota">t C/ha · escala de legenda v2.3 (cinza = 0, sem vegetação)</p>`;
 function cardMapa() {
   const disp = Object.keys(CAMADAS_MAPA).filter((c) => anosMapa(c).length);
-  if (!S.mapa || !disp.includes(S.mapa)) S.mapa = disp.includes((FM[S.foco] || {}).mapa) ? FM[S.foco].mapa : disp[0] || "integrado";
+  // o mapa acompanha a fonte em foco; a escolha manual na lista vale até o foco mudar
+  if (S.mapaDe !== S.foco || !S.mapa || !disp.includes(S.mapa)) { S.mapa = camadaDe(S.foco) || (disp.includes(S.mapa) ? S.mapa : disp[0] || "integrado"); S.mapaDe = S.foco; }
   const m = imgMapa(S.mapa, S.ano, recorteMapa());
-  return `<section class="card"><div class="card-head"><div><h3>Mapa · ${esc(CAMADAS_MAPA[S.mapa] || "")}</h3><p class="sub">${esc(nomeRecorte())}${m.ano && m.ano !== S.ano ? ` · ano mais próximo com mapa: ${m.ano}` : ""}${ehIntegrado(S.foco) && FM[S.foco].mapa !== S.mapa ? ` · ${esc(nomeF(S.foco))} ainda sem mapa próprio; mostrando ${esc(CAMADAS_MAPA[S.mapa] || S.mapa)}` : ""}. Contornos: ${recorteMapa() === "BR" ? "biomas" : recorteMapa().startsWith("b") ? "estados" : "biomas"}.${notaMapa()}</p></div>
+  return `<section class="card"><div class="card-head"><div><h3>Mapa · ${esc(CAMADAS_MAPA[S.mapa] || "")}</h3><p class="sub">${esc(nomeRecorte())}${m.ano && m.ano !== S.ano ? ` · ano mais próximo com mapa: ${m.ano}` : ""}${camadaDe(S.foco) !== S.mapa ? ` · ${camadaDe(S.foco) ? "outra camada escolhida na lista" : `${esc(nomeF(S.foco))} ainda sem mapa próprio`}; mostrando ${esc(CAMADAS_MAPA[S.mapa] || S.mapa)}` : ""}. Contornos: ${recorteMapa() === "BR" ? "biomas" : recorteMapa().startsWith("b") ? "estados" : "biomas"}.${notaMapa()}</p></div>
     <div class="acoes"><select data-mapa="1" aria-label="Camada do mapa" style="width:auto;max-width:190px">${disp.map((c) => `<option value="${c}" ${c === S.mapa ? "selected" : ""}>${esc(CAMADAS_MAPA[c])}</option>`).join("")}</select>${m.src ? `<div class="dl"><a class="btn" style="padding:2px 8px;font:600 0.68rem var(--mono)" href="${m.src}" download>PNG</a></div>` : ""}</div></div>
     <div class="mapa-box">${m.html}</div>${barraLegenda()}</section>`;
 }
@@ -947,10 +952,11 @@ function renderComparacao() {
     + card(`${esc(nomeF(b))} · ${ab}`, mv(cb), tb && dens(tb, b) != null ? `${f1.format(dens(tb, b))} t C/ha em ${area(tb.a)}` : "sem dado", "base")
     + card("Foco ÷ base", cf != null && cb ? `${f2.format(cf / cb)}<small>×</small>` : "—", cf != null && cb != null ? `diferença: ${sinal(cf - cb, massaTxt)}` : "", af !== ab ? `anos diferentes: foco ${af}, base ${ab}` : "mesmo ano");
   // mapas lado a lado
-  const mf = imgMapa("integrado", af, recorteMapa()), mb = imgMapa((FM[b] || {}).mapa || "", ab, recorteMapa());
+  const cmF = camadaDe(f), cmB = camadaDe(b), semMapa = (x) => ({ html: `<div class="mapa-vazio">Mapa não disponível para esta fonte (${esc(nomeF(x))}).</div>`, ano: null });
+  const mf = cmF ? imgMapa(cmF, af, recorteMapa()) : semMapa(f), mb = cmB ? imgMapa(cmB, ab, recorteMapa()) : semMapa(b);
   $("card-mapas").innerHTML = `<section class="card bloco"><div class="card-head"><div><h3>Mapas lado a lado · ${esc(nomeRecorte())}</h3><p class="sub">Mesma escala de cores (v2.3). Foco à esquerda, base à direita.${notaMapa()}</p></div></div>
-    <div class="mapas-lado"><div><h4>Integrado alfa v0_1${f !== "integrado" ? ` <small style="font-weight:500;color:var(--muted)">(usa ${esc(nomeF(f))} onde ela entra)</small>` : ""}</h4><div class="mapa-box">${mf.html}</div></div>
-    <div><h4>${esc(nomeF(b))}</h4><div class="mapa-box">${(FM[b] || {}).mapa ? mb.html : `<div class="mapa-vazio">Sem mapa pré-gerado para esta fonte.</div>`}</div></div></div>${barraLegenda()}</section>`;
+    <div class="mapas-lado"><div><h4>${esc(nomeF(f))}${mf.ano && mf.ano !== af ? ` <small style="font-weight:500;color:var(--muted)">(mapa de ${mf.ano})</small>` : ""}</h4><div class="mapa-box">${mf.html}</div></div>
+    <div><h4>${esc(nomeF(b))}${mb.ano && mb.ano !== ab ? ` <small style="font-weight:500;color:var(--muted)">(mapa de ${mb.ano})</small>` : ""}</h4><div class="mapa-box">${mb.html}</div></div></div>${barraLegenda()}</section>`;
   // série: foco (linha) + base (linha ou ponto), em densidade
   const anosF = Object.keys(sf).map(Number).sort((x, y) => x - y), anosB = Object.keys(sb).map(Number).sort((x, y) => x - y);
   const extra = (div) => (ehPonto(b) ? dsPonto(b, T, anosB.map((a) => ({ x: a, y: dens(sb[a], b) }))) : dsLinha(b, T, anosB.map((a) => ({ x: a, y: dens(sb[a], b) })).filter((p) => p.y != null)));
@@ -1143,7 +1149,7 @@ document.addEventListener("click", async (e) => {
 // tema: o botão fica no topo compartilhado (topo.js), que grava "carboncal:tema" e avisa com "mb:tema"
 addEventListener("mb:tema", () => { if (D) render(); });
 
-if (matchMedia("(max-width: 900px)").matches) $("mais-filtros").open = false;
+{ const mq = matchMedia("(max-width: 900px)"); $("mais-filtros").open = !mq.matches; mq.addEventListener("change", (e) => { if (!e.matches) $("mais-filtros").open = true; }); }
 (async () => {
   if (!D) D = await (await fetch(BASE + "dados.json")).json();
   try { IDX = await (await fetch(BASE + "mapas/indice.json")).json(); } catch { IDX = {}; }

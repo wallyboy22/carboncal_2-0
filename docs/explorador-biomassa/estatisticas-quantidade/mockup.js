@@ -51,6 +51,40 @@ function linha(el, xs, ys, cor, fmtAx, fmtTip, anoSel) {
   svg.addEventListener('mouseleave', () => { tip.style.display = 'none'; xh.setAttribute('visibility', 'hidden'); });
 }
 
+// Barras = total (eixo esquerdo, começa em zero); linha = densidade Σq/Σa (eixo direito, ajustado à variação).
+function combo(el, xs, tot, den, v, anoSel) {
+  const W = Math.max(280, el.clientWidth || 380), H = 190, L = 56, R = 50, T = 10, B = 22;
+  const iS = xs.indexOf(anoSel), n = xs.length, passo = (W - L - R) / n, bw = Math.max(4, passo * 0.62);
+  const tMax = Math.max(...tot) * 1.08 || 1;
+  const dLo = Math.min(...den), dHi = Math.max(...den), dp = (dHi - dLo) * 0.25 || dHi * 0.05 || 1, d0 = Math.max(0, dLo - dp), d1 = dHi + dp;
+  const X = i => L + passo * (i + 0.5), YT = t => T + (H - T - B) * (1 - t / tMax), YD = d => T + (H - T - B) * (1 - (d - d0) / (d1 - d0));
+  const linhaCor = '#253238';
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Total em barras e densidade em linha, ${xs[0]} a ${xs[n - 1]}">`;
+  for (let k = 0; k <= 4; k++) {
+    const y = T + (H - T - B) * k / 4, t = tMax * (1 - k / 4), d = d1 - (d1 - d0) * k / 4;
+    s += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#eceeee"/>`;
+    s += `<text x="${L - 6}" y="${y + 4}" font-size="10" fill="#6f777b" text-anchor="end">${t === 0 ? '0' : v.totAx(t)}</text>`;
+    s += `<text x="${W - R + 6}" y="${y + 4}" font-size="10" fill="#6f777b">${nf(d, v.denD)}</text>`;
+  }
+  tot.forEach((t, i) => { const y = YT(t); s += `<rect x="${X(i) - bw / 2}" y="${y}" width="${bw}" height="${H - B - y}" rx="2" fill="${v.hex}" fill-opacity="${i === iS ? 1 : 0.38}"/>`; });
+  s += `<polyline fill="none" stroke="${linhaCor}" stroke-width="2" stroke-linejoin="round" points="${den.map((d, i) => X(i) + ',' + YD(d)).join(' ')}"/>`;
+  den.forEach((d, i) => { s += i === iS ? `<circle cx="${X(i)}" cy="${YD(d)}" r="5.5" fill="${linhaCor}" stroke="${v.hex}" stroke-width="3"/>` : `<circle cx="${X(i)}" cy="${YD(d)}" r="2.5" fill="${linhaCor}"/>`; });
+  xs.forEach((x, i) => { if (i % 3 === 0 || i === n - 1) s += `<text x="${X(i)}" y="${H - 5}" font-size="10" fill="#6f777b" text-anchor="middle">${x}</text>`; });
+  s += `<text x="${L - 6}" y="${T - 1}" font-size="9" fill="#6f777b" text-anchor="end"></text>`;
+  s += `<line class="xh" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="#9aa3a7" stroke-dasharray="3 3" visibility="hidden"/><rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/></svg><div class="tip"></div>`;
+  el.innerHTML = s;
+  const svg = el.querySelector('svg'), tip = el.querySelector('.tip'), xh = el.querySelector('.xh');
+  const mv = ev => {
+    const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) * W / r.width;
+    const i = Math.max(0, Math.min(n - 1, Math.floor((px - L) / passo)));
+    xh.setAttribute('x1', X(i)); xh.setAttribute('x2', X(i)); xh.setAttribute('visibility', 'visible');
+    tip.style.display = 'block'; tip.innerHTML = `<b>${xs[i]}</b><br>total: ${v.tot(tot[i]).join(' ')}<br>densidade: ${nf(den[i], v.denD)} ${v.denU}`;
+    tip.style.left = Math.min(X(i) * r.width / W + 8, r.width - 160) + 'px'; tip.style.top = '2px';
+  };
+  svg.addEventListener('mousemove', mv); svg.addEventListener('touchstart', e => mv(e.touches[0]), {passive: true});
+  svg.addEventListener('mouseleave', () => { tip.style.display = 'none'; xh.setAttribute('visibility', 'hidden'); });
+}
+
 function barras(el, linhas, cor) {
   const W = Math.max(280, el.clientWidth || 380), rowH = 32, L = W < 420 ? 112 : 130, R = 46, nmax = W < 420 ? 17 : 20, H = linhas.length * rowH + 4;
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img">`;
@@ -91,8 +125,9 @@ function render() {
   $('kArea').innerHTML = `${nf(cur.ac / 1e6, 1)}<small>Mha</small>`;
   $('kCob').textContent = VAR === 'p' ? 'do território' : `${pct(cur.a / cur.ac)} com dado`;
   const tots = ANOS.map((_, i) => soma(i));
-  linha($('ch1'), ANOS, tots.map(t => t.q), v.hex, v.totAx, x => v.tot(x).join(' '), ano);
-  linha($('ch2'), ANOS, tots.map(t => v.den(t.q, t.a)), v.hex, x => nf(x, v.denD), x => nf(x, v.denD) + ' ' + v.denU, ano);
+  const unT = v.tot(tots[iA].q)[1];
+  $('comboLeg').innerHTML = `<span><i style="background:${v.hex};opacity:.55"></i>total (${unT}), eixo esquerdo, a partir de zero</span><span><i style="background:#253238;height:3px;vertical-align:3px"></i>densidade (${v.denU}), eixo direito</span>`;
+  combo($('combo'), ANOS, tots.map(t => t.q), tots.map(t => v.den(t.q, t.a)), v, ano);
   const rows = G.map((g, k) => { const r = S[iA][k]; return {nome: g.nome, cor: g.cor, q: v.q(r), a: v.a(r), ac: r[2]}; }).filter(r => r.ac > 0);
   rows.forEach(r => { r.sa = r.ac / cur.ac; r.sq = cur.q > 0 ? r.q / cur.q : 0; });
   barras($('bars'), rows, v.hex);

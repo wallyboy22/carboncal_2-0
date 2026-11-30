@@ -126,7 +126,7 @@ function render() {
   $('kCob').textContent = VAR === 'p' ? 'do território' : `${pct(cur.a / cur.ac)} com dado`;
   const tots = ANOS.map((_, i) => soma(i));
   const unT = v.tot(tots[iA].q)[1];
-  $('comboLeg').innerHTML = `<span><i style="background:${v.hex};opacity:.55"></i>total (${unT}), eixo esquerdo, a partir de zero</span><span><i style="background:#253238;height:3px;vertical-align:3px"></i>densidade (${v.denU}), eixo direito</span>`;
+  $('comboLeg').innerHTML = `<span><i style="background:${v.hex};opacity:.55"></i>total (${unT}), eixo esquerdo, a partir de zero</span><span><i style="background:#253238;height:3px;vertical-align:3px"></i>densidade (${v.denU}), eixo direito</span><span style="color:#6f777b;font-size:11px">eixo da densidade não começa em zero</span>`;
   combo($('combo'), ANOS, tots.map(t => t.q), tots.map(t => v.den(t.q, t.a)), v, ano);
   const rows = G.map((g, k) => { const r = S[iA][k]; return {nome: g.nome, cor: g.cor, q: v.q(r), a: v.a(r), ac: r[2]}; }).filter(r => r.ac > 0);
   rows.forEach(r => { r.sa = r.ac / cur.ac; r.sq = cur.q > 0 ? r.q / cur.q : 0; });

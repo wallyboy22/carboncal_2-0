@@ -175,10 +175,20 @@ pc.insertAdjacentHTML('beforeend', `<div class="mod" id="pMod" hidden>
   <article class="card" id="mSerie"><div class="card-topo"><h3><span id="msTit"></span> <small id="msSub"></small></h3><div class="pilulas"></div></div><div id="msGraf"></div></article>
   <article class="card" id="mRank"><div class="card-topo"><h3>Ranking dos biomas <small id="mrSub"></small></h3><div class="pilulas"></div></div><div class="rank" id="mrLista"></div></article>
   <p class="rodape" id="mRod"></p></div>`);
+fetch('cores_classes.json?v=1').then((r) => r.json()).then((c) => { window.COR_CL = c; }).catch(() => {});
 const filhosCarbono = [...pc.children].filter((e) => e.id !== 'pMod');
 
 function trocar(k) {
   atual = k; const ehMod = !!k;
+  window.MODO_MOD = k || null;
+  if (ehMod) {
+    const ag = k === 'agricultura', AGRI = ['9', '20', '35', '39', '40', '41', '46', '47', '48', '62'];
+    $('imgMapa').src = (ag ? 'mapa_agricultura_2024.png' : 'mapa_cobertura_2024.png') + '?v=1';
+    $('legTit').textContent = ag ? 'Agricultura' : 'Cobertura e uso da terra'; $('legSub').textContent = 'Coleção 11 · 2024';
+    const cl = Object.entries(window.COR_CL || {}).filter(([c]) => !ag || AGRI.includes(c));
+    Object.assign($('legItens').style, {display: 'grid', gridTemplateColumns: ag ? '1fr' : '1fr 1fr', columnGap: '8px', fontSize: '10.5px'}); $('legItens').closest('.leg').style.maxWidth = ag ? '' : '320px';
+    $('legItens').innerHTML = cl.map(([, [n, cor]]) => `<div><i style="background:${cor}"></i>${n}</div>`).join('');
+  } else { $('legItens').removeAttribute('style'); $('legItens').closest('.leg').style.maxWidth = ''; if (typeof render === 'function') render(); }
   filhosCarbono.forEach((e) => { e.style.display = ehMod ? 'none' : ''; }); $('pMod').hidden = !ehMod;
   document.querySelectorAll('.tema.mod-t').forEach((t) => t.classList.toggle('ativo', t.dataset.m === k));
   ['tC', 'tA'].forEach((id) => { if (ehMod) $(id).classList.remove('ativo'); });

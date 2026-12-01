@@ -108,6 +108,8 @@ function legenda(v) {
 function render() {
   // a v0_2_pre ainda não tem todos os anos: o controle pula para o ano com dado mais próximo
   if (!ANOS.includes(+selA.value)) selA.value = ANOS.reduce((m, x) => Math.abs(x - selA.value) < Math.abs(m - selA.value) ? x : m);
+  $('anoTxt').textContent = selA.value;
+  if (window.MODO_MOD) return;   // tema Cobertura/Agricultura: o mapa e o painel são do modulos.js
   const tid = selT.value, ano = +selA.value, iA = ANOS.indexOf(ano), S = D.serie[tid], v = VARS[VAR];
   const tnome = selT.options[selT.selectedIndex].text, tipo = D.territorios.find(t => t.id === tid).tipo;
   $('anoTxt').textContent = ano;
@@ -157,6 +159,10 @@ function inspecionar(cx, cy) {
   const x = Math.floor((cx - ox) / esc), y = Math.floor((cy - oy) / esc);
   if (x < 0 || y < 0 || x >= PW || y >= PH) { insp.style.display = 'none'; return; }
   const k = y * PW + x; let val, leg = '';
+  if (window.MODO_MOD) { const nm = (window.COR_CL || {})[PIX.cl[k]]; if (!nm) { insp.style.display = 'none'; return; }
+    const lon = -74 + 0.05 * (x + 0.5), lat = 5.3 - 0.05 * (y + 0.5), m = mapa.getBoundingClientRect();
+    insp.innerHTML = `<b>${nm[0]}</b><br><span style="color:#6f777b">${nf(lat, 2)}°, ${nf(lon, 2)}° · 2024</span>`; insp.style.display = 'block';
+    insp.style.left = Math.min(cx - m.left + 14, m.width - 220) + 'px'; insp.style.top = Math.max(8, cy - m.top - 20) + 'px'; return; }
   if (VAR === 'p') { if (PIX.mm[k] === 65535) { insp.style.display = 'none'; return; } val = `${nf(PIX.mm[k])} mm`; }
   else {
     if (PIX.c[k] === 65535) { insp.style.display = 'none'; return; }

@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pastagem (LAPIG v3) · Explorador do carbono na biomassa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Mono:wght@500;600&family=Josefin+Sans:wght@300;600&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Tokens do explorador (app2), para a página poder entrar em app2/pastagem-lapig/ sem mudar o visual. */
+:root, .tema-claro {
+  color-scheme: light;
+  --page: #f3ede2; --surface: #fbf8f2; --paper-2: #ece4d6;
+  --ink: #2a2119; --ink-2: #5b4a3b; --muted: #7d6b58;
+  --grid: #e6dccb; --axis: #cbbca4; --ring: rgba(70,50,30,0.12);
+  --accent: #1a7f37; --brand: #23b14d; --map-grey: #8a8a8a;
+  /* séries (paleta categórica de referência, ordem fixa) */
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #008300;
+  --warn-bg: #f5e8cc; --warn-line: #c39d33;
+  --shadow: 0 1px 2px rgba(70,50,30,0.05), 0 8px 24px rgba(70,50,30,0.07);
+  --display: "Fraunces", Georgia, serif; --body: "Source Sans 3", system-ui, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace; --logo: "Josefin Sans", system-ui, sans-serif;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark; --page: #16120e; --surface: #201b16; --paper-2: #2a231c;
+  --ink: #f2ece2; --ink-2: #cdbfac; --muted: #9c8c78; --grid: #2f2821; --axis: #463b30; --ring: rgba(255,240,220,0.10);
+  --accent: #5fcf7c; --brand: #3fc463; --map-grey: #b5ada3;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #0ca30c;
+  --warn-bg: #3d3122; --warn-line: #e2c56a; --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.25); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 var(--body); -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 16px; }
+h1, h2, h3 { font-family: var(--display); font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+code { font: 0.84em var(--mono); background: var(--paper-2); padding: 1px 5px; border-radius: 4px; }
+.filtros { display: flex; gap: 10px 18px; flex-wrap: wrap; align-items: center; margin: 20px 0 8px; }
+.filtros label { font-size: .8rem; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+select { font: inherit; background: var(--surface); color: var(--ink); border: 1px solid var(--ring); border-radius: 8px; padding: 4px 8px; }
+.seg { display: inline-flex; border: 1px solid var(--ring); border-radius: 999px; overflow: hidden; }
+.seg button { border: 0; background: none; color: var(--ink-2); padding: 4px 12px; cursor: pointer; font: inherit; font-size: .85rem; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--page); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 12px 0 20px; }
+.kpi { background: var(--surface); border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow); }
+.kpi .r { font-size: .78rem; color: var(--muted); } .kpi .v { font: 600 1.55rem/1.2 var(--display); }
+.kpi .u { font-size: .8rem; color: var(--ink-2); }
+.cartao { background: var(--surface); border-radius: 14px; padding: 16px 18px; box-shadow: var(--shadow); margin-bottom: 18px; }
+.cartao h2 { font-size: 1.1rem; margin: 0 0 2px; } .cartao .sub { color: var(--muted); font-size: .85rem; margin: 0 0 10px; }
+.grade2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; } @media (max-width: 880px) { .grade2 { grid-template-columns: 1fr; } }
+.legenda { display: flex; gap: 14px; flex-wrap: wrap; font-size: .82rem; color: var(--ink-2); margin: 4px 0 6px; }
+.legenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+svg text { fill: var(--muted); font: 11px var(--body); } svg .eixo { stroke: var(--axis); } svg .gr { stroke: var(--grid); }
+.dica { position: fixed; pointer-events: none; background: var(--ink); color: var(--page); font-size: .8rem; padding: 6px 9px; border-radius: 8px; opacity: 0; transition: opacity .1s; z-index: 9; max-width: 260px; }
+.mapas { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.mapas figure { margin: 0; } .mapas img { width: 100%; border-radius: 10px; background: var(--paper-2); display: block; }
+.mapas figcaption { font-size: .82rem; color: var(--ink-2); margin-top: 4px; }
+.escala { display: flex; height: 10px; border-radius: 5px; overflow: hidden; margin-top: 6px; } .escala span { flex: 1; }
+.escala-r { display: flex; justify-content: space-between; font-size: .72rem; color: var(--muted); }
+table { width: 100%; border-collapse: collapse; font-size: .85rem; font-variant-numeric: tabular-nums; }
+th, td { padding: 5px 8px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; } th { color: var(--muted); font-weight: 600; cursor: pointer; user-select: none; }
+.rolagem { overflow-x: auto; }
+.botao { background: none; border: 1px solid var(--ring); color: var(--ink-2); border-radius: 8px; padding: 3px 10px; cursor: pointer; font-size: .8rem; float: right; }
+.aviso { background: var(--warn-bg); border-left: 3px solid var(--warn-line); padding: 10px 14px; border-radius: 8px; font-size: .88rem; margin: 10px 0; }
+.cab h1 { margin: 22px 0 0; font-size: 1.5rem; } .cab p { margin: 2px 0 0; color: var(--muted); }
+.notas li { margin-bottom: 6px; } footer { color: var(--muted); font-size: .8rem; padding: 24px 0 40px; }
+</style>
+</head>
+<body>
+<div id="mb-topo"></div>
+<script src="../topo.js" data-pagina="pastagem-lapig"></script>
+
+<main class="wrap">
+  <div class="cab"><h1>Pastagem (LAPIG v3)</h1><p>Carbono aéreo, raízes e produtividade das pastagens · 30 m · 2000–2025</p></div>
+  <div class="filtros">
+    <label>Ano <select id="ano"></select></label>
+    <label>Recorte <select id="recorte"></select></label>
+    <span class="seg" role="group" aria-label="Métrica">
+      <button type="button" data-m="q" aria-pressed="true">Quantidade (Mt C)</button>
+      <button type="button" data-m="d" aria-pressed="false">Densidade (t C/ha)</button>
+    </span>
+  </div>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section class="cartao">
+    <h2 id="t-serie">Estoque de carbono na pastagem ao longo dos anos</h2>
+    <p class="sub" id="s-serie"></p>
+    <div class="legenda" id="leg-serie"></div>
+    <div id="serie"></div>
+  </section>
+
+  <section class="cartao">
+    <h2>Mapas, <span id="ano-mapas"></span></h2>
+    <p class="sub">Só onde a Coleção 11 do MapBiomas mapeia pastagem. Para outros anos, use o Meu MapBiomas.</p>
+    <div class="mapas" id="mapas"></div>
+  </section>
+
+  <div class="grade2">
+    <section class="cartao">
+      <h2>Por bioma: aéreo e raízes</h2>
+      <p class="sub" id="s-bioma"></p>
+      <div class="legenda"><span><i style="background:var(--s1)"></i>Aéreo</span><span><i style="background:var(--s2)"></i>Raízes</span></div>
+      <div id="bioma"></div>
+    </section>
+    <section class="cartao">
+      <h2>Carbono aéreo: versões e fórmula antiga</h2>
+      <p class="sub">t C/ha (Σq/Σa) no mesmo domínio de pastagem. Todas vêm da mesma GPP: a razão entre elas é fixa (LAPIG v3 = 4,2 × a fórmula antiga).</p>
+      <div class="legenda" id="leg-versoes"></div>
+      <div id="versoes"></div>
+    </section>
+  </div>
+
+  <section class="cartao">
+    <button class="botao" id="csv" type="button">Baixar CSV</button>
+    <h2>Por estado</h2>
+    <p class="sub" id="s-uf">Clique no cabeçalho para ordenar.</p>
+    <div class="rolagem"><table id="tabela"></table></div>
+  </section>
+
+  <section class="cartao">
+    <h2>Como os números são feitos</h2>
+    <ul class="notas">
+      <li><b>Fonte:</b> entregas do LAPIG para a Coleção 11 (<code>LAND-COVER/COLLECTION-11/PASTURE</code>), <b>LAPIG v3</b> do estoque de carbono. Tudo calculado a 30 m, no pixel de pastagem (classe 15) da Coleção 11, como na integração do carbono.</li>
+      <li><b>Quantidade e densidade:</b> a quantidade (Σq) soma o carbono de cada pixel × a área do pixel; a densidade é Σq/Σa (não é a média simples dos pixels).</li>
+      <li><b>Carbono aéreo</b> = GPP × 0,5 × 2,3 (matéria seca) × 0,43 (fração de C) × 0,35 ano (residência). <b>Raízes</b> = produção subterrânea (45 % da produção) × tempo de residência das raízes, que varia com o clima.</li>
+      <li><b>Fórmula antiga ("LAPIG")</b>: GPP × 0,5 × 30/365, usada antes nas pastagens. <b>v1</b> e <b>v2</b>: versões anteriores do estoque (a v2 é a v1 × 0,5).</li>
+      <li>Não inclui o carbono orgânico do solo. O Pampa quase não tem pastagem (classe 15) na Coleção 11: lá o gado está sobretudo no campo nativo.</li>
+    </ul>
+    <div class="aviso">Versão preliminar, em revisão. O carbono das raízes depende de uma premissa que ainda estamos confirmando com os autores do dado.</div>
+  </section>
+  <footer>MapBiomas Carbono · Coleção 0 · página em construção.</footer>
+</main>
+<div class="dica" id="dica"></div>
+<script>
+let D;
+fetch("./dados.json").then(r => r.json()).then(dados => { D = dados; iniciar(); });
+function iniciar() {
+const $ = s => document.querySelector(s);
+const nf = (x, d = 1) => x == null || isNaN(x) ? "—" : x.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const cor = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+let estado = { ano: D.ref, recorte: "Brasil", m: "q" };
+const BIOMAS = [...new Set(D.bioma.map(r => r.bioma))].sort();
+$("#ano").innerHTML = D.anos.map(a => `<option ${a === D.ref ? "selected" : ""}>${a}</option>`).join("");
+$("#recorte").innerHTML = ["Brasil", ...BIOMAS].map(b => `<option>${b}</option>`).join("");
+const serieDe = () => estado.recorte === "Brasil" ? D.brasil : D.bioma.filter(r => r.bioma === estado.recorte);
+const linha = (tab, ano) => tab.find(r => r.ano === ano) || {};
+
+const PRODUTOS = [
+  { k: "v3_bg", n: "Raízes (LAPIG v3)", c: "--s2" }, { k: "v3_ab", n: "Aéreo (LAPIG v3)", c: "--s1" },
+  { k: "v1_ab", n: "Aéreo (LAPIG v1)", c: "--s3" }, { k: "lapig_antiga", n: "LAPIG (fórmula antiga)", c: "--s4" }];
+const VERSOES = [{ k: "lapig_antiga", n: "LAPIG (fórmula antiga)", c: "--s4" }, { k: "v2_ab", n: "LAPIG v2", c: "--s5" },
+  { k: "v1_ab", n: "LAPIG v1", c: "--s3" }, { k: "v3_ab", n: "LAPIG v3 (na integração)", c: "--s1" }];
+
+const dica = $("#dica");
+function mostra(e, html) { dica.innerHTML = html; dica.style.opacity = 1; dica.style.left = Math.min(e.clientX + 14, innerWidth - 270) + "px"; dica.style.top = (e.clientY + 14) + "px"; }
+function some() { dica.style.opacity = 0; }
+
+function kpis() {
+  const r = linha(serieDe(), estado.ano);
+  const k = [["Área de pastagem", nf(r.area_Mha, 1), "milhões de ha"],
+    ["Carbono aéreo", nf(r.v3_ab_Mt, 0), `Mt C · ${nf(r.v3_ab_t_ha, 2)} t C/ha`],
+    ["Carbono nas raízes", nf(r.v3_bg_Mt, 0), `Mt C · ${nf(r.v3_bg_t_ha, 2)} t C/ha`],
+    ["Carbono total", nf(r.v3_tot_Mt, 0), `Mt C · ${nf(r.v3_tot_t_ha, 2)} t C/ha`],
+    ["Raiz / aéreo", nf(r.raiz_aereo_v3, 2), "razão das quantidades"],
+    ["Vigor baixo", nf(r["vigor1_%"], 0) + " %", "da área de pastagem"]];
+  $("#kpis").innerHTML = k.map(([r, v, u]) => `<div class="kpi"><div class="r">${r}</div><div class="v">${v}</div><div class="u">${u}</div></div>`).join("");
+}
+
+function serie() {
+  const tab = serieDe(), suf = estado.m === "q" ? "_Mt" : "_t_ha", un = estado.m === "q" ? "Mt C" : "t C/ha";
+  $("#s-serie").textContent = `${estado.recorte} · ${estado.m === "q" ? "quantidade (Σq)" : "densidade (Σq/Σa)"} em ${un}. Anos calculados: ${D.anos.length}.`;
+  $("#leg-serie").innerHTML = PRODUTOS.map(p => `<span><i style="background:var(${p.c})"></i>${p.n}</span>`).join("");
+  const W = Math.min($("#serie").clientWidth || 900, 1180), H = 300, m = { l: 48, r: 16, t: 10, b: 26 };
+  const xs = tab.map(r => r.ano), bruto = Math.max(...tab.flatMap(r => PRODUTOS.map(p => r[p.k + suf] || 0)));
+  const passo = (v => { const e = 10 ** Math.floor(Math.log10(v)); return [1, 2, 2.5, 5, 10].map(k => k * e).find(k => k >= v); })(bruto / 4);
+  const ymax = passo * 4;
+  const x = a => m.l + (a - Math.min(...xs)) / Math.max(1, Math.max(...xs) - Math.min(...xs)) * (W - m.l - m.r);
+  const y = v => H - m.b - v / ymax * (H - m.t - m.b);
+  let s = `<svg width="${W}" height="${H}" role="img" aria-label="Série ${un}">`;
+  for (let i = 0; i <= 4; i++) { const v = ymax / 4 * i; s += `<line class="gr" x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${nf(v, passo < 1 ? 1 : 0)}</text>`; }
+  xs.forEach(a => s += `<text x="${x(a)}" y="${H - 8}" text-anchor="middle">${a}</text>`);
+  PRODUTOS.forEach(p => {
+    const pts = tab.map(r => `${x(r.ano)},${y(r[p.k + suf])}`).join(" ");
+    s += `<polyline points="${pts}" fill="none" stroke="var(${p.c})" stroke-width="2"/>`;
+    tab.forEach(r => s += `<circle cx="${x(r.ano)}" cy="${y(r[p.k + suf])}" r="4" fill="var(${p.c})" stroke="var(--surface)" stroke-width="2"/>`);
+  });
+  xs.forEach(a => s += `<rect x="${x(a) - 14}" y="${m.t}" width="28" height="${H - m.t - m.b}" fill="transparent" data-a="${a}"/>`);
+  $("#serie").innerHTML = s + "</svg>";
+  $("#serie").querySelectorAll("rect[data-a]").forEach(el => {
+    el.onmousemove = e => { const r = linha(tab, +el.dataset.a); mostra(e, `<b>${r.ano}</b><br>` + PRODUTOS.map(p => `${p.n}: ${nf(r[p.k + suf], 2)} ${un}`).join("<br>")); };
+    el.onmouseleave = some;
+  });
+}
+
+function barrasH(alvo, linhas, series, un) {
+  const W = Math.min($(alvo).clientWidth || 560, 600), bh = series.length > 2 ? 9 : 18, gap = 14;
+  const H = linhas.length * (series.length > 2 ? bh * series.length + gap : bh + gap) + 24, ml = 108, mr = 70;
+  const vmax = Math.max(...linhas.map(r => series.length > 2 ? Math.max(...series.map(p => r[p.k] || 0)) : series.reduce((a, p) => a + (r[p.k] || 0), 0))) * 1.05;
+  const x = v => v / vmax * (W - ml - mr);
+  let s = `<svg width="${W}" height="${H}">`, yy = 6;
+  linhas.forEach(r => {
+    const alt = series.length > 2 ? bh * series.length : bh;
+    s += `<text x="${ml - 8}" y="${yy + alt / 2 + 4}" text-anchor="end" style="fill:var(--ink-2)">${r.rot}</text>`;
+    if (series.length > 2) {
+      series.forEach((p, i) => s += `<rect x="${ml}" y="${yy + i * bh}" width="${Math.max(1, x(r[p.k]))}" height="${bh - 2}" rx="2" fill="var(${p.c})" data-t="${r.rot} · ${p.n}: ${nf(r[p.k], 2)} ${un}"/>`);
+      s += `<text x="${ml + x(r[series.at(-1).k]) + 6}" y="${yy + (series.length - 1) * bh + bh - 3}">${nf(r[series.at(-1).k], 2)}</text>`;
+    } else {
+      let acc = 0;
+      series.forEach(p => { s += `<rect x="${ml + x(acc) + (acc ? 2 : 0)}" y="${yy}" width="${Math.max(1, x(r[p.k]) - (acc ? 2 : 0))}" height="${bh}" rx="3" fill="var(${p.c})" data-t="${r.rot} · ${p.n}: ${nf(r[p.k], 2)} ${un}"/>`; acc += r[p.k] || 0; });
+      s += `<text x="${ml + x(acc) + 6}" y="${yy + bh / 2 + 4}">${nf(acc, 1)}</text>`;
+    }
+    yy += alt + gap;
+  });
+  $(alvo).innerHTML = s + "</svg>";
+  $(alvo).querySelectorAll("rect[data-t]").forEach(el => { el.onmousemove = e => mostra(e, el.dataset.t); el.onmouseleave = some; });
+}
+
+function biomas() {
+  // biomas com menos de 10 mil ha de pastagem ficam fora (o Pampa quase não tem classe 15 na Col. 11)
+  const ls = D.bioma.filter(r => r.ano === estado.ano && r.area_Mha >= 0.01).map(r => ({ ...r, rot: r.bioma }));
+  const q = estado.m === "q", suf = q ? "_Mt" : "_t_ha", un = q ? "Mt C" : "t C/ha";
+  ls.sort((a, b) => b["v3_tot" + suf] - a["v3_tot" + suf]);
+  $("#s-bioma").textContent = `${estado.ano} · ${q ? "quantidade (Σq), Mt C" : "densidade (Σq/Σa), t C/ha"}.`;
+  barrasH("#bioma", ls.map(r => ({ rot: r.rot, a: r["v3_ab" + suf], b: r["v3_bg" + suf] })), [{ k: "a", n: "Aéreo", c: "--s1" }, { k: "b", n: "Raízes", c: "--s2" }], un);
+  $("#leg-versoes").innerHTML = VERSOES.map(p => `<span><i style="background:var(${p.c})"></i>${p.n}</span>`).join("");
+  const lv = ls.map(r => { const o = { rot: r.rot }; VERSOES.forEach(p => o[p.k] = r[p.k + "_t_ha"]); return o; });
+  barrasH("#versoes", lv, VERSOES, "t C/ha");
+}
+
+const COLS = [["uf", "UF", null], ["area_Mha", "Área (Mha)", 2], ["v3_ab_Mt", "Aéreo (Mt C)", 1], ["v3_bg_Mt", "Raízes (Mt C)", 1],
+  ["v3_tot_Mt", "Total (Mt C)", 1], ["v3_ab_t_ha", "Aéreo (t C/ha)", 2], ["v3_bg_t_ha", "Raízes (t C/ha)", 2],
+  ["raiz_aereo_v3", "Raiz/aéreo", 2], ["tau_root_medio", "τ raiz (anos)", 2],
+  ["vigor1_%", "Vigor baixo (%)", 0], ["vigor3_%", "Vigor alto (%)", 0]];
+let ordem = { k: "v3_tot_Mt", d: -1 };
+function linhasUF() {
+  if (estado.recorte === "Brasil") return D.uf.filter(r => r.ano === estado.ano);
+  return D.bioma_uf.filter(r => r.ano === estado.ano && r.bioma === estado.recorte);
+}
+function tabela() {
+  const ls = linhasUF().slice().sort((a, b) => ordem.k === "uf" ? ordem.d * a.uf.localeCompare(b.uf) : ordem.d * ((a[ordem.k] ?? -1) - (b[ordem.k] ?? -1)));
+  $("#s-uf").textContent = `${estado.ano} · ${estado.recorte === "Brasil" ? "todos os biomas" : "parte de cada UF no bioma " + estado.recorte}. Clique no cabeçalho para ordenar.`;
+  $("#tabela").innerHTML = `<thead><tr>${COLS.map(([k, n]) => `<th data-k="${k}">${n}${ordem.k === k ? (ordem.d < 0 ? " ↓" : " ↑") : ""}</th>`).join("")}</tr></thead><tbody>` +
+    ls.map(r => `<tr>${COLS.map(([k, , d]) => `<td>${d == null ? r[k] : nf(r[k], d)}</td>`).join("")}</tr>`).join("") + "</tbody>";
+  $("#tabela").querySelectorAll("th").forEach(th => th.onclick = () => { ordem = { k: th.dataset.k, d: ordem.k === th.dataset.k ? -ordem.d : -1 }; tabela(); });
+}
+$("#csv").onclick = () => {
+  const ls = linhasUF(), cab = ["ano", "bioma", ...COLS.map(c => c[0])];
+  const txt = [cab.join(","), ...ls.map(r => cab.map(k => r[k] ?? (k === "bioma" ? estado.recorte : "")).join(","))].join("\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + txt], { type: "text/csv" }));
+  a.download = `pastagem_lapig_${estado.recorte}_${estado.ano}.csv`; a.click();
+};
+
+const MAPAS = [["c_aereo", "Carbono aéreo (t C/ha)", "c"], ["c_raiz", "Carbono nas raízes (t C/ha)", "c"], ["c_total", "Carbono total (t C/ha)", "c"],
+  ["anpp", "Produtividade aérea (t MS/ha/ano)", "a"], ["vigor", "Vigor", "v"]];
+const ESC = { c: [["#FDF0C3#F3E684#D5E343#9ED037#5BBF3D#26B666#059F80#048F8B#037987"], ["0", "1", "5", "25+"]],
+  a: [["#FFF7D6#E8E29A#B9D36A#7DBB4C#3F9A3A#1D6B2E"], ["0", "15", "30+"]], v: [["#E34948#EDA100#008300"], ["baixo", "médio", "alto"]] };
+function mapas() {
+  const a = 2024; $("#ano-mapas").textContent = a;
+  $("#mapas").innerHTML = MAPAS.map(([k, n, e]) => { const [cs, rs] = ESC[e]; const cores = cs[0].split("#").filter(Boolean);
+    return `<figure><img loading="lazy" src="mapas/${k}_${a}.png" alt="${n}, ${a}"><figcaption>${n}</figcaption>
+    <div class="escala">${cores.map(c => `<span style="background:#${c}"></span>`).join("")}</div><div class="escala-r">${rs.map(r => `<span>${r}</span>`).join("")}</div></figure>`; }).join("");
+}
+function tudo() { kpis(); serie(); biomas(); tabela(); }
+$("#ano").onchange = e => { estado.ano = +e.target.value; tudo(); };
+$("#recorte").onchange = e => { estado.recorte = e.target.value; tudo(); };
+document.querySelectorAll(".seg button").forEach(b => b.onclick = () => {
+  estado.m = b.dataset.m; document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-pressed", x === b)); tudo(); });
+addEventListener("mb:tema", () => tudo());   // tema vem do topo compartilhado (topo.js)
+addEventListener("resize", () => { serie(); biomas(); });
+mapas(); tudo();
+}
+</script>
+</body>
+</html>

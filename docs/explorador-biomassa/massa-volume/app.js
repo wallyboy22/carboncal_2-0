@@ -62,8 +62,8 @@ const NOME_FONTE = {
   esa: "ESA CCI Biomass (entrada provisória do integrado)",
   agricultura: "GT Agricultura",
   gt_cerrado: "GT Cerrado LT v1_2",
-  campos_gpp: "Campos nativos por GPP (provisório)",
-  pastagem_gpp: "GT Pastagem (GPP)",
+  campos_gpp: "Campos nativos pelo LAPIG (provisório)",
+  pastagem_gpp: "GT Pastagem (LAPIG)",
   pampa_campo: "GT Campos do Pampa",
 };
 const ehIntegrado = (f) => f === "integrado" || String(f).startsWith("integrado_");

@@ -197,7 +197,8 @@ function trocar(k) {
 // temas Cobertura e Agricultura na lateral (o carbono vira uma opção dentro deles)
 const cob = [...document.querySelectorAll('.tema')].find((t) => /COBERTURA/.test(t.textContent) && !t.id);
 const novo = (m, rot) => `<div class="tema mod-t" data-m="${m}" role="button" tabindex="0"><div class="tema-h">${rot}<small>carbono: ligar no painel</small></div></div>`;
-if (cob) { cob.outerHTML = novo('cobertura', '▦ COBERTURA') + novo('agricultura', '✿ AGRICULTURA'); }
+if (cob) cob.remove();
+document.querySelector('aside.side .tabs').insertAdjacentHTML('afterend', novo('cobertura', '▦ COBERTURA') + novo('agricultura', '✿ AGRICULTURA'));
 document.querySelectorAll('.tema.mod-t').forEach((t) => {
   const ir = () => { if (MOD[t.dataset.m]) trocar(t.dataset.m); };
   t.addEventListener('click', ir); t.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ir(); } });

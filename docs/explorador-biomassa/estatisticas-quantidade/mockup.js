@@ -10,9 +10,9 @@ const CLASSE_NOME = {3: "Formação florestal", 4: "Formação savânica", 5: "M
 const massa = (t, u) => t >= 1e9 ? [nf(t / 1e9, 2), 'G' + u] : [nf(t / 1e6, 1), 'M' + u];
 const eixo = (t, u) => t >= 1e10 ? nf(t / 1e9, 1) + ' G' + u : t >= 1e9 ? nf(t / 1e9, 2) + ' G' + u : nf(t / 1e6, 0) + ' M' + u;
 const VARS = {
-  c: {tema: 'Carbono', nome: 'carbono acima do solo', hex: '#4f7f31', q: r => r[0], a: r => r[1], mapa: 'mapa_carbono_2024.png',
+  c: {tema: 'Carbono', nome: 'carbono acima do solo', hex: '#4f7f31', q: r => r[0], a: r => r[1], mapa: 'mapa_carbono_2024.png?v=0_2_pre',
       tot: t => massa(t, 't C'), totAx: t => eixo(t, 't'), den: (q, a) => a > 0 ? q / a : 0, denU: 't C/ha', denD: 1, qNome: 'estoque', leg: 'Carbono acima do solo'},
-  b: {tema: 'Carbono', nome: 'biomassa acima do solo', hex: '#8a6d1f', q: r => r[0] / 0.47, a: r => r[1], mapa: 'mapa_biomassa_2024.png',
+  b: {tema: 'Carbono', nome: 'biomassa acima do solo', hex: '#8a6d1f', q: r => r[0] / 0.47, a: r => r[1], mapa: 'mapa_biomassa_2024.png?v=0_2_pre',
       tot: t => massa(t, 't'), totAx: t => eixo(t, 't'), den: (q, a) => a > 0 ? q / a : 0, denU: 't/ha', denD: 1, qNome: 'biomassa', leg: 'Biomassa acima do solo'},
   p: {tema: 'Atmosfera', nome: 'precipitação anual', hex: '#2f6fa8', q: r => r[3], a: r => r[2], mapa: 'mapa_chuva_2024.png',
       tot: t => [nf(t / 1e9, t >= 1e11 ? 0 : 1), 'km³'], totAx: t => nf(t / 1e9, 0) + ' km³', den: (q, a) => a > 0 ? q / (a * 10) : 0, denU: 'mm', denD: 0, qNome: 'volume', leg: 'Precipitação anual'}
@@ -148,7 +148,7 @@ let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTime
 
 // inspetor de pixel (2024, ~5,5 km)
 const PW = 800, PH = 786, N = PW * PH; let PIX = null;
-fetch('pixels.bin').then(r => r.arrayBuffer()).then(b => { PIX = {c: new Uint16Array(b, 0, N), cl: new Uint8Array(b, 2 * N, N), mm: new Uint16Array(b.slice(3 * N, 5 * N))}; }).catch(() => {});
+fetch('pixels.bin?v=0_2_pre').then(r => r.arrayBuffer()).then(b => { PIX = {c: new Uint16Array(b, 0, N), cl: new Uint8Array(b, 2 * N, N), mm: new Uint16Array(b.slice(3 * N, 5 * N))}; }).catch(() => {});
 const mapa = $('mapa'), insp = $('insp'), img = $('imgMapa');
 function faixa(t) { if (t === 0) return FAIXAS[0]; let i = 0; while (i < QUEBRAS.length && t > QUEBRAS[i]) i++; return FAIXAS[i]; }
 function inspecionar(cx, cy) {
@@ -174,5 +174,5 @@ mapa.addEventListener('mouseleave', () => { insp.style.display = 'none'; });
 
 const E = D.m14_exemplo; $('m14').textContent = JSON.stringify(E, null, 1);
 $('m14conta').textContent = `Nesta linha: ${nf(E.agb_t, 1)} t ÷ ${nf(E.agb_area_ha, 1)} ha = ${nf(E.agb_t / E.agb_area_ha, 1)} t/ha de biomassa = ${nf(0.47 * E.agb_t / E.agb_area_ha, 1)} t C/ha.`;
-$('foot').innerHTML = `<b>De onde vêm os números.</b> Estatísticas de carbono: ${D.fonte}. Cada classe usa a fonte da pré-integração: formações florestais e savânicas pelos GTs de cada bioma (ESA CCI onde ainda falta entrega); pastagem pelo LAPIG v3; campestres pelo GT do Pampa no Pampa e pelo LAPIG nos demais; agricultura e silvicultura pelo GT agricultura; não vegetado e água = 0. Densidade = Σ carbono ÷ Σ área. Mapas: 2024, amostra a ~5,5 km (vizinho mais próximo), ainda da integração alfa v0_1; biomassa = carbono ÷ 0,47. Chuva: média ERA5-Land de cada classe (cobertura de 2024, grade de ~5,5 km) × área da classe a 30 m de cada ano; serve para mostrar a estatística, não é um produto.`;
+$('foot').innerHTML = `<b>De onde vêm os números.</b> Estatísticas de carbono: ${D.fonte}. Cada classe usa a fonte da pré-integração: formações florestais e savânicas pelos GTs de cada bioma (ESA CCI onde ainda falta entrega); pastagem pelo LAPIG v3; campestres pelo GT do Pampa no Pampa e pelo LAPIG nos demais; agricultura e silvicultura pelo GT agricultura; não vegetado e água = 0. Densidade = Σ carbono ÷ Σ área. Mapas: 2024, amostra a ~5,5 km (vizinho mais próximo) da pré-integração alfa v0_2_pre; biomassa = carbono ÷ 0,47. Chuva: média ERA5-Land de cada classe (cobertura de 2024, grade de ~5,5 km) × área da classe a 30 m de cada ano; serve para mostrar a estatística, não é um produto.`;
 render();

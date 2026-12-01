@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
+<title>Cobertura com Carbono</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap">
+<style>
+/* Layout: réplica da tela de Cobertura da plataforma (temas | mapa | painel), com pílulas de métrica no topo do painel e de cada card */
+:root {
+  --bg: #ffffff; --chao: #f4f6f4; --linha: #dfe5e1; --fg: #22302a; --fg2: #5d6b64; --fg3: #8a968f;
+  --verde: #1f8d49; --verde-claro: #e6f3ea; --azul: #3b6fb6; --mapa: #e9ecea;
+  --pilula: #eef2ef; --pilula-on: #1f8d49; --pilula-on-fg: #ffffff;
+  --area: #6f7d76; --carb: #1f8d49; --dens: #b7791f; --qcn: #7a4fb0;
+  --corpo: "Lato", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #161b19; --chao: #1d2421; --linha: #2e3833; --fg: #e3ebe6; --fg2: #a9b6af; --fg3: #7d8a83;
+  --verde: #4cb874; --verde-claro: #1f3328; --azul: #7aa6e6; --mapa: #222a26;
+  --pilula: #26302b; --pilula-on: #4cb874; --pilula-on-fg: #0f1512;
+  --area: #a3b1aa; --carb: #4cb874; --dens: #e0a64a; --qcn: #b592e6; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #161b19; --chao: #1d2421; --linha: #2e3833; --fg: #e3ebe6; --fg2: #a9b6af; --fg3: #7d8a83;
+  --verde: #4cb874; --verde-claro: #1f3328; --azul: #7aa6e6; --mapa: #222a26;
+  --pilula: #26302b; --pilula-on: #4cb874; --pilula-on-fg: #0f1512;
+  --area: #a3b1aa; --carb: #4cb874; --dens: #e0a64a; --qcn: #b592e6; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--fg); font-family: var(--corpo); font-size: 13px; }
+.app { display: grid; grid-template-columns: 220px minmax(0, 1fr) minmax(0, 440px); min-height: 100vh;
+  padding-left: max(0px, env(safe-area-inset-left, 0px)); padding-right: max(0px, env(safe-area-inset-right, 0px)); }
+header.topo { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding-block: 8px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  border-bottom: 1px solid var(--linha); flex-wrap: wrap }
+header .marca { font-weight: 900; color: var(--verde); letter-spacing: .06em; font-size: 15px }
+header select { font: inherit; padding: 6px 10px; border: 1px solid var(--linha); border-radius: 18px; background: var(--bg); color: var(--fg); min-width: 0; max-width: 260px }
+header .nota { color: var(--fg3); font-size: 11px; margin-left: auto }
+header .voltar-m { font-size: 12px; font-weight: 700; color: var(--azul); text-decoration: none; border: 1px solid var(--linha); border-radius: 14px; padding: 4px 10px }
+aside.temas { border-right: 1px solid var(--linha); padding: 12px; display: flex; flex-direction: column; gap: 6px; background: var(--bg) }
+.tema { display: flex; align-items: center; justify-content: space-between; padding: 9px 10px; border: 1px solid var(--linha); border-radius: 6px; color: var(--fg2) }
+.tema.ativo { border-color: var(--verde); color: var(--verde); font-weight: 700; background: var(--verde-claro) }
+.tema small { font-size: 10px; border-radius: 8px; padding: 1px 6px; background: var(--pilula); color: var(--fg2); font-weight: 700 }
+.tema .sub { font-weight: 400; color: var(--fg2); font-size: 12px; padding-left: 10px }
+main.mapa { position: relative; background: var(--mapa); display: flex; align-items: center; justify-content: center; min-height: 520px; overflow: hidden }
+main.mapa img { width: min(92%, 620px); height: auto; mix-blend-mode: multiply }
+:root[data-theme="dark"] main.mapa img { mix-blend-mode: normal; opacity: .92 }
+.legenda { position: absolute; top: 14px; left: 14px; background: var(--bg); border: 1px solid var(--linha); border-radius: 8px; padding: 10px 12px; width: 220px; max-width: calc(100% - 28px); display: grid; gap: 8px }
+.legenda b { font-size: 12px }
+.escala { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #D9D9D4, #B1DB4B, #26B666, #048F8B, #02617C, #1B2F5B) }
+.escala-txt { display: flex; justify-content: space-between; color: var(--fg3); font-size: 10px; font-variant-numeric: tabular-nums }
+.tempo { position: absolute; left: 14px; right: 14px; bottom: 14px; background: var(--bg); border: 1px solid var(--linha); border-radius: 8px; padding: 8px 12px; display: flex; gap: 12px; align-items: center }
+.tempo input { flex: 1; accent-color: var(--verde); min-width: 0 }
+.tempo b { font-variant-numeric: tabular-nums }
+.credito { position: absolute; right: 16px; top: 14px; font-size: 10px; color: var(--fg3); background: var(--bg); padding: 3px 8px; border-radius: 10px; border: 1px solid var(--linha) }
+section.painel { border-left: 1px solid var(--linha); padding: 14px; display: flex; flex-direction: column; gap: 12px; background: var(--chao); min-width: 0 }
+.terr h1 { font-size: 18px; margin: 0; color: var(--azul); font-weight: 900 }
+.terr p { margin: 2px 0 0; color: var(--fg2); font-size: 12px; font-variant-numeric: tabular-nums }
+.barra-painel { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.barra-painel span { font-size: 11px; color: var(--fg3); text-transform: uppercase; letter-spacing: .06em }
+.pilulas { display: inline-flex; gap: 4px; flex-wrap: wrap }
+.pil { font: 700 11px var(--corpo); border: 1px solid transparent; background: var(--pilula); color: var(--fg2); border-radius: 12px; padding: 3px 9px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px }
+.pil::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c) }
+.pil[aria-pressed="true"] { background: var(--pilula-on); color: var(--pilula-on-fg) }
+.pil[aria-pressed="true"]::before { background: var(--pilula-on-fg) }
+.pil:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px }
+.pil.pequena { font-size: 10px; padding: 2px 7px }
+.dica { font-size: 10.5px; color: var(--fg3) }
+.card { background: var(--bg); border: 1px solid var(--linha); border-radius: 8px; padding: 12px 14px; display: grid; gap: 10px; min-width: 0 }
+.card-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap }
+.card h2 { font-size: 13.5px; margin: 0; font-weight: 900; text-wrap: balance }
+.card h2 small { display: block; font-weight: 400; color: var(--fg2); font-size: 11.5px; margin-top: 2px }
+svg { display: block; max-width: 100%; height: auto }
+svg text { fill: var(--fg2); font: 10px var(--corpo); font-variant-numeric: tabular-nums }
+.leg { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px 12px }
+.leg div { display: grid; grid-template-columns: 10px 1fr; gap: 6px; align-items: start; cursor: pointer; border-radius: 4px; padding: 2px }
+.leg div.sel { background: var(--verde-claro) }
+.leg i { width: 10px; height: 10px; border-radius: 50%; margin-top: 2px }
+.leg b { font-size: 11.5px; font-variant-numeric: tabular-nums; display: block }
+.leg span { color: var(--fg2); font-size: 11px }
+.leg em { font-style: normal; color: var(--fg3); font-size: 10.5px; display: block; font-variant-numeric: tabular-nums }
+.rank { display: grid; gap: 7px }
+.rank .lin { display: grid; gap: 2px }
+.rank .nome { font-size: 11px; font-weight: 700; color: var(--fg2) }
+.rank .bar { display: grid; grid-template-columns: minmax(0, 1fr) 118px; align-items: center; gap: 8px }
+.rank .bar div { height: 9px; border-radius: 2px; min-width: 2px }
+.rank .bar span { font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; color: var(--fg) }
+.rodape { color: var(--fg3); font-size: 10.5px; line-height: 1.45 }
+@media (max-width: 1100px) { .app { grid-template-columns: minmax(0, 1fr) minmax(0, 420px) } aside.temas { display: none } }
+@media (max-width: 760px) {
+  .app { grid-template-columns: minmax(0, 1fr) }
+  main.mapa { min-height: 380px }
+  section.painel { border-left: 0; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
+  header .nota { margin-left: 0 }
+}
+@media (prefers-reduced-motion: no-preference) { .rank .bar div, svg path, svg rect { transition: all .25s ease } }
+button.tema { font: inherit; text-align: left; cursor: pointer; background: var(--bg) }
+button.tema:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px }
+.selo { font-size: 10px; border-radius: 8px; padding: 2px 7px; font-weight: 700; background: var(--pilula); color: var(--fg2) }
+.selo.teste { background: transparent; border: 1px dashed var(--dens); color: var(--dens) }
+.modtab { display: none; gap: 6px; overflow-x: auto; padding-block: 2px }
+@media (max-width: 1100px) { .modtab { display: flex } }
+.modtab button { flex: none }
+.aviso { font-size: 11px; color: var(--fg2); background: var(--bg); border: 1px dashed var(--linha); border-radius: 6px; padding: 8px 10px; line-height: 1.45 }
+</style>
+
+<div class="app">
+  <header class="topo">
+    <span class="marca">MAPBIOMAS</span>
+    <select id="selTerr" aria-label="Território"></select>
+    <span class="nota" id="notaTopo">Mockup para a equipe da plataforma</span><a class="voltar-m" href="./">← Mockup do Carbono</a><a class="voltar-m" href="../">Explorador</a>
+  </header>
+
+  <aside class="temas" aria-label="Temas" id="temas"></aside>
+
+  <main class="mapa" aria-label="Mapa">
+    <img id="imgMapa" src="mapa_carbono_2024.png?v=0_2_pre" alt="Mapa do carbono acima do solo no Brasil, 2024">
+    <div class="legenda">
+      <b>Carbono acima do solo (t C/ha)</b>
+      <div class="escala"></div>
+      <div class="escala-txt"><span>0</span><span>5</span><span>25</span><span>100</span><span>&gt;150</span></div>
+      <span class="dica">Camada ilustrativa de 2024; na plataforma ela troca com o ano e se recorta pelo módulo.</span>
+    </div>
+    <div class="tempo"><b id="anoTxt">2024</b><input id="ano" type="range" min="0" max="12" value="12" aria-label="Ano"></div>
+  </main>
+
+  <section class="painel" aria-label="Estatísticas">
+    <div class="modtab" id="modtab" aria-label="Módulos"></div>
+    <div class="terr"><h1 id="tNome">Brasil</h1><p id="tArea"></p></div>
+    <div class="barra-painel"><span>Mostrar</span><div class="pilulas" id="pilPainel"></div></div>
+    <p class="dica">Clique para somar ou tirar uma representação; clique duplo para ver só ela. As pílulas do topo valem para todos os cards; as de cada card valem só para ele.</p>
+    <p class="aviso" id="aviso"></p>
+
+    <article class="card" id="cDonut">
+      <div class="card-topo"><h2><span id="dTit"></span> <small id="dSub"></small></h2><div class="pilulas"></div></div>
+      <div id="dGraf"></div>
+      <div class="leg" id="dLeg"></div>
+    </article>
+
+    <article class="card" id="cSerie">
+      <div class="card-topo"><h2><span id="sTit"></span> <small>2013–2025</small></h2><div class="pilulas"></div></div>
+      <div id="sGraf"></div>
+    </article>
+
+    <article class="card" id="cRank">
+      <div class="card-topo"><h2>Ranking dos biomas <small id="rSub"></small></h2><div class="pilulas"></div></div>
+      <div class="rank" id="rLista"></div>
+    </article>
+
+    <p class="rodape" id="rodape"></p>
+  </section>
+</div>
+
+<script src="dados.js?v=0_2_pre"></script>
+<script>
+const $ = id => document.getElementById(id);
+const nf = (x, d = 0) => x.toLocaleString('pt-BR', {minimumFractionDigits: d, maximumFractionDigits: d});
+const ANOS = window.DADOS.anos;  // só os anos que a pré-integração v0_2_pre já tem
+const BIOMAS = {1: 'Amazônia', 2: 'Caatinga', 3: 'Cerrado', 4: 'Mata Atlântica', 5: 'Pampa', 6: 'Pantanal'};
+const COR_BIO = {1: '#1f8d49', 2: '#c7a14a', 3: '#8fb24a', 4: '#2f7d6d', 5: '#b5c96a', 6: '#3f8fb0'};
+const COR_F = ['#0b5d2a', '#2f8f4e', '#4a7b3f', '#6aa84f', '#93b85a', '#5a8f7b', '#b8a24a', '#c98d4a', '#d7c486', '#3f8fb0', '#a08ac9', '#8a8a6a'];
+const AG = [['Soja', '#f5b3c8'], ['Cana', '#db7093'], ['Arroz', '#c71585'], ['Algodão', '#ff69b4'], ['Outras lavouras temporárias', '#f54ca9'],
+            ['Café', '#d68fe2'], ['Citrus', '#9932cc'], ['Dendê', '#9065d0'], ['Outras lavouras perenes', '#e6ccff']];
+const fmtT = x => x >= 1e9 ? nf(x / 1e9, 2) + ' Gt C' : x >= 1e6 ? nf(x / 1e6, 1) + ' Mt C' : nf(x / 1e3, 0) + ' mil t C';
+const curT = x => x >= 1e9 ? nf(x / 1e9, 1) + ' Gt' : x >= 1e6 ? nf(x / 1e6, 0) + ' Mt' : nf(x / 1e3, 0) + ' mil';
+// linha = [carbono do mapa (t C), área com dado (ha), área da classe (ha), carbono QCN (t C) ou null]
+const M = {
+  area: {nome: 'Área', cor: 'var(--area)', v: r => r[2], fmt: x => nf(x) + ' ha', curto: x => x >= 1e6 ? nf(x / 1e6, 1) + ' Mha' : nf(x / 1e3, 0) + ' mil ha', soma: true},
+  carb: {nome: 'Carbono total', cor: 'var(--carb)', v: r => r[0], fmt: fmtT, curto: curT, soma: true},
+  qcn:  {nome: 'Carbono QCN', cor: 'var(--qcn)', v: r => r[3] || 0, fmt: fmtT, curto: curT, soma: true},
+  dens: {nome: 't C/ha', cor: 'var(--dens)', v: r => r[1] > 0 ? r[0] / r[1] : 0, fmt: x => nf(x, 1) + ' t C/ha', curto: x => nf(x, 0), soma: false}
+};
+const qdens = r => r[2] > 0 && r[3] != null ? r[3] / r[2] : 0;
+const ORDEM = ['area', 'carb', 'qcn', 'dens'];
+const MODULOS = {};
+let MOD = 'cobertura', T = 'BR', yi = ANOS.indexOf(2024) >= 0 ? ANOS.indexOf(2024) : ANOS.length - 1, grpSel = null, painel = new Set(['area', 'carb']);
+const cards = {cDonut: null, cSerie: null, cRank: null};
+
+function montar(agri, teste) {
+  const D = window.DADOS;
+  MODULOS.cobertura = {nome: 'Cobertura', selo: 'col. 11', tit: 'Cobertura por classe', stit: 'Série temporal por classe',
+    metricas: ['area', 'carb', 'dens'], grupos: D.grupos, territorios: D.territorios,
+    linhas: (t, i) => D.serie[t][i].map(r => [r[0], r[1], r[2], null]),
+    aviso: 'Carbono total e t C/ha entram como representações do próprio tema Cobertura, sem trocar de módulo.',
+    fonte: 'estatística 30 m por supercarta, pré-integração alfa v0_2_pre (' + ANOS.length + ' anos: ' + ANOS.join(', ') + ').'};
+  if (agri) MODULOS.agricultura = {nome: 'Agricultura', selo: 'col. 11', tit: 'Uso agrícola por cultura', stit: 'Série temporal por cultura',
+    metricas: ['area', 'carb', 'dens'], grupos: agri.classes.map((c, i) => ({id: 'c' + c, nome: AG[i][0], cor: AG[i][1]})),
+    territorios: D.territorios.filter(t => agri.serie[t.id]),
+    linhas: (t, i) => agri.serie[t][i].map(r => [r[0], r[1], r[2], null]),
+    aviso: 'Na pré-integração v0_2_pre as lavouras ainda recebem fatores fixos de carbono (temporárias 4,7 t C/ha, cana 9,9 t C/ha, perenes 30 t C/ha). Por isso o t C/ha de cada cultura fica quase constante e o carbono total acompanha a área.',
+    fonte: 'estatística 30 m por supercarta, pré-integração alfa v0_2_pre, classes do uso agrícola da Col. 11.'};
+  if (!teste) return;
+  const bios = Object.keys(BIOMAS).map(Number);
+  const terrB = [{id: 'BR', tipo: 'País', nome: 'Brasil'}].concat(bios.map(b => ({id: 'B:' + BIOMAS[b], tipo: 'Bioma', nome: BIOMAS[b]})));
+  const vazio = n => terrB.reduce((o, t) => (o[t.id] = ANOS.map(() => Array.from({length: n}, () => [0, 0, 0, 0])), o), {});
+  const sec = vazio(bios.length);
+  ANOS.forEach((a, i) => (teste.sec[a] || []).forEach(g => { const bi = bios.indexOf(g.g); if (bi < 0) return;
+    const r = [g.carb_t, g.area_ha, g.area_ha, g.qcn_t]; sec.BR[i][bi] = r; sec['B:' + BIOMAS[g.g]][i][bi] = r; }));
+  MODULOS.secundaria = {nome: 'Vegetação secundária', selo: 'teste 500 m', teste: true, tit: 'Vegetação secundária por bioma', stit: 'Série temporal por bioma',
+    metricas: ['area', 'carb', 'qcn', 'dens'], grupos: bios.map(b => ({id: 'b' + b, nome: BIOMAS[b], cor: COR_BIO[b]})), territorios: terrB,
+    linhas: (t, i) => sec[t][i],
+    aviso: 'Carbono QCN é o carbono que a 4ª Comunicação Nacional atribui à vegetação pretérita no mesmo pixel. Ao lado do carbono do mapa, mostra quanto do estoque original a vegetação secundária já recompôs.',
+    fonte: 'teste a 500 m (consulta interativa, não oficial): classes 3 e 5 do módulo de vegetação secundária da Col. 11; carbono do mapa da alfa v0_1; QCN banda AGB.'};
+  const FN = teste.fito_nomes, fids = Object.keys(FN).map(Number), fito = vazio(fids.length);
+  ANOS.forEach((a, i) => (teste.fito[a] || []).forEach(g => { const b = Math.floor(g.g / 100), fi = fids.indexOf(g.g % 100);
+    if (fi < 0 || !BIOMAS[b]) return;
+    for (const t of ['BR', 'B:' + BIOMAS[b]]) { const r = fito[t][i][fi]; r[0] += g.carb_t; r[1] += g.area_ha; r[2] += g.area_ha; r[3] += g.qcn_t; } }));
+  MODULOS.fitofisionomia = {nome: 'Fitofisionomia', selo: 'teste 500 m', teste: true, tit: 'Vegetação nativa por fitofisionomia (IBGE)', stit: 'Série temporal por fitofisionomia',
+    metricas: ['area', 'carb', 'qcn', 'dens'], grupos: fids.map((f, i) => ({id: 'f' + f, nome: FN[f], cor: COR_F[i % COR_F.length]})), territorios: terrB,
+    linhas: (t, i) => fito[t][i],
+    aviso: 'Cada fitofisionomia ganha o carbono do mapa e o carbono da QCN. A diferença entre os dois mostra onde o mapa anual se afasta do valor de referência do inventário nacional.',
+    fonte: 'teste a 500 m (consulta interativa, não oficial): vegetação nativa da Col. 11 no ano, por grupo de fitofisionomia do mapa de vegetação pretérita do IBGE usado na QCN; carbono do mapa da alfa v0_1; QCN banda AGB.'};
+}
+
+const mod = () => MODULOS[MOD];
+const ativos = id => new Set([...(cards[id] || painel)].filter(k => mod().metricas.includes(k)));
+const ordenar = s => { const o = ORDEM.filter(k => s.has(k)); return o.length ? o : ['area']; };
+const linhas = (t, i) => mod().linhas(t, i);
+const tot = (t, i) => linhas(t, i).reduce((a, r) => [a[0] + r[0], a[1] + r[1], a[2] + r[2], a[3] + (r[3] || 0)], [0, 0, 0, 0]);
+const curto = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
+
+function pilulas(el, ativo, aoMudar, pequena) {
+  el.innerHTML = '';
+  mod().metricas.forEach(k => {
+    const b = document.createElement('button');
+    b.className = 'pil' + (pequena ? ' pequena' : ''); b.type = 'button';
+    b.style.setProperty('--c', M[k].cor); b.textContent = M[k].nome;
+    b.setAttribute('aria-pressed', ativo.has(k));
+    let tm = null;
+    b.onclick = () => { clearTimeout(tm); tm = setTimeout(() => { const s = new Set(ativo); s.has(k) ? s.delete(k) : s.add(k); if (s.size) aoMudar(s); }, 220); };
+    b.ondblclick = () => { clearTimeout(tm); aoMudar(new Set([k])); };
+    el.appendChild(b);
+  });
+}
+
+function arco(cx, cy, r0, r1, a0, a1) {
+  const p = (r, a) => [cx + r * Math.sin(a), cy - r * Math.cos(a)];
+  const g = a1 - a0 > Math.PI ? 1 : 0, [x0, y0] = p(r1, a0), [x1, y1] = p(r1, a1), [x2, y2] = p(r0, a1), [x3, y3] = p(r0, a0);
+  return `M${x0},${y0}A${r1},${r1} 0 ${g} 1 ${x1},${y1}L${x2},${y2}A${r0},${r0} 0 ${g} 0 ${x3},${y3}Z`;
+}
+
+function donut() {
+  const G = mod().grupos, s = ordenar(ativos('cDonut')), r = linhas(T, yi), tt = tot(T, yi);
+  $('dTit').textContent = mod().tit;
+  $('dSub').textContent = ANOS[yi] + ' · ' + s.map(k => M[k].nome).join(' + ');
+  const aneis = s.filter(k => M[k].soma);
+  let svg = '';
+  if (aneis.length) {
+    let b = '';
+    aneis.forEach((k, j) => {
+      const vals = r.map(M[k].v), soma = vals.reduce((a, x) => a + x, 0) || 1, r1 = 100 - j * 30, r0 = r1 - 25;
+      let a = 0;
+      vals.forEach((v, gi) => { const e = a + 2 * Math.PI * v / soma;
+        if (v > 0) b += `<path d="${arco(110, 105, r0, r1, a, Math.max(a + 0.002, e - 0.004))}" fill="${G[gi].cor}" opacity="${G[gi].id === grpSel ? 1 : 0.8}"><title>${G[gi].nome}: ${M[k].fmt(v)}</title></path>`;
+        a = e; });
+      b += `<circle cx="238" cy="${40 + j * 22}" r="5" fill="${M[k].cor}"/><text x="248" y="${44 + j * 22}">${['anel externo', 'anel do meio', 'anel interno'][j]}: ${M[k].nome}</text>`;
+    });
+    svg += `<svg viewBox="0 0 400 210" role="img" aria-label="Rosca por classe">${b}</svg>`;
+  }
+  if (s.includes('dens')) {
+    const dv = r.map(M.dens.v), qv = mod().metricas.includes('qcn') ? r.map(qdens) : null;
+    const mx = Math.max(...dv, ...(qv || [0]), 1), h = 22 * G.length + 30;
+    let b = `<text x="0" y="12" font-weight="700" fill="var(--fg)">t C/ha por classe${qv ? ' · mapa (barra cheia) e QCN (barra fina)' : ''}</text>`;
+    G.forEach((g, gi) => { const y = 24 + gi * 22, l = 200 * dv[gi] / mx;
+      b += `<text x="0" y="${y + 11}">${curto(g.nome, 24)}</text><rect x="150" y="${y + (qv ? 0 : 2)}" width="${Math.max(1, l)}" height="${qv ? 8 : 12}" rx="2" fill="${g.cor}"/><text x="${156 + l}" y="${y + 9}">${nf(dv[gi], 1)}</text>`;
+      if (qv) { const lq = 200 * qv[gi] / mx; b += `<rect x="150" y="${y + 10}" width="${Math.max(1, lq)}" height="6" rx="2" fill="var(--qcn)"/><text x="${156 + lq}" y="${y + 17}" fill="var(--qcn)">${nf(qv[gi], 1)}</text>`; } });
+    svg += `<svg viewBox="0 0 400 ${h}" role="img" aria-label="t C/ha por classe">${b}</svg>`;
+  }
+  $('dGraf').innerHTML = svg;
+  $('dLeg').innerHTML = G.map((g, gi) => {
+    const p = s.map(k => { const v = M[k].v(r[gi]), base = k === 'area' ? tt[2] : k === 'carb' ? tt[0] : k === 'qcn' ? tt[3] : 0;
+      return `<em>${M[k].fmt(v)}${base ? ' (' + nf(100 * v / base, 1) + '%)' : ''}</em>`; }).join('');
+    const rec = s.includes('carb') && s.includes('qcn') && r[gi][3] > 0 ? `<em>mapa = ${nf(100 * r[gi][0] / r[gi][3], 0)}% da QCN</em>` : '';
+    return `<div class="${g.id === grpSel ? 'sel' : ''}" data-g="${g.id}" title="Usar no ranking e na série"><i style="background:${g.cor}"></i><span><b>${g.nome}</b>${p}${rec}</span></div>`;
+  }).join('');
+  $('dLeg').querySelectorAll('div').forEach(d => d.onclick = () => { grpSel = d.dataset.g; render(); });
+}
+
+function serie() {
+  const G = mod().grupos, s = ordenar(ativos('cSerie')), gi = Math.max(0, G.findIndex(g => g.id === grpSel));
+  $('sTit').textContent = mod().stit;
+  const W = 400, H = 120, L = 48, R = 8, top = 8, bw = (W - L - R) / ANOS.length;
+  let out = '';
+  s.forEach(k => {
+    const m = M[k];
+    let b = `<text x="0" y="10" font-weight="700" fill="var(--fg)">${m.nome}</text>`;
+    if (m.soma) {
+      const tots = ANOS.map((_, i) => linhas(T, i).reduce((a, x) => a + m.v(x), 0)), mx = Math.max(...tots) || 1;
+      [0, .5, 1].forEach(f => { const y = top + 12 + (H - 30) * (1 - f); b += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="var(--linha)"/><text x="${L - 4}" y="${y + 3}" text-anchor="end">${m.curto(mx * f)}</text>`; });
+      ANOS.forEach((a, i) => { let y = top + 12 + (H - 30);
+        linhas(T, i).forEach((x, g) => { const h = (H - 30) * m.v(x) / mx; y -= h;
+          b += `<rect x="${L + i * bw + 2}" y="${y}" width="${bw - 4}" height="${Math.max(0, h)}" fill="${G[g].cor}" opacity="${i === yi ? 1 : .72}"><title>${a} · ${G[g].nome}: ${m.fmt(m.v(x))}</title></rect>`; }); });
+    } else {
+      const v = ANOS.map((_, i) => { const t = tot(T, i); return t[1] > 0 ? t[0] / t[1] : 0; });
+      const vg = ANOS.map((_, i) => m.v(linhas(T, i)[gi]));
+      const vq = mod().metricas.includes('qcn') ? ANOS.map((_, i) => qdens(linhas(T, i)[gi])) : null;
+      const mx = Math.max(...v, ...vg, ...(vq || [0]), 1) * 1.1, Y = x => top + 12 + (H - 30) * (1 - x / mx), X = i => L + i * bw + bw / 2;
+      [0, .5, 1].forEach(f => { const y = Y(mx * f); b += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="var(--linha)"/><text x="${L - 4}" y="${y + 3}" text-anchor="end">${nf(mx * f, 0)}</text>`; });
+      const pl = arr => arr.map((x, i) => `${X(i)},${Y(x)}`).join(' ');
+      b += `<polyline points="${pl(v)}" fill="none" stroke="var(--dens)" stroke-width="2"/><polyline points="${pl(vg)}" fill="none" stroke="${G[gi].cor}" stroke-width="2" stroke-dasharray="4 3"/>`;
+      if (vq) b += `<polyline points="${pl(vq)}" fill="none" stroke="var(--qcn)" stroke-width="1.5" stroke-dasharray="1 3"/>`;
+      b += `<circle cx="${X(yi)}" cy="${Y(v[yi])}" r="3.5" fill="var(--dens)"/><circle cx="${X(yi)}" cy="${Y(vg[yi])}" r="3.5" fill="${G[gi].cor}"/>`;
+      b += `<text x="${W - R}" y="10" text-anchor="end">— território · - - ${curto(G[gi].nome, 20)}${vq ? ' · ··· QCN' : ''}</text>`;
+    }
+    ANOS.forEach((a, i) => { if (i % 3 === 0 || i === ANOS.length - 1) b += `<text x="${L + i * bw + bw / 2}" y="${H + 2}" text-anchor="middle">${a}</text>`; });
+    out += `<svg viewBox="0 0 ${W} ${H + 6}" role="img" aria-label="Série de ${m.nome}">${b}</svg>`;
+  });
+  $('sGraf').innerHTML = out;
+}
+
+function ranking() {
+  const G = mod().grupos, s = ordenar(ativos('cRank')), gi = Math.max(0, G.findIndex(g => g.id === grpSel));
+  $('rSub').textContent = G[gi].nome + ' · ' + ANOS[yi];
+  const bio = mod().territorios.filter(t => t.tipo === 'Bioma'), chave = s[0];
+  const L = bio.map(t => ({t, r: linhas(t.id, yi)[gi]})).filter(x => x.r[2] > 0).sort((a, b) => M[chave].v(b.r) - M[chave].v(a.r));
+  const mx = Object.fromEntries(s.map(k => [k, Math.max(...L.map(x => M[k].v(x.r)), 1e-9)]));
+  const cor = k => k === 'dens' ? 'var(--dens)' : k === 'qcn' ? 'var(--qcn)' : k === 'carb' ? G[gi].cor : 'var(--area)';
+  $('rLista').innerHTML = (L.length ? L.map((x, i) => `<div class="lin"><span class="nome">${i + 1}º ${x.t.nome}</span>` +
+    s.map(k => `<div class="bar"><div style="width:${100 * M[k].v(x.r) / mx[k]}%;background:${cor(k)}"></div><span>${M[k].fmt(M[k].v(x.r))}</span></div>`).join('') + '</div>').join('')
+    : '<span class="dica">Sem área desta classe nos biomas neste ano.</span>') +
+    `<span class="dica">Ordenado por ${M[chave].nome}. Clique numa classe da legenda para trocar.</span>`;
+}
+
+function temas() {
+  const ord = ['cobertura', 'agricultura', 'secundaria', 'fitofisionomia'].filter(k => MODULOS[k]);
+  const extra = ['Vegetação secundária <span class="selo">em breve</span>', 'Fitofisionomia <span class="selo">em breve</span>', 'Perda de Vegetação Nativa', 'Pastagem', 'Fogo', 'Solo'];
+  $('temas').innerHTML = ord.map(k => `<button type="button" class="tema${k === MOD ? ' ativo' : ''}" data-m="${k}">${MODULOS[k].nome} <span class="selo${MODULOS[k].teste ? ' teste' : ''}">${MODULOS[k].selo}</span></button>`).join('') +
+    extra.map(n => `<div class="tema">${n}</div>`).join('');
+  $('modtab').innerHTML = ord.map(k => `<button type="button" class="pil" aria-pressed="${k === MOD}" data-m="${k}" style="--c:var(--verde)">${MODULOS[k].nome}</button>`).join('');
+  document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => trocar(b.dataset.m));
+}
+
+function trocar(k) {
+  MOD = k; grpSel = mod().grupos[0].id;
+  if (!mod().territorios.some(t => t.id === T)) T = 'BR';
+  const selT = $('selTerr'); selT.innerHTML = '';
+  mod().territorios.forEach(t => selT.add(new Option((t.tipo === 'País' ? '' : t.tipo + ' · ') + t.nome, t.id)));
+  selT.value = T;
+  for (const c in cards) cards[c] = null;
+  if (mod().metricas.includes('qcn') && !painel.has('qcn')) painel = new Set(['area', 'carb', 'qcn']);
+  try { if (location.hash.slice(1) !== k) location.hash = k; } catch (e) {}
+  render();
+}
+
+function render() {
+  const t = mod().territorios.find(x => x.id === T), tt = tot(T, yi);
+  $('tNome').textContent = t.nome; $('anoTxt').textContent = ANOS[yi];
+  $('tArea').textContent = `${mod().nome} · ${ANOS[yi]} · área ${nf(tt[2])} ha · carbono ${fmtT(tt[0])} · ${nf(tt[1] > 0 ? tt[0] / tt[1] : 0, 1)} t C/ha` + (mod().metricas.includes('qcn') ? ` · QCN ${fmtT(tt[3])}` : '');
+  $('aviso').textContent = mod().aviso;
+  $('rodape').textContent = 'Área = área da classe. Carbono total = soma do carbono acima do solo nos pixels da classe (Σq). t C/ha = Σq dividido pela área com dado (Σq/Σa), a média ponderada pela área. Fonte: ' + mod().fonte;
+  $('notaTopo').textContent = 'Mockup para a equipe da plataforma · ' + (mod().teste ? 'números de teste a 500 m' : 'dados da pré-integração alfa v0_2_pre, 30 m');
+  temas();
+  pilulas($('pilPainel'), new Set([...painel].filter(k => mod().metricas.includes(k))), s => { painel = s; for (const k in cards) cards[k] = null; render(); });
+  for (const id in cards) pilulas(document.querySelector('#' + id + ' .pilulas'), ativos(id), s => { cards[id] = s; render(); }, true);
+  donut(); serie(); ranking();
+}
+
+{ const r = $('ano'); r.max = ANOS.length - 1; r.value = yi; }
+$('selTerr').onchange = e => { T = e.target.value; render(); };
+$('ano').oninput = e => { yi = +e.target.value; render(); };
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (MODULOS[h] && h !== MOD) trocar(h); });
+
+Promise.all([fetch('agricultura_v0_2_pre.json').then(r => r.json()).catch(() => null), Promise.resolve(null)])
+  .then(([agri, teste]) => { montar(agri, teste); const h = (location.hash || '').slice(1); trocar(MODULOS[h] ? h : 'cobertura'); });
+</script>
+
+</body></html>

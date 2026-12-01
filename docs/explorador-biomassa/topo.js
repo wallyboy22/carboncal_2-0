@@ -18,6 +18,7 @@
     ["herbaceas", "Herbáceas", "herbaceas/", "Biomassa herbácea: campo × modelo"],
     ["florestas", "Florestas", "florestas/", "Florestas e savanas: IFN × mapas"],
     ["pastagem-lapig", "Pastagem (LAPIG v3)", "pastagem-lapig/", "Carbono na pastagem pelo LAPIG v3, com as versões anteriores"],
+    ["agricultura", "Agricultura", "agricultura/", "Carbono da agricultura e da silvicultura por cultura, bioma e estado"],
     ["massa-volume", "Massa e volume", "massa-volume/", "Uma leitura complementar do carbono acima do solo"],
     ["estatisticas-quantidade", "Mockup", "estatisticas-quantidade/", "Mockup do módulo Carbono no Meu MapBiomas, com estatística de quantidade (total e densidade)"],
     ["legenda", "Legenda", "legenda/", "Código de legenda, marca e sugestão de paletas"],

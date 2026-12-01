@@ -106,6 +106,8 @@ function legenda(v) {
 }
 
 function render() {
+  // a v0_2_pre ainda não tem todos os anos: o controle pula para o ano com dado mais próximo
+  if (!ANOS.includes(+selA.value)) selA.value = ANOS.reduce((m, x) => Math.abs(x - selA.value) < Math.abs(m - selA.value) ? x : m);
   const tid = selT.value, ano = +selA.value, iA = ANOS.indexOf(ano), S = D.serie[tid], v = VARS[VAR];
   const tnome = selT.options[selT.selectedIndex].text, tipo = D.territorios.find(t => t.id === tid).tipo;
   $('anoTxt').textContent = ano;
@@ -172,5 +174,5 @@ mapa.addEventListener('mouseleave', () => { insp.style.display = 'none'; });
 
 const E = D.m14_exemplo; $('m14').textContent = JSON.stringify(E, null, 1);
 $('m14conta').textContent = `Nesta linha: ${nf(E.agb_t, 1)} t ÷ ${nf(E.agb_area_ha, 1)} ha = ${nf(E.agb_t / E.agb_area_ha, 1)} t/ha de biomassa = ${nf(0.47 * E.agb_t / E.agb_area_ha, 1)} t C/ha.`;
-$('foot').innerHTML = `<b>De onde vêm os números.</b> Mapas: 2024, amostra a ~5,5 km (vizinho mais próximo); carbono da integração alfa v0_1 montada em memória; biomassa = carbono ÷ 0,47; chuva ERA5-Land (soma anual). Estatísticas de carbono: ${D.fonte}, numa composição por classe anterior à integração oficial (formações florestais e savânicas = GT Cerrado no bioma Cerrado, com ESA CCI onde falta, e ESA CCI nos demais; campestres = campestre do Pampa no Pampa e LAPIG (fórmula antiga) nos demais; pastagem = LAPIG (fórmula antiga); agricultura e silvicultura = GT agricultura; mosaico de usos e outros = ESA CCI; não vegetado e água = 0; biomassa × 0,47; ESA de 2013–2014 usa 2015 e de 2023–2025 repete 2022). Chuva: média ERA5-Land de cada classe (cobertura de 2024, grade de ~5,5 km) × área da classe a 30 m de cada ano; serve para mostrar a estatística, não é um produto.`;
+$('foot').innerHTML = `<b>De onde vêm os números.</b> Estatísticas de carbono: ${D.fonte}. Cada classe usa a fonte da pré-integração: formações florestais e savânicas pelos GTs de cada bioma (ESA CCI onde ainda falta entrega); pastagem pelo LAPIG v3; campestres pelo GT do Pampa no Pampa e pelo LAPIG nos demais; agricultura e silvicultura pelo GT agricultura; não vegetado e água = 0. Densidade = Σ carbono ÷ Σ área. Mapas: 2024, amostra a ~5,5 km (vizinho mais próximo), ainda da integração alfa v0_1; biomassa = carbono ÷ 0,47. Chuva: média ERA5-Land de cada classe (cobertura de 2024, grade de ~5,5 km) × área da classe a 30 m de cada ano; serve para mostrar a estatística, não é um produto.`;
 render();

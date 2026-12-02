@@ -318,16 +318,18 @@ const ehPonto = (f) => !!(FM[f] && FM[f].forma);   // referência de um só ano/
 ["esa", "ref_esa_v6", "ref_ifn_eba_2024"].forEach((f) => (FM[f].provis = true));
 // versões do integrado: "integrado" (alfa v0_1, nome antigo) ou "integrado_<etapa>_v<M>_<m>"; alfa < beta < final
 const ehIntegrado = (f) => f === "integrado" || f.startsWith("integrado_");
-const chaveVersao = (f) => { const m = /(alfa|beta|final)?_?v(\d+)_(\d+)/.exec(f) || []; return [{ alfa: 0, beta: 1, final: 2 }[m[1]] ?? 0, +m[2] || 0, +m[3] || 0]; };
-const cmpVersao = (a, b) => { const x = chaveVersao(a), y = chaveVersao(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; };
+// v0_2_pre (pré-lançamento) vem antes da v0_2 final e depois da v0_1
+const chaveVersao = (f) => { const m = /(alfa|beta|final)?_?v(\d+)_(\d+)(_pre)?/.exec(f) || []; return [{ alfa: 0, beta: 1, final: 2 }[m[1]] ?? 0, +m[2] || 0, +m[3] || 0, m[4] ? 0 : 1]; };
+const cmpVersao = (a, b) => { const x = chaveVersao(a), y = chaveVersao(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || x[3] - y[3]; };
 let INTEGRADOS = [], MAIS_RECENTE = "";
 // grupos (decisão do usuário, 29/11): integrado · dados de entrada (o que o GT produz) · referências bibliográficas (terceiros)
 // bases alternativas: versões do GT e candidatas que ainda não entram no integrado (ex.: herbáceas)
 const GRUPOS_F = [["integrado", "Integrado"], ["entrada", "Dados de entrada (GT)"], ["alt", "Bases alternativas (candidatas)"], ["ref", "Referências bibliográficas"]];
 const grupoF = (f) => (ehIntegrado(f) ? "integrado" : tipoF(f) === "ref" ? "ref" : tipoF(f) === "alt" ? "alt" : "entrada");
 function registrarFontes() {
-  D.fontes.forEach((f) => { if (!FM[f] && ehIntegrado(f)) { const v = f.replace(/^integrado_?/, "").replace(/_v(\d+)_(\d+)$/, " v$1_$2");
-    FM[f] = { nome: "Integrado " + (v || "alfa v0_1"), desc: "Mapa integrado MapBiomas Carbono (30 m)", tipo: "integrado", mapa: IDX && IDX[f] ? f : f === "integrado_alfa_v0_1" ? "integrado" : f }; } });
+  D.fontes.forEach((f) => { if (!FM[f] && ehIntegrado(f)) { const v = f.replace(/^integrado_?/, "").replace(/_v(\d+)_(\d+)(_[a-z]+)?$/, " v$1_$2$3");
+    const pre = /_pre$/.test(f);
+    FM[f] = { nome: (pre ? "Pré-integração " : "Integrado ") + (v || "alfa v0_1"), desc: pre ? "Pré-integração do mapa MapBiomas Carbono (30 m): versão de trabalho, antes do integrado oficial" : "Mapa integrado MapBiomas Carbono (30 m)", tipo: "integrado", pre, mapa: IDX && IDX[f] ? f : f === "integrado_alfa_v0_1" ? "integrado" : f }; } });
   INTEGRADOS = D.fontes.filter(ehIntegrado).sort(cmpVersao); MAIS_RECENTE = INTEGRADOS.at(-1) || "";
 }
 const anoUsado = (f) => { const an = D.anos[f] || []; return an.includes(S.ano) ? S.ano : anoMaisProximo(an, S.ano); };
@@ -404,7 +406,7 @@ function chips(el, itens, atual, aoMudar) {
 function chipsGrupos(el, fontes, atual, desativada, aoMudar) {
   el.innerHTML = GRUPOS_F.map(([g, t]) => { const fs = fontes.filter((f) => grupoF(f) === g); if (!fs.length) return "";
     return `<span class="chip-grupo">${t}</span>` + fs.map((f) => `<button type="button" class="chip" data-v="${esc(f)}" aria-pressed="${f === atual}" ${desativada(f) ? "disabled" : ""}
-      title="${esc(desativada(f) ? "sem pixel neste recorte" : (FM[f] && FM[f].desc) || "")}${FM[f] && FM[f].provis ? " · também usada como entrada provisória no integrado" : ""}">${marca(f)}${esc(nomeF(f))}${ehPonto(f) ? ` · ${D.anos[f][0]}` : ""}${f === MAIS_RECENTE ? ' <span class="selo">mais recente</span>' : ""}${FM[f] && FM[f].provis ? ' <span class="selo">prov.</span>' : ""}</button>`).join(""); }).join("");
+      title="${esc(desativada(f) ? "sem pixel neste recorte" : (FM[f] && FM[f].desc) || "")}${FM[f] && FM[f].provis ? " · também usada como entrada provisória no integrado" : ""}">${marca(f)}${esc(nomeF(f))}${ehPonto(f) ? ` · ${D.anos[f][0]}` : ""}${f === MAIS_RECENTE ? ' <span class="selo">mais recente</span>' : ""}${FM[f] && FM[f].pre ? ' <span class="selo" title="versão de trabalho, antes do integrado oficial">pré-integração</span>' : ""}${FM[f] && FM[f].provis ? ' <span class="selo">prov.</span>' : ""}</button>`).join(""); }).join("");
   el.onclick = (e) => { const b = e.target.closest("button"); if (!b || b.disabled) return; aoMudar(b.dataset.v); };
 }
 function segHtml(id, itens, atual) { return `<div class="seg" data-seg="${id}">${itens.map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${v === atual}">${t}</button>`).join("")}</div>`; }
@@ -647,7 +649,7 @@ function renderExplorador() {
     const iv = INTEGRADOS.indexOf(f), ant = iv > 0 ? INTEGRADOS[iv - 1] : null, ta2 = ant ? serieAnual(ant)[S.ano] : null;
     const vsAnt = ta2 ? `<div class="delta">${sinal(ta2.b ? 100 * (c - ta2.b * fator(ant)) / (ta2.b * fator(ant)) : 0, (x) => f1.format(x))}% vs ${esc(nomeF(ant).replace("Integrado ", ""))}</div>` : "";
     $("kpis").innerHTML = `
-      <div class="card kpi"><div class="label">Carbono acima do solo · ${S.ano}${f === MAIS_RECENTE ? ' <span class="selo">mais recente</span>' : ""}</div><div class="value">${v}<small>${u}</small></div>
+      <div class="card kpi"><div class="label">Carbono acima do solo · ${S.ano}${f === MAIS_RECENTE ? ' <span class="selo">mais recente</span>' : ""}${FM[f] && FM[f].pre ? ' <span class="selo" title="versão de trabalho, antes do integrado oficial">pré-integração</span>' : ""}</div><div class="value">${v}<small>${u}</small></div>
         ${vsAnt}<div class="delta">${anos[0] < S.ano ? `${sinal(c - c0, massaTxt)} (${sinal(c0 ? 100 * (c - c0) / c0 : 0, (x) => f1.format(x))}%) desde ${anos[0]}` : "primeiro ano da série"}</div></div>
       <div class="card kpi"><div class="label">Densidade média · ${S.ano}</div><div class="value">${d == null ? "—" : f1.format(d)}<small>t C/ha</small></div>
         <div class="delta">${d0 != null && anos[0] < S.ano ? `${f1.format(d0)} t C/ha em ${anos[0]}` : "Σ carbono ÷ área com pixel"}</div></div>
@@ -871,7 +873,7 @@ function renderTudoJunto(f, comPix) {
 
 // ---------- mapa pré-gerado ----------
 let IDX = null; // mapas/indice.json: { camada: ["BR_2020", ...] }
-const CAMADAS_MAPA = { integrado: "Integrado alfa v0_1", gt_cerrado: "GT Cerrado LT v1_2", pampa_campo: "Campos do Pampa (GT)", agricultura: "Agricultura MapBiomas",
+const CAMADAS_MAPA = { integrado_alfa_v0_2_pre: "Pré-integração alfa v0_2_pre", integrado: "Integrado alfa v0_1", gt_cerrado: "GT Cerrado LT v1_2", gt_amazonia_eba_v1: "GT Amazônia EBA v1 (nova, sem estatística)", gt_cerrado_ifn_final_v1: "GT Cerrado IFN final v1 (nova, sem estatística)", pampa_campo: "Campos do Pampa (GT)", agricultura: "Agricultura MapBiomas",
   pastagem_gpp: "Pastagem (LAPIG)", campos_gpp: "Campos nativos (LAPIG)", ref_ifn_cerrado_v1: "Predição Cerrado v1", alt_herb_brasil_v1: "Herbáceas Brasil v1",
   alt_herb_cerrado_fidelis: "Herbáceas Cerrado (ensaio Fogo FAPESP)", pantanal_bap_total_v1: "GT Pantanal BAP (total)", pantanal_bap_florestal_v1: "GT Pantanal BAP florestal",
   pantanal_bap_herbaceo_v1: "GT Pantanal BAP herbáceo", ref_esa_v6: "ESA CCI v6", ref_avitabile: "Avitabile 2016", ref_zimbres: "Zimbres 2021", ref_ometto: "Ometto 2023", ref_ifn_eba_2024: "IFN + EBA 2024" };
@@ -1012,7 +1014,8 @@ function metodoHtml(curto) {
   return `${curto ? "<h3>Como ler a comparação</h3>" : `<section class="card method bloco"><h3>Fontes e método</h3>`}<dl>
     ${curto ? `<dt>Foco e base</dt><dd>O foco é o mapa integrado (ou, enquanto as estatísticas dele não chegam, uma fonte do GT). A base é uma referência pública. Cada fonte é comparada no seu próprio ano: as referências de um ano só ficam no ano nominal, e o foco usa o mesmo ano ou o mais próximo.</dd>
       <dt>Diferença</dt><dd>Entre parênteses na barra da base: (foco − base) ÷ base. A densidade de cada fonte é Σ carbono ÷ Σ área com pixel daquela fonte; fontes com cobertura diferente (por exemplo, sem pixel em campo) mudam o denominador.</dd>` : ""}
-    <dt>Mapa integrado</dt><dd><code>projects/mapbiomas-brazil/assets/CARBON/MAPPING/public_final_assets/carbono_agb_integrado/carbono_agb_integrado_alfa_v0_1</code>: t C/ha, 30 m, 2013–2025. Em cada ano, a classe da Col. 11 escolhe o grupo e a fonte de cada pixel; onde a entrega do GT ainda falta, entra uma fonte provisória (ESA, IFN + EBA, GPP). A banda <code>fonte_{ano}</code> guarda o código da fonte de cada pixel (quadro “De onde vem o carbono do integrado”).</dd>
+    <dt>Pré-integração alfa v0_2_pre</dt><dd><code>projects/mapbiomas-brazil/assets/CARBON/MAPPING/public_final_assets/carbono_agb_integrado/carbono_agb_integrado_alfa_v0_2_pre_anual</code> (uma imagem por ano, bandas <code>agb_{ano}</code> e <code>fonte_{ano}</code>), t C/ha, 30 m. É a versão mais recente e o foco padrão. Em relação à alfa v0_1: na Caatinga, floresta e savana passam a vir da entrega do GT Caatinga (código 22) no lugar da ESA CCI provisória, e o carbono do bioma cai cerca de 50%; a pastagem passa a vir do LAPIG v3 (código 27). Série completa de 2013 a 2025.</dd>
+    <dt>Mapa integrado alfa v0_1</dt><dd><code>projects/mapbiomas-brazil/assets/CARBON/MAPPING/public_final_assets/carbono_agb_integrado/carbono_agb_integrado_alfa_v0_1</code>: t C/ha, 30 m, 2013–2025. Em cada ano, a classe da Col. 11 escolhe o grupo e a fonte de cada pixel; onde a entrega do GT ainda falta, entra uma fonte provisória (ESA, IFN + EBA, GPP). A banda <code>fonte_{ano}</code> guarda o código da fonte de cada pixel (quadro “De onde vem o carbono do integrado”).</dd>
     <dt>Cerrado: integrado × ESA</dt><dd>No Cerrado, o integrado usa a Predição Cerrado LT v1_2 do GT (IFN com LandTrendr). Em 2020 ela soma 1.804,7 Mt C no bioma, contra 2.700,3 Mt C da ESA CCI v6 (−33%): a densidade da LT é cerca de metade da ESA nas formações florestal (24,5 × 42,8 t C/ha) e savânica (8,2 × 16,6 t C/ha). As referências calibradas no IFN ficam perto do integrado; as globais por satélite, perto da ESA.</dd>
     <dt>Bases alternativas (candidatas)</dt><dd>Versões que podem entrar no integrado, mas ainda não entram: Predição Cerrado v1 (sem LandTrendr); Herbáceas Brasil v1 (<code>CARBON/MAPPING/HERBACEAS/BRASIL_v1</code>, por enquanto só a Caatinga); Herbáceas Cerrado (ensaio com a base Fogo FAPESP de biomassa pré-fogo: constante de 1,72 t C/ha nas classes 7, 11, 12 e 50 do Cerrado, área da Col. 11 × constante).</dd>
     <dt>Fontes do GT</dt><dd>GT Cerrado LT v1_2 (IFN com LandTrendr), GT Pantanal na Bacia do Alto Paraguai (Pantanal e planalto; florestal, herbáceo e o total do pixel; <code>COLLECTION_00/BAP_ENTREGA/BAP_carbono_{florestal|herbaceo}_v1</code>, já em t C/ha; a BAP passa do bioma Pantanal, então aparece também no Cerrado e na Amazônia), Campos do Pampa (<code>HERBACEAS/pampa_carbono_QUENTE_{ano}</code>, banda <code>carbono_campo</code>, 2013–2024; 2025 fora porque o asset está corrompido), agricultura MapBiomas e pastagem/campos pelo GPP do Global Pasture Watch × fator da classe × 30/365.</dd>
@@ -1031,6 +1034,8 @@ function montarFiltros() {
   FI = Object.fromEntries(D.fontes.map((f, i) => [f, i]));
   registrarFontes();
   FONTES = D.fontes.slice();
+  // ano inicial: o da versão mais recente ; 2024 se ela tiver
+  { const an = D.anos[MAIS_RECENTE] || []; if (an.length) S.ano = an.includes(2024) ? 2024 : an.at(-1); }
   const temBioma = new Set(D.linhas.map((l) => l[3]));
   const aoBioma = (v) => { S.bioma = v; render(); };
   chips($("f-bioma"), [["", "Brasil"], ...D.biomas.map((b, i) => [String(i), b === "fora" ? "Fora dos biomas" : b, !temBioma.has(i)])], S.bioma, aoBioma);

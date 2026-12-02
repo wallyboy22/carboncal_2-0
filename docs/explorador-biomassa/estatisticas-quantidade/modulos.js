@@ -40,14 +40,14 @@ let atual = null, grpSel = null, painel = new Set(['area']);   // carbono deslig
 const cards = {mDonut: null, mSerie: null, mRank: null};
 
 let SOLO = null, FOGO = null;
-fetch('fogo_emissoes.json?v=1').then((r) => r.json()).then((j) => { FOGO = j; if (atual) desenhar(); }).catch(() => {});
-fetch('solo_cos.json?v=1').then((r) => r.json()).then((j) => { SOLO = j; if (atual) desenhar(); }).catch(() => {});
+fetch('fogo_emissoes.json?v=13').then((r) => r.json()).then((j) => { FOGO = j; if (atual) desenhar(); }).catch(() => {});
+fetch('solo_cos.json?v=13').then((r) => r.json()).then((j) => { SOLO = j; if (atual) desenhar(); }).catch(() => {});
 MOD.cobertura = {nome: 'Cobertura', tit: 'Cobertura por classe', stit: 'Série temporal por classe', grupos: D.grupos,
   linhas: (t, i) => D.serie[t][i].map((r, g) => { const so = SOLO && SOLO.serie[t] && SOLO.serie[t][i]; const fo = FOGO && FOGO.cobertura[t] && FOGO.cobertura[t][i];
     return [r[0], r[1], r[2], r[3], so ? so[g][0] : null, so ? so[g][1] : null, fo ? fo[g][0] : null, fo ? fo[g][1] : null]; }),
   terr: (t) => !!D.serie[t], tem: {chuva: true, solo: true, fogo: true},
   fonte: 'área da classe (Col. 11, 30 m); carbono da pré-integração alfa v0_2_pre, 30 m.'};
-fetch('agricultura_v0_2_pre.json').then((r) => r.json()).then((a) => {
+fetch('agricultura_v0_2_pre.json?v=13').then((r) => r.json()).then((a) => {
   const ia = ANOS.map((x) => a.anos.indexOf(x));
   MOD.agricultura = {nome: 'Agricultura', tit: 'Uso agrícola por cultura', stit: 'Série temporal por cultura',
     grupos: a.classes.map((c, i) => ({id: 'c' + c, nome: AG[i][0], cor: AG[i][1]})),

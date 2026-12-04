@@ -393,6 +393,8 @@ function nomeCob() {
 }
 // mapa: Brasil, bioma (código IBGE) ou estado
 const recorteMapa = () => (S.uf !== "" ? "uf-" + D.ufs[+S.uf] : S.bioma !== "" && COD_BIOMA[+S.bioma] ? "b" + COD_BIOMA[+S.bioma] : "BR");
+// bioma e estado juntos: miniatura do recorte bioma × estado (b<cod>-uf-<sigla>), se existir para a camada e o ano
+const recortePar = () => (S.uf !== "" && S.bioma !== "" && COD_BIOMA[+S.bioma] ? `b${COD_BIOMA[+S.bioma]}-uf-${D.ufs[+S.uf]}` : null);
 // série de uma fonte no recorte: { ano: acc }
 function serieAnual(f) { const o = {}; linhasRecorte([f]).forEach((l) => acum(o[l[1]] ??= vazio(), l)); return o; }
 const anoMaisProximo = (anos, a) => anos.reduce((m, x) => (Math.abs(x - a) < Math.abs(m - a) ? x : m), anos[0]);
@@ -882,20 +884,20 @@ const camadaDe = (f) => (FM[f] && FM[f].mapa && anosMapa(FM[f].mapa).length ? FM
 function anosMapa(cam) { return IDX && IDX[cam] ? [...new Set(IDX[cam].map((s) => +s.split("_").at(-1)))].sort((a, b) => a - b) : []; }
 function imgMapa(cam, ano, rid) {
   const anos = anosMapa(cam); if (!anos.length) return { html: `<div class="mapa-vazio">Mapas desta camada ainda não foram gerados.</div>`, ano: null };
-  const a = anos.includes(ano) ? ano : anoMaisProximo(anos, ano), nome = `${rid}_${a}`;
+  const a = anos.includes(ano) ? ano : anoMaisProximo(anos, ano), par = recortePar(), nome = par && IDX[cam].includes(`${par}_${a}`) ? `${par}_${a}` : `${rid}_${a}`;
   if (!IDX[cam].includes(nome)) return { html: `<div class="mapa-vazio">Mapa não disponível para ${esc(CAMADAS_MAPA[cam] || cam)} em ${esc(nomeRecorte())}: a fonte não cobre este recorte.</div>`, ano: a };
   return { html: `<span class="mapa-ano">${a}</span><img src="${BASE}mapas/${cam}/${nome}.png" alt="${esc(CAMADAS_MAPA[cam])}, ${esc(nomeRecorte())}, ${a}" loading="lazy">`, ano: a, src: `${BASE}mapas/${cam}/${nome}.png` };
 }
 const QUEBRAS = ["0", "0,25", "0,5", "0,75", "1", "2", "5", "10", "25", "50", "100", "150", ""];
 const CORES_MAPA = ["#d9d9d4", "#fdf0c3", "#f3e684", "#d5e343", "#9ed037", "#5bbf3d", "#26b666", "#059f80", "#048f8b", "#037987", "#02617c", "#024569", "#1b2f5b"];
-const notaMapa = () => (S.uf !== "" && S.bioma !== "" ? " O mapa mostra o estado inteiro; os números valem só para a parte dele no bioma." : "");
+const notaMapa = (src) => (S.uf !== "" && S.bioma !== "" && !(src && src.includes("-uf-")) ? " O mapa mostra o estado inteiro; os números valem só para a parte dele no bioma." : "");
 const barraLegenda = () => `<div class="barra-leg">${CORES_MAPA.map((c) => `<i style="background:${c}"></i>`).join("")}${QUEBRAS.map((q) => `<span>${q}</span>`).join("")}</div><p class="pnota">t C/ha · escala de legenda v2.3 (cinza = 0, sem vegetação)</p>`;
 function cardMapa() {
   const disp = Object.keys(CAMADAS_MAPA).filter((c) => anosMapa(c).length);
   // o mapa acompanha a fonte em foco; a escolha manual na lista vale até o foco mudar
   if (S.mapaDe !== S.foco || !S.mapa || !disp.includes(S.mapa)) { S.mapa = camadaDe(S.foco) || (disp.includes(S.mapa) ? S.mapa : disp[0] || "integrado"); S.mapaDe = S.foco; }
   const m = imgMapa(S.mapa, S.ano, recorteMapa());
-  return `<section class="card"><div class="card-head"><div><h3>Mapa · ${esc(CAMADAS_MAPA[S.mapa] || "")}</h3><p class="sub">${esc(nomeRecorte())}${m.ano && m.ano !== S.ano ? ` · ano mais próximo com mapa: ${m.ano}` : ""}${camadaDe(S.foco) !== S.mapa ? ` · ${camadaDe(S.foco) ? "outra camada escolhida na lista" : `${esc(nomeF(S.foco))} ainda sem mapa próprio`}; mostrando ${esc(CAMADAS_MAPA[S.mapa] || S.mapa)}` : ""}. Contornos: ${recorteMapa() === "BR" ? "biomas" : recorteMapa().startsWith("b") ? "estados" : "biomas"}.${notaMapa()}</p></div>
+  return `<section class="card"><div class="card-head"><div><h3>Mapa · ${esc(CAMADAS_MAPA[S.mapa] || "")}</h3><p class="sub">${esc(nomeRecorte())}${m.ano && m.ano !== S.ano ? ` · ano mais próximo com mapa: ${m.ano}` : ""}${camadaDe(S.foco) !== S.mapa ? ` · ${camadaDe(S.foco) ? "outra camada escolhida na lista" : `${esc(nomeF(S.foco))} ainda sem mapa próprio`}; mostrando ${esc(CAMADAS_MAPA[S.mapa] || S.mapa)}` : ""}. Contornos: ${m.src && m.src.includes("-uf-") ? "limite do recorte" : recorteMapa() === "BR" ? "biomas" : recorteMapa().startsWith("b") ? "estados" : "biomas"}.${notaMapa(m.src)}</p></div>
     <div class="acoes"><select data-mapa="1" aria-label="Camada do mapa" style="width:auto;max-width:190px">${disp.map((c) => `<option value="${c}" ${c === S.mapa ? "selected" : ""}>${esc(CAMADAS_MAPA[c])}</option>`).join("")}</select>${m.src ? `<div class="dl"><a class="btn" style="padding:2px 8px;font:600 0.68rem var(--mono)" href="${m.src}" download>PNG</a></div>` : ""}</div></div>
     <div class="mapa-box">${m.html}</div>${barraLegenda()}</section>`;
 }
@@ -960,7 +962,7 @@ function renderComparacao() {
   // mapas lado a lado
   const cmF = camadaDe(f), cmB = camadaDe(b), semMapa = (x) => ({ html: `<div class="mapa-vazio">Mapa não disponível para esta fonte (${esc(nomeF(x))}).</div>`, ano: null });
   const mf = cmF ? imgMapa(cmF, af, recorteMapa()) : semMapa(f), mb = cmB ? imgMapa(cmB, ab, recorteMapa()) : semMapa(b);
-  $("card-mapas").innerHTML = `<section class="card bloco"><div class="card-head"><div><h3>Mapas lado a lado · ${esc(nomeRecorte())}</h3><p class="sub">Mesma escala de cores (v2.3). Foco à esquerda, base à direita.${notaMapa()}</p></div></div>
+  $("card-mapas").innerHTML = `<section class="card bloco"><div class="card-head"><div><h3>Mapas lado a lado · ${esc(nomeRecorte())}</h3><p class="sub">Mesma escala de cores (v2.3). Foco à esquerda, base à direita.${notaMapa(mf.src)}</p></div></div>
     <div class="mapas-lado"><div><h4>${esc(nomeF(f))}${mf.ano && mf.ano !== af ? ` <small style="font-weight:500;color:var(--muted)">(mapa de ${mf.ano})</small>` : ""}</h4><div class="mapa-box">${mf.html}</div></div>
     <div><h4>${esc(nomeF(b))}${mb.ano && mb.ano !== ab ? ` <small style="font-weight:500;color:var(--muted)">(mapa de ${mb.ano})</small>` : ""}</h4><div class="mapa-box">${mb.html}</div></div></div>${barraLegenda()}</section>`;
   // série: foco (linha) + base (linha ou ponto), em densidade

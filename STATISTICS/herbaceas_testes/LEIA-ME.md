@@ -4,6 +4,8 @@ Esta pasta reúne o que usamos para escolher o mapa de biomassa herbácea (capim
 
 O resumo para ler primeiro é o `relatorio.html`. Baixe e abra no navegador: ele tem o achado principal, o gráfico do erro por bioma, os testes explicados, os candidatos, as limitações e dez perguntas abertas.
 
+**Revisão de 08/12/2026:** a pasta `revisao_0812/` explica o teto das previsões (três origens: corte de 3 t/ha na v0_1, 30/365 no LAPIG e compressão nos calibrados), testa o peso do bioma (ANOVA, R² = 0,60) e traz o variograma que apoia o raio de 150 km. Tem uma tabela de antes e depois e roda só com os pontos abertos.
+
 ## O achado, em três linhas
 
 - Os três candidatos calibrados com dados de campo (v0_0, v0_2, v0_3) empatam. Com grupos de sítios a até 150 km deixados de fora, o fator de erro típico fica entre 2,14 e 2,38.
@@ -78,7 +80,7 @@ Atenção: algumas tabelas antigas estão em kg/ha (a unidade de trabalho na ép
 ## Perguntas abertas
 
 1. A mediana do sítio é a unidade certa, ou um modelo misto com efeito aleatório de sítio seria melhor para ajustar e validar?
-2. O raio de 150 km foi escolhido a olho, e a ligação simples deixa grupos encadearem. Vale definir o raio pelo variograma dos resíduos, usar ligação completa, ou mostrar uma faixa de raios?
+2. O raio de 150 km foi escolhido a olho, e a ligação simples deixa grupos encadearem. Vale definir o raio pelo variograma dos resíduos, usar ligação completa, ou mostrar uma faixa de raios? *(08/12: o variograma do resíduo dá alcance de ~100–150 km; ver `revisao_0812/`.)*
 3. Peso igual por bioma faz sentido com 2 sítios na Mata Atlântica?
 4. O fator de Duan deveria ser por bioma, já que a variância dos resíduos muda muito entre biomas?
 5. Com 2 a 6 sítios por bioma, um ridge com λ fixo é aceitável, ou um modelo hierárquico bayesiano seria mais honesto?

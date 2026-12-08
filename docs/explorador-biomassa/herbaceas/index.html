@@ -242,12 +242,14 @@ section { margin-block: 16px; }
   section.card:has(> img[src$="series_brasil.png"]) > h3, section.card:has(> img[src$="series_brasil.png"]) > .sub { grid-column: 1 / -1; }
   section.card:has(> img[src$="series_brasil.png"]) > img { margin-top: 0 !important; }
 }
+.subnav{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--axis);margin:18px 0 4px}.subnav a{padding:8px 14px;font-weight:600;font-size:.92rem;color:var(--ink-2);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px}.subnav a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--accent)}
 </style>
 </head>
 <body>
 <div id="mb-topo"></div>
 <script src="../topo.js" data-pagina="herbaceas"></script>
 <main class="wrap">
+<nav class="subnav" aria-label="Herbáceas"><a href="" aria-current="page">Campo × modelo</a><a href="pontos/">Pontos de campo</a></nav>
 <section class="prosa">
   <h2>Primeira rodada (29/11): o que os dados de campo diziam com 51 sítios</h2>
   <p>Juntamos <b>520 medições de biomassa aérea herbácea</b> em <b>51 sítios</b>: duas rodadas de pesquisa bibliográfica aberta do GT (29/11/2026) e a base <b>Fogo FAPESP</b> (exclusiva; aqui só em agregados). Em cada ponto extraímos o Landsat a 30 m com o mesmo pré-processamento da v1 e calculamos o que a equação da Eliana daria ali. Os modelos foram avaliados <b>deixando um sítio de fora por vez</b>, para medir o erro em lugares que o modelo nunca viu.</p>

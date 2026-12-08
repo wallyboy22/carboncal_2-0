@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Herbáceas: testes estatísticos</title>
+<meta name="claude:search" content="Relatório para revisão dos testes estatísticos usados para escolher o mapa de biomassa herbácea dos campos do Brasil. Explica a validação espacial, as métricas, os candidatos e os resultados por bioma, com gráficos de erro e uma lista de perguntas abertas para um revisor. Lembra um apêndice de métodos de artigo científico.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: relatório técnico para um revisor de fora; achado primeiro, depois método, resultado e dúvidas.
+   IDEA: apêndice de métodos de um artigo, com a figura de erro por bioma como peça central.
+   PICTURE: gráfico de pontos do fator de erro por candidato e bioma, em escala log, com o piso de ruído.
+   COLOUR and TYPE: branco, tinta #0b0b10, verde #00a862 em faixa cheia atrás do achado; Space Grotesk + Inter.
+   LAYOUT: achado e números na primeira tela, gráfico em largura cheia, depois seções com títulos que dizem o ponto. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e9f3ee);--ink2:light-dark(#4a4f57,#a9b8b0);
+--band:light-dark(#00a862,#0b3a26);--bandink:light-dark(#ffffff,#e9f3ee);--mist:light-dark(#eafaf2,#0d1f17);--rule:light-dark(#d9e2dd,#24382e);
+--c0:light-dark(#6b7280,#9aa3ad);--c1:light-dark(#257de0,#338ced);--c2:light-dark(#f47230,#e76624);--c3:light-dark(#00b894,#00a888);--c4:light-dark(#d28e05,#f2a600)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0 0 .5em}
+h1{font-size:clamp(30px,4.4vw,48px)}h2{font-size:clamp(22px,2.6vw,30px);margin-top:.2em}h3{font-size:18px}
+p{max-width:70ch;margin:.4em 0 .9em}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.in{max-width:1240px;margin:0 auto}
+.hero{background:var(--band);color:var(--bandink)}.hero p{font-size:17px;opacity:.95}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0;margin-top:26px;border-top:1px solid color-mix(in srgb,var(--bandink) 40%,transparent)}
+.kpis div{padding:14px 14px 4px 0}.kpis b{display:block;font:600 clamp(26px,3vw,36px)/1.1 "Space Grotesk",sans-serif}.kpis span{font-size:14px;opacity:.9}
+nav.scroll{display:flex;gap:6px;white-space:nowrap;padding:10px max(5vw,16px);border-bottom:1px solid var(--rule);background:var(--bg)}
+nav.scroll a{flex:none;color:var(--ink2);text-decoration:none;font-size:14px;font-weight:500;padding:8px 10px;border-radius:8px}nav.scroll a:hover{background:var(--mist);color:var(--ink)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+html{scroll-padding-top:72px}
+.leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--ink2);margin:6px 0 14px}.leg i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.dots{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+.row{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--rule)}
+.row .nm{font-weight:600;font-size:15px}.row .nm small{display:block;font-weight:400;color:var(--ink2);font-size:13px}
+.trk{position:relative;height:40px}.trk .ax{position:absolute;left:0;right:0;top:20px;height:1px;background:var(--rule)}
+.trk .fl{position:absolute;top:4px;bottom:4px;border-left:2px dashed var(--ink2);opacity:.7}
+.trk .d{position:absolute;top:13px;width:14px;height:14px;margin-left:-7px;border-radius:50%;border:2px solid var(--bg);cursor:default}
+.trk .d.cap{border-radius:3px}
+.ticks{position:relative;height:22px;margin-left:162px;font-size:13px;color:var(--ink2)}.ticks span{position:absolute;transform:translateX(-50%)}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr);gap:2px}.ticks{margin-left:0}}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;border-radius:6px;opacity:0;transition:opacity .12s;z-index:9;max-width:260px}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0 18px}th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--ink2);font-weight:600}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.best td.n.b,td.b{font-weight:700}
+.scroll{overflow-x:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px 28px}
+.card{border-top:3px solid var(--band);padding-top:12px}.card p{font-size:15px}
+.mist{background:var(--mist)}
+.f{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;background:var(--mist);padding:2px 6px;border-radius:5px;overflow-wrap:anywhere}
+ol.q{padding-left:1.3em;max-width:80ch}ol.q li{margin:0 0 14px}ol.q b{display:block}
+.note{font-size:14px;color:var(--ink2)}
+footer{font-size:14px;color:var(--ink2)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--ink2)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band hero"><div class="in">
+<h1>Biomassa herbácea dos campos: os modelos calibrados em campo erram cerca de 2× e nenhum ordena os sítios</h1>
+<p>Este é o resumo dos testes estatísticos usados para escolher o mapa de biomassa herbácea (capim vivo e morto, em pé) dos campos nativos do Brasil, no MapBiomas Carbono. Pedimos críticas e sugestões sobre esses testes. As perguntas abertas estão no fim.</p>
+<div class="kpis">
+<div><b>599</b><span>medições de campo</span></div>
+<div><b>52</b><span>sítios em 6 biomas</span></div>
+<div><b>2,14–2,38</b><span>fator de erro típico dos calibrados</span></div>
+<div><b>1,45</b><span>piso de ruído do próprio campo</span></div>
+<div><b>0,36–0,49</b><span>correlação entre sítios (Spearman)</span></div>
+</div>
+</div></header>
+
+<nav class="scroll" aria-label="Seções">
+<a href="#resultado">Resultado por bioma</a><a href="#dados">Dados de campo</a><a href="#testes">Como testamos</a><a href="#candidatos">Candidatos</a><a href="#esquemas">Esquemas</a><a href="#prontos">Produtos prontos</a><a href="#descartados">Tentativas</a><a href="#decisao">Decisão</a><a href="#limites">Limitações</a><a href="#perguntas">Perguntas</a>
+</nav>
+
+<section class="band" id="resultado"><div class="in">
+<h2>No erro com regiões inteiras de fora, os três candidatos calibrados empatam; a equação original erra 8×</h2>
+<p>Fator de erro típico = exp(RMSE em ln) sobre a mediana de cada sítio. Um fator de 1,5 quer dizer errar tipicamente 50% para mais ou para menos. Validação deixando de fora grupos de sítios a até 150 km entre si. Escala logarítmica. A linha tracejada é o piso de ruído do campo, o erro mínimo esperado pela variação entre medições do mesmo sítio.</p>
+<div class="leg" id="leg"></div>
+<div class="ticks" id="ticks"></div>
+<div class="dots" id="dots"></div>
+<p class="note">A Mata Atlântica tem 2 sítios e o piso dela não pôde ser calculado. Na Caatinga, o piso (2,75) é alto porque as medições do mesmo sítio misturam seca e chuva. O total dá peso igual a cada bioma.</p>
+
+<h3>Viés e correlação</h3>
+<div class="scroll"><table>
+<thead><tr><th>Candidato</th><th class="n">Viés relativo, total</th><th>O que o viés diz</th></tr></thead>
+<tbody>
+<tr><td>v0_3 regional</td><td class="n">+6%</td><td>acerta o nível</td></tr>
+<tr><td>v0_0 mediana do bioma</td><td class="n">+9%</td><td>acerta o nível</td></tr>
+<tr><td>v0_2 Eliana recalibrada</td><td class="n">+25%</td><td>um pouco acima</td></tr>
+<tr><td>v0_4 Eliana Brasil</td><td class="n">+30%</td><td>acima</td></tr>
+<tr><td>v0_1 Eliana original</td><td class="n">−81%</td><td>muito abaixo fora do Pampa</td></tr>
+</tbody></table></div>
+<p>A correlação de Spearman entre previsto e medido, entre sítios, fica entre 0,36 e 0,49 no total (v0_1: −0,11) e entre −0,45 e 0,30 dentro do Cerrado. O que os modelos espectrais acrescentam à constante é o nível de cada região, não a diferença entre um campo e outro. A correlação negativa da v0_0 no Cerrado vem do próprio teste: quando um sítio alto sai do treino, a mediana dos outros cai.</p>
+</div></section>
+
+<section class="band mist" id="dados"><div class="in">
+<h2>Os dados: 599 medições em 52 sítios, 31 deles no Cerrado</h2>
+<p>Biomassa aérea herbácea em pé (viva + morta), em t/ha de matéria seca. Vêm da bibliografia aberta, de dados abertos (Zenodo, Dryad, NERC) e da base do projeto Fogo FAPESP (Alessandra Fidelis, Unesp). Medições a até 150 km entre si formam um grupo na validação. A mediana dos sítios é a mediana das medianas de cada sítio, que é a própria v0_0.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Bioma</th><th class="n">Sítios</th><th class="n">Medições</th><th class="n">Mediana dos sítios (t/ha)</th><th>Observação</th></tr></thead>
+<tbody>
+<tr><td>Cerrado</td><td class="n">31</td><td class="n">271</td><td class="n">4,4</td><td>Concentra o peso. Muitos sítios de queima experimental.</td></tr>
+<tr><td>Amazônia</td><td class="n">5</td><td class="n">145</td><td class="n">3,8</td><td>Os 5 sítios ficam em só 3 locais.</td></tr>
+<tr><td>Caatinga</td><td class="n">6</td><td class="n">18</td><td class="n">1,1</td><td>Mistura de estação seca e chuvosa no mesmo sítio.</td></tr>
+<tr><td>Pantanal</td><td class="n">4</td><td class="n">83</td><td class="n">3,4</td><td>Todos na Fazenda Nhumirim e arredores, a até ~10 km.</td></tr>
+<tr><td>Pampa</td><td class="n">4</td><td class="n">62</td><td class="n">0,8</td><td>Só 2 grupos espaciais. Coordenadas das estâncias com ~2 km de incerteza.</td></tr>
+<tr><td>Mata Atlântica</td><td class="n">2</td><td class="n">20</td><td class="n">13,7</td><td>Dois campos altos sem pastejo (Palmeira-PR e Lages-SC).</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="testes"><div class="in">
+<h2>Como testamos</h2>
+<p>O mesmo protocolo para todos os candidatos. Todo candidato que usa dados de campo é reajustado em cada dobra, só com os sítios de treino.</p>
+<div class="cards">
+<div class="card"><h3>Validação às cegas por grupos de 150 km</h3><p>Os sítios são agrupados por ligação simples cortada em 150 km: um sítio entra no grupo se estiver a até 150 km de qualquer outro do grupo. Cada grupo sai inteiro, o modelo é reajustado com os outros e prevê os que saíram. É o teste principal, porque reproduz o que acontece em quase todo pixel do mapa: uma região sem nenhum dado de campo. Com 52 sítios, todo bioma tem pelo menos 2 grupos; o Pampa e a Mata Atlântica têm só 2.</p></div>
+<div class="card"><h3>Validação deixando um sítio de fora</h3><p>Sai um sítio por vez. É o esquema mais brando: sítios vizinhos do que saiu continuam no treino. Também rodamos com uma célula de 1° de fora, um meio-termo. A ordem dos candidatos muda entre os esquemas, e isso é parte do resultado.</p></div>
+<div class="card"><h3>Erro pela mediana do sítio</h3><p>Primeiro tiramos a mediana das medições de cada sítio, medida e prevista, e só depois calculamos o erro. Assim um sítio com 100 medições não pesa 100 vezes mais que um com uma. O RMSE em t/ha foi calculado também, mas pesa demais os sítios de biomassa alta.</p></div>
+<div class="card"><h3>Fator de erro típico por bioma</h3><p>exp(RMSE em ln), na mediana do sítio. Erro relativo: errar 0,5 t/ha onde há 0,5 conta como errar 9 t/ha onde há 9. O total dá peso igual a cada bioma com pelo menos 2 sítios, para o Cerrado (31 sítios) não decidir sozinho.</p></div>
+<div class="card"><h3>Correção de Duan</h3><p>Os modelos espectrais são ajustados em ln da biomassa. Ao voltar para t/ha, exp(previsão em ln) dá a mediana, não a média. Multiplicamos pelo fator de Duan (1983), a média de exp(resíduo) no treino. Na v0_2 final ele é 1,15, um só para todos os biomas.</p></div>
+<div class="card"><h3>Ridge na v0_3</h3><p>Na v0_3, cada bioma tem inclinações próprias, puxadas para as inclinações nacionais por uma penalidade ridge (λ = 0,1) no desvio do bioma. Serve para biomas com poucos sítios não ganharem inclinações absurdas. O λ foi fixado, não escolhido por validação.</p></div>
+<div class="card"><h3>Piso de ruído</h3><p>Nos sítios com mais de uma medição, o desvio entre medições do mesmo sítio dá o erro mínimo que a mediana do sítio teria mesmo com um modelo perfeito. No Cerrado, o piso é 1,27 e os modelos ficam em ~1,7: há espaço para melhorar.</p></div>
+<div class="card"><h3>Critério fixado antes de rodar</h3><p>Um modelo novo só substituiria a constante (v0_0) se, nos grupos de 150 km: reduzisse o erro total em pelo menos 10%; o intervalo de 90% do ganho, com 2.000 a 4.000 reamostragens de sítios, não incluísse zero; e nenhum bioma piorasse o viés em mais de 0,5 t C/ha. Quando uma especificação foi escolhida entre várias, a escolha foi refeita dentro de cada dobra (seleção aninhada).</p></div>
+</div>
+</div></section>
+
+<section class="band mist" id="candidatos"><div class="in">
+<h2>Os candidatos</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Candidato</th><th>O que é</th><th>Dados de campo?</th></tr></thead>
+<tbody>
+<tr><td>v0_0 mediana do bioma</td><td>Constante por bioma: mediana das medianas dos sítios.</td><td>sim</td></tr>
+<tr><td>v0_1 Eliana original</td><td>Equação de Fonseca (2004), calibrada no Pampa: <span class="f">ln B = 5,82 + 26,16·red + 21,62·swir1 − 48,95·swir2</span>, teto de 3 t/ha. Bandas Landsat da estação.</td><td>não (veio do Pampa)</td></tr>
+<tr><td>v0_2 Eliana recalibrada</td><td>A mesma forma, ajustada por mínimos quadrados com as 599 medições, com inclinação única e intercepto por bioma: <span class="f">ln B = a(bioma) − 3,74·red + 4,21·swir1 − 6,93·swir2</span>, × 1,15 (Duan).</td><td>sim</td></tr>
+<tr><td>v0_3 regional</td><td>Por bioma. Cerrado: constante do ensaio com a base Fogo FAPESP. Pampa: equação original. Demais: inclinações nacionais com desvio do bioma por ridge (λ = 0,1).</td><td>sim</td></tr>
+<tr><td>v0_4 Eliana Brasil</td><td>Uma equação só para o país, sem termo de bioma, com seleção de variáveis (bandas, índices, frações de mistura) refeita em cada dobra. Com 52 sítios ficou: <span class="f">ln B = 9,00 − 8,85·verde(menor NBR) − 1,70·Solo(seca)</span>, Duan 1,23.</td><td>sim</td></tr>
+<tr><td>GPP do LAPIG</td><td>Produtividade primária bruta (Global Pasture Watch) × fator da classe × 30/365, convertida em estoque.</td><td>não (produto pronto)</td></tr>
+<tr><td>Herbáceo da BAP</td><td>Entrega da equipe do Pantanal para a Bacia do Alto Paraguai.</td><td>não sabemos se usou estes dados</td></tr>
+<tr><td>Produtos espectrais das equipes</td><td>Réplicas da equação original feitas pelas equipes de bioma (fator de carbono 0,5).</td><td>não</td></tr>
+</tbody></table></div>
+<p class="note">Carbono = biomassa × 0,47. Covariáveis: média da estação das bandas Landsat harmonizadas, no pixel de 30 m que contém o sítio.</p>
+</div></section>
+
+<section class="band" id="esquemas"><div class="in">
+<h2>A ordem dos candidatos muda com o esquema: a constante e a v0_2 pioram ~25% quando regiões inteiras saem</h2>
+<div class="scroll"><table>
+<thead><tr><th>Candidato</th><th class="n">Um sítio de fora</th><th class="n">Célula de 1° de fora</th><th class="n">Grupo de 150 km de fora</th></tr></thead>
+<tbody>
+<tr><td>v0_0 mediana do bioma</td><td class="n b">1,88</td><td class="n">2,15</td><td class="n">2,34</td></tr>
+<tr><td>v0_1 Eliana original</td><td class="n">8,37</td><td class="n">8,37</td><td class="n">8,37</td></tr>
+<tr><td>v0_2 Eliana recalibrada</td><td class="n">1,91</td><td class="n b">1,93</td><td class="n">2,38</td></tr>
+<tr><td>v0_3 regional</td><td class="n">2,16</td><td class="n">2,20</td><td class="n b">2,14</td></tr>
+<tr><td>v0_4 Eliana Brasil</td><td class="n">2,55</td><td class="n">2,77</td><td class="n">2,73</td></tr>
+</tbody></table></div>
+<p>A v0_3 é a mais estável entre os esquemas. A vantagem dela no total vem do Pampa (onde usa a equação original: 3,53 contra 4,65 da constante) e do Pantanal. Como o Pampa tem só 2 grupos espaciais, essa vantagem é frágil. O erro também cresce com a distância ao sítio de treino mais próximo: o erro mediano em ln fica em ~0,4 até 400 km e entre 0,95 e 1,75 acima disso.</p>
+</div></section>
+
+<section class="band mist" id="prontos"><div class="in">
+<h2>Nos mesmos pontos, os produtos prontos ficam 3 a 10 vezes abaixo do campo</h2>
+<div class="scroll"><table>
+<thead><tr><th>Comparação</th><th class="n">Sítios</th><th class="n">Fator típico</th><th class="n">Viés</th></tr></thead>
+<tbody>
+<tr><td>GPP do LAPIG</td><td class="n">22</td><td class="n">3,01</td><td class="n">−63%</td></tr>
+<tr><td>v0_2 nos mesmos 22 sítios</td><td class="n">22</td><td class="n">1,55</td><td class="n"></td></tr>
+<tr><td>v0_3 nos mesmos 22 sítios</td><td class="n">22</td><td class="n">1,62</td><td class="n"></td></tr>
+<tr><td>v0_0 nos mesmos 22 sítios</td><td class="n">22</td><td class="n">1,76</td><td class="n"></td></tr>
+<tr><td>Herbáceo da BAP (Pantanal)</td><td class="n">3</td><td class="n">1,53</td><td class="n">−15%</td></tr>
+<tr><td>v0_0 nos mesmos 3 sítios</td><td class="n">3</td><td class="n">1,75</td><td class="n">+19%</td></tr>
+<tr><td>v0_2 nos mesmos 3 sítios</td><td class="n">3</td><td class="n">1,77</td><td class="n">+47%</td></tr>
+</tbody></table></div>
+<p>Os produtos prontos só têm valor de 2013 em diante, então poucos sítios entram. A v1 exportada e os produtos espectrais das equipes têm 2 sítios cada nesse período: ficam 94% e 90% abaixo do campo, mas com 2 sítios não há comparação firme. Os 3 sítios da BAP são todos da região da Nhumirim.</p>
+</div></section>
+
+<section class="band" id="descartados"><div class="in">
+<h2>O que tentamos e não passou no critério</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Tentativa</th><th>Resultado (grupos de 150 km)</th><th>Por quê</th></tr></thead>
+<tbody>
+<tr><td>Modelo hierárquico nacional (nível do bioma + curva do tempo desde o fogo + Solo na seca + clima)</td><td>Erro +23% (IC90 −2% a +64%)</td><td>Não passa</td></tr>
+<tr><td>Floresta aleatória de quantis (bandas, índices, frações, clima)</td><td>+5%; o intervalo 10–90% cobre só 61–71% das medições</td><td>Aprende os sítios, não a relação</td></tr>
+<tr><td>Latitude, longitude e elevação como preditores</td><td>+29% a +52%</td><td>Viram identificador de lugar</td></tr>
+<tr><td>Frações de mistura com o NPV usual (Souza)</td><td>Sem ganho</td><td>NPV ~0,30 em todo lugar</td></tr>
+<tr><td>Membro puro de capim seco + sombra</td><td>NPV passa a crescer com a biomassa (Spearman +0,4 a +0,5), mas não ganha da constante</td><td>Vai para o mapa de combustível</td></tr>
+<tr><td>Espalhar o resíduo dos sítios pela distância</td><td>−2% no máximo</td><td>Não corrige o viés regional</td></tr>
+<tr><td>Curva de recomposição após o fogo no Cerrado, B = Bmax·(1 − e<sup>−k·t</sup>)</td><td>Bmax 4,9 t/ha, k 1,16/ano (95% em 2,6 anos)</td><td>Satura cedo; o tempo desde o fogo do mapa concorda pouco com o de campo (Spearman 0,26)</td></tr>
+<tr><td>GEDI e altura de dossel</td><td>Spearman 0,09 a 0,34</td><td>Medem o lenhoso</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band mist" id="decisao"><div class="in">
+<h2>A decisão de 02/12: a v0_2 nos quatro biomas sem entrega própria</h2>
+<p>A herbácea do mapa integrado usa a <b>v0_2 (Eliana recalibrada)</b> na Amazônia, Caatinga, Cerrado e Mata Atlântica. Pampa e Pantanal ficam com as entregas das equipes. A escolha foi por um método único, simples de explicar e de melhorar com mais dados de campo, já que os três calibrados empatam dentro da incerteza. No Brasil, em 2025, a v0_2 soma ~118 Mt C, contra 91 da constante, 102 da v0_3, 40 do GPP do LAPIG e 16 da equação original.</p>
+</div></section>
+
+<section class="band" id="limites"><div class="in">
+<h2>Limitações que já conhecemos</h2>
+<div class="cards">
+<div class="card"><h3>Poucos sítios por bioma</h3><p>Fora do Cerrado, 2 a 6 sítios por bioma. O Pantanal é um lugar só e a Mata Atlântica são dois campos altos. Qualquer erro por bioma fora do Cerrado é frágil.</p></div>
+<div class="card"><h3>Ponto × pixel</h3><p>As parcelas cortadas no campo medem de frações de metro quadrado a poucos metros quadrados, e o pixel tem 30 m. As bandas são a média da estação, não a data da coleta. Algumas coordenadas são de sede de fazenda ou de estação experimental, com até ~2 km de incerteza.</p></div>
+<div class="card"><h3>Fogo × campo</h3><p>Muitas medições são de antes de queimas experimentais, em áreas protegidas, no pico da estação. O mapa quer o estoque médio do ano e inclui campo pastejado. Isso pode puxar os calibrados para cima e explicar parte da distância para os produtos prontos.</p></div>
+<div class="card"><h3>Mesmo dado em duas bases</h3><p>A base Fogo FAPESP reúne dados de vários grupos. Checamos a procedência de cada bloco para não somar a mesma medição duas vezes, mas alguns blocos ainda não têm artigo identificado.</p></div>
+</div>
+</div></section>
+
+<section class="band mist" id="perguntas"><div class="in">
+<h2>Perguntas abertas para o revisor</h2>
+<ol class="q">
+<li><b>A mediana do sítio é a unidade certa?</b>Ela tira o peso dos sítios com muitas medições, mas joga fora a variação dentro do sítio. Um modelo misto com efeito aleatório de sítio, ajustado em todas as medições, seria melhor para ajustar e para validar?</li>
+<li><b>O raio de 150 km é defensável?</b>Foi escolhido a olho, e a ligação simples deixa os grupos encadearem além de 150 km. Vale definir o raio pelo alcance do variograma dos resíduos, ou testar uma faixa de raios e mostrar a curva?</li>
+<li><b>Peso igual por bioma faz sentido com 2 sítios na Mata Atlântica?</b>Ou o total deveria pesar por área de campo, ou por número de grupos espaciais?</li>
+<li><b>O fator de Duan deveria ser por bioma?</b>Os resíduos em ln têm variância diferente entre biomas (a Caatinga é muito mais dispersa). Um Duan único pode subestimar a média num bioma e superestimar em outro.</li>
+<li><b>O ridge com λ fixo é aceitável?</b>Com 2 a 6 sítios por bioma não dá para escolher λ por validação. Um modelo hierárquico bayesiano daria o mesmo encolhimento de forma mais honesta?</li>
+<li><b>O bootstrap de sítios serve com 2 grupos no Pampa?</b>O IC90 do ganho reamostra sítios, e o critério usa o RMSE em kg/ha, não o fator típico. Reamostrar grupos espaciais em vez de sítios seria mais correto?</li>
+<li><b>Como tratar a época da coleta?</b>A maioria das medições é do pico ou de antes do fogo. Vale corrigir pelo mês da coleta, ou pelo tempo desde o último fogo, antes de calibrar?</li>
+<li><b>O piso de ruído está bem calculado?</b>Ele usa o desvio entre medições do mesmo sítio, que mistura variação espacial, de data e de método. É uma comparação justa com o erro do modelo?</li>
+<li><b>Fizemos tentativas demais?</b>Foram cerca de dez tentativas com critério fixado antes e seleção aninhada. Ainda há risco de escolher o vencedor por acaso? Como relatar?</li>
+<li><b>Que teste faltou?</b>Por exemplo: validação por fonte (deixar de fora um trabalho inteiro), sensibilidade ao fator de carbono 0,47, ou checar se o erro depende da fisionomia.</li>
+</ol>
+</div></section>
+
+<footer class="band"><div class="in">
+<p>Fontes dos números: o pacote de decisão de 02/12/2026 (validação com 52 sítios e 599 medições) e o rascunho do pré-print. A base Fogo FAPESP é de Alessandra Fidelis (Unesp). Métodos: Duan, N. (1983), <i>J. Am. Stat. Assoc.</i> 78: 605–610; Fonseca, E. L. (2004), tese INPE.</p>
+</div></footer>
+
+<div class="tip" id="tip"></div>
+<script>
+{
+const CAND=[["v0_0","v0_0 mediana do bioma","--c0"],["v0_1","v0_1 Eliana original","--c1"],["v0_2","v0_2 Eliana recalibrada","--c2"],["v0_3","v0_3 regional","--c3"],["v0_4","v0_4 Eliana Brasil","--c4"]];
+const BIOMAS=[["Total, peso igual","52 sítios",[2.34,8.37,2.38,2.14,2.73],1.45],["Amazônia","5 sítios",[2.06,5.45,1.58,1.50,1.72],1.14],["Caatinga","6 sítios",[2.72,3.72,2.78,3.00,4.26],2.75],["Cerrado","31 sítios",[1.71,8.33,1.71,1.78,1.68],1.27],["Pantanal","4 sítios",[1.49,4.98,1.61,1.47,2.43],1.19],["Mata Atlântica","2 sítios",[1.03,41.2,1.24,1.20,2.52],null],["Pampa","4 sítios",[4.65,3.53,5.17,3.53,3.76],1.15]];
+const MAX=12, pos=v=>Math.log(Math.min(v,MAX))/Math.log(MAX)*100;
+const fmt=v=>v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+document.getElementById("leg").innerHTML=CAND.map(c=>`<span><i style="background:var(${c[2]})"></i>${c[1]}</span>`).join("")+`<span><i style="border:2px dashed var(--ink2);background:none;border-radius:0;width:0;height:12px;margin-right:8px"></i>piso de ruído</span>`;
+document.getElementById("ticks").innerHTML=[1,1.5,2,3,5,8,12].map(t=>`<span style="left:${pos(t)}%">${t===12?"≥12":String(t).replace(".",",")}</span>`).join("");
+document.getElementById("dots").innerHTML=BIOMAS.map(b=>`<div class="row"><div class="nm">${b[0]}<small>${b[1]}</small></div><div class="trk"><div class="ax"></div>${b[3]?`<div class="fl" style="left:${pos(b[3])}%" data-t="Piso de ruído: ${fmt(b[3])}"></div>`:""}${b[2].map((v,i)=>`<div class="d${v>MAX?" cap":""}" style="left:${pos(v)}%;background:var(${CAND[i][2]})" data-t="${CAND[i][1]} · ${b[0]}: ${fmt(v)}${v>MAX?" (fora da escala)":""}"></div>`).join("")}</div></div>`).join("");
+const tip=document.getElementById("tip");
+document.getElementById("dots").addEventListener("pointermove",e=>{const t=e.target.closest("[data-t]");if(!t){tip.style.opacity=0;return}tip.textContent=t.dataset.t;tip.style.opacity=1;tip.style.left=Math.min(e.clientX+12,innerWidth-270)+"px";tip.style.top=(e.clientY+14)+"px"});
+document.getElementById("dots").addEventListener("pointerleave",()=>tip.style.opacity=0);
+}
+</script>
+</body>
+</html>

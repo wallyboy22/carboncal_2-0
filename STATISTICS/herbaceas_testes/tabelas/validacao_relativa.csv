@@ -1,0 +1,169 @@
+esquema,candidato,bioma,n_sitios,rmse_ln,fator_tipico,vies_rel_%,spearman_sitios
+sitio,v0_0-mediana_bioma,"Total (peso igual, biomas com ≥2 sítios)",52,0.634,1.88,-1.0,0.29
+sitio,v0_0-mediana_bioma,Total (peso por sítio),52,0.611,1.84,-1.0,0.29
+sitio,v0_0-mediana_bioma,Amazônia,5,0.523,1.69,1.0,-0.95
+sitio,v0_0-mediana_bioma,Caatinga,6,0.971,2.64,1.0,-0.88
+sitio,v0_0-mediana_bioma,Cerrado,31,0.532,1.7,4.0,-0.88
+sitio,v0_0-mediana_bioma,Mata Atlântica,2,0.027,1.03,0.0,
+sitio,v0_0-mediana_bioma,Pampa,4,0.758,2.13,-28.0,-0.89
+sitio,v0_0-mediana_bioma,Pantanal,4,0.578,1.78,-12.0,-0.89
+sitio,v0_1-eliana,"Total (peso igual, biomas com ≥2 sítios)",52,2.125,8.37,-81.0,-0.11
+sitio,v0_1-eliana,Total (peso por sítio),52,2.002,7.4,-81.0,-0.11
+sitio,v0_1-eliana,Amazônia,5,1.696,5.45,-81.0,0.9
+sitio,v0_1-eliana,Caatinga,6,1.314,3.72,-43.0,-0.14
+sitio,v0_1-eliana,Cerrado,31,2.12,8.33,-87.0,0.04
+sitio,v0_1-eliana,Mata Atlântica,2,3.719,41.2,-97.0,
+sitio,v0_1-eliana,Pampa,4,1.262,3.53,14.0,-0.8
+sitio,v0_1-eliana,Pantanal,4,1.605,4.98,-79.0,0.6
+sitio,v0_2-eliana_recal,"Total (peso igual, biomas com ≥2 sítios)",52,0.646,1.91,13.0,0.54
+sitio,v0_2-eliana_recal,Total (peso por sítio),52,0.623,1.86,13.0,0.54
+sitio,v0_2-eliana_recal,Amazônia,5,0.515,1.67,47.0,0.4
+sitio,v0_2-eliana_recal,Caatinga,6,1.04,2.83,-24.0,0.09
+sitio,v0_2-eliana_recal,Cerrado,31,0.537,1.71,24.0,0.07
+sitio,v0_2-eliana_recal,Mata Atlântica,2,0.216,1.24,14.0,
+sitio,v0_2-eliana_recal,Pampa,4,0.788,2.2,-11.0,0.2
+sitio,v0_2-eliana_recal,Pantanal,4,0.449,1.57,-7.0,-0.4
+sitio,v0_3-regional,"Total (peso igual, biomas com ≥2 sítios)",52,0.772,2.16,8.0,0.42
+sitio,v0_3-regional,Total (peso por sítio),52,0.708,2.03,8.0,0.42
+sitio,v0_3-regional,Amazônia,5,0.399,1.49,26.0,0.7
+sitio,v0_3-regional,Caatinga,6,1.123,3.07,32.0,-0.14
+sitio,v0_3-regional,Cerrado,31,0.581,1.79,3.0,-0.17
+sitio,v0_3-regional,Mata Atlântica,2,0.179,1.2,-1.0,
+sitio,v0_3-regional,Pampa,4,1.262,3.53,14.0,-0.8
+sitio,v0_3-regional,Pantanal,4,0.446,1.56,-7.0,0.0
+sitio,v0_4-eliana_brasil,"Total (peso igual, biomas com ≥2 sítios)",52,0.934,2.55,25.0,0.42
+sitio,v0_4-eliana_brasil,Total (peso por sítio),52,0.768,2.15,25.0,0.42
+sitio,v0_4-eliana_brasil,Amazônia,5,0.576,1.78,67.0,0.6
+sitio,v0_4-eliana_brasil,Caatinga,6,1.428,4.17,131.0,-0.14
+sitio,v0_4-eliana_brasil,Cerrado,31,0.509,1.66,9.0,0.27
+sitio,v0_4-eliana_brasil,Mata Atlântica,2,0.923,2.52,-60.0,
+sitio,v0_4-eliana_brasil,Pampa,4,1.029,2.8,132.0,0.8
+sitio,v0_4-eliana_brasil,Pantanal,4,0.834,2.3,-2.0,0.0
+sitio,v0_5-tsf_hierarquico,"Total (peso igual, biomas com ≥2 sítios)",52,0.696,2.01,19.0,0.42
+sitio,v0_5-tsf_hierarquico,Total (peso por sítio),52,0.661,1.94,19.0,0.42
+sitio,v0_5-tsf_hierarquico,Amazônia,5,0.823,2.28,78.0,-1.0
+sitio,v0_5-tsf_hierarquico,Caatinga,6,1.01,2.75,-17.0,-0.09
+sitio,v0_5-tsf_hierarquico,Cerrado,31,0.557,1.75,28.0,0.07
+sitio,v0_5-tsf_hierarquico,Mata Atlântica,2,0.135,1.14,14.0,
+sitio,v0_5-tsf_hierarquico,Pampa,4,0.739,2.09,-5.0,-1.0
+sitio,v0_5-tsf_hierarquico,Pantanal,4,0.577,1.78,-12.0,-0.8
+sitio,RF de quantis (comparação),"Total (peso igual, biomas com ≥2 sítios)",52,1.013,2.75,7.0,0.27
+sitio,RF de quantis (comparação),Total (peso por sítio),52,0.763,2.14,7.0,0.27
+sitio,RF de quantis (comparação),Amazônia,5,0.525,1.69,48.0,0.7
+sitio,RF de quantis (comparação),Caatinga,6,1.044,2.84,48.0,0.14
+sitio,RF de quantis (comparação),Cerrado,31,0.49,1.63,-4.0,0.12
+sitio,RF de quantis (comparação),Mata Atlântica,2,1.29,3.63,-72.0,
+sitio,RF de quantis (comparação),Pampa,4,1.551,4.72,222.0,-0.2
+sitio,RF de quantis (comparação),Pantanal,4,0.693,2.0,-29.0,-0.4
+celula_1grau,v0_0-mediana_bioma,"Total (peso igual, biomas com ≥2 sítios)",52,0.765,2.15,3.0,0.25
+celula_1grau,v0_0-mediana_bioma,Total (peso por sítio),52,0.687,1.99,3.0,0.25
+celula_1grau,v0_0-mediana_bioma,Amazônia,5,0.723,2.06,-19.0,-0.87
+celula_1grau,v0_0-mediana_bioma,Caatinga,6,1.001,2.72,16.0,-0.56
+celula_1grau,v0_0-mediana_bioma,Cerrado,31,0.542,1.72,3.0,-0.52
+celula_1grau,v0_0-mediana_bioma,Mata Atlântica,2,0.027,1.03,0.0,
+celula_1grau,v0_0-mediana_bioma,Pampa,4,1.082,2.95,18.0,-0.89
+celula_1grau,v0_0-mediana_bioma,Pantanal,4,0.726,2.07,2.0,-0.89
+celula_1grau,v0_1-eliana,"Total (peso igual, biomas com ≥2 sítios)",52,2.125,8.37,-81.0,-0.11
+celula_1grau,v0_1-eliana,Total (peso por sítio),52,2.002,7.4,-81.0,-0.11
+celula_1grau,v0_1-eliana,Amazônia,5,1.696,5.45,-81.0,0.9
+celula_1grau,v0_1-eliana,Caatinga,6,1.314,3.72,-43.0,-0.14
+celula_1grau,v0_1-eliana,Cerrado,31,2.12,8.33,-87.0,0.04
+celula_1grau,v0_1-eliana,Mata Atlântica,2,3.719,41.2,-97.0,
+celula_1grau,v0_1-eliana,Pampa,4,1.262,3.53,14.0,-0.8
+celula_1grau,v0_1-eliana,Pantanal,4,1.605,4.98,-79.0,0.6
+celula_1grau,v0_2-eliana_recal,"Total (peso igual, biomas com ≥2 sítios)",52,0.657,1.93,13.0,0.53
+celula_1grau,v0_2-eliana_recal,Total (peso por sítio),52,0.627,1.87,13.0,0.53
+celula_1grau,v0_2-eliana_recal,Amazônia,5,0.459,1.58,17.0,0.4
+celula_1grau,v0_2-eliana_recal,Caatinga,6,1.024,2.78,-21.0,0.09
+celula_1grau,v0_2-eliana_recal,Cerrado,31,0.539,1.71,24.0,0.11
+celula_1grau,v0_2-eliana_recal,Mata Atlântica,2,0.216,1.24,14.0,
+celula_1grau,v0_2-eliana_recal,Pampa,4,0.782,2.19,-9.0,0.2
+celula_1grau,v0_2-eliana_recal,Pantanal,4,0.619,1.86,11.0,-1.0
+celula_1grau,v0_3-regional,"Total (peso igual, biomas com ≥2 sítios)",52,0.787,2.2,5.0,0.4
+celula_1grau,v0_3-regional,Total (peso por sítio),52,0.712,2.04,5.0,0.4
+celula_1grau,v0_3-regional,Amazônia,5,0.406,1.5,-6.0,0.3
+celula_1grau,v0_3-regional,Caatinga,6,1.098,3.0,54.0,-0.14
+celula_1grau,v0_3-regional,Cerrado,31,0.576,1.78,-2.0,0.0
+celula_1grau,v0_3-regional,Mata Atlântica,2,0.179,1.2,-1.0,
+celula_1grau,v0_3-regional,Pampa,4,1.262,3.53,14.0,-0.8
+celula_1grau,v0_3-regional,Pantanal,4,0.622,1.86,14.0,-0.8
+celula_1grau,v0_4-eliana_brasil,"Total (peso igual, biomas com ≥2 sítios)",52,1.02,2.77,31.0,0.42
+celula_1grau,v0_4-eliana_brasil,Total (peso por sítio),52,0.823,2.28,31.0,0.42
+celula_1grau,v0_4-eliana_brasil,Amazônia,5,0.542,1.72,61.0,0.6
+celula_1grau,v0_4-eliana_brasil,Caatinga,6,1.448,4.26,143.0,-0.26
+celula_1grau,v0_4-eliana_brasil,Cerrado,31,0.527,1.69,11.0,0.32
+celula_1grau,v0_4-eliana_brasil,Mata Atlântica,2,0.923,2.52,-60.0,
+celula_1grau,v0_4-eliana_brasil,Pampa,4,1.37,3.93,241.0,0.8
+celula_1grau,v0_4-eliana_brasil,Pantanal,4,0.921,2.51,7.0,0.0
+celula_1grau,v0_5-tsf_hierarquico,"Total (peso igual, biomas com ≥2 sítios)",52,0.767,2.15,17.0,0.39
+celula_1grau,v0_5-tsf_hierarquico,Total (peso por sítio),52,0.719,2.05,17.0,0.39
+celula_1grau,v0_5-tsf_hierarquico,Amazônia,5,0.886,2.43,12.0,-1.0
+celula_1grau,v0_5-tsf_hierarquico,Caatinga,6,1.018,2.77,-21.0,0.09
+celula_1grau,v0_5-tsf_hierarquico,Cerrado,31,0.607,1.83,31.0,-0.03
+celula_1grau,v0_5-tsf_hierarquico,Mata Atlântica,2,0.135,1.14,14.0,
+celula_1grau,v0_5-tsf_hierarquico,Pampa,4,0.784,2.19,2.0,-0.8
+celula_1grau,v0_5-tsf_hierarquico,Pantanal,4,0.842,2.32,13.0,-0.6
+celula_1grau,RF de quantis (comparação),"Total (peso igual, biomas com ≥2 sítios)",52,1.017,2.77,5.0,0.21
+celula_1grau,RF de quantis (comparação),Total (peso por sítio),52,0.783,2.19,5.0,0.21
+celula_1grau,RF de quantis (comparação),Amazônia,5,0.457,1.58,42.0,0.6
+celula_1grau,RF de quantis (comparação),Caatinga,6,1.127,3.09,85.0,-0.26
+celula_1grau,RF de quantis (comparação),Cerrado,31,0.531,1.7,-11.0,0.06
+celula_1grau,RF de quantis (comparação),Mata Atlântica,2,1.29,3.63,-72.0,
+celula_1grau,RF de quantis (comparação),Pampa,4,1.471,4.35,199.0,-0.2
+celula_1grau,RF de quantis (comparação),Pantanal,4,0.789,2.2,-19.0,-0.6
+grupo_150km,v0_0-mediana_bioma,"Total (peso igual, biomas com ≥2 sítios)",52,0.85,2.34,9.0,0.36
+grupo_150km,v0_0-mediana_bioma,Total (peso por sítio),52,0.73,2.07,9.0,0.36
+grupo_150km,v0_0-mediana_bioma,Amazônia,5,0.723,2.06,-19.0,-0.87
+grupo_150km,v0_0-mediana_bioma,Caatinga,6,1.001,2.72,16.0,-0.56
+grupo_150km,v0_0-mediana_bioma,Cerrado,31,0.538,1.71,3.0,-0.45
+grupo_150km,v0_0-mediana_bioma,Mata Atlântica,2,0.027,1.03,0.0,
+grupo_150km,v0_0-mediana_bioma,Pampa,4,1.538,4.65,119.0,-0.77
+grupo_150km,v0_0-mediana_bioma,Pantanal,4,0.397,1.49,6.0,
+grupo_150km,v0_1-eliana,"Total (peso igual, biomas com ≥2 sítios)",52,2.125,8.37,-81.0,-0.11
+grupo_150km,v0_1-eliana,Total (peso por sítio),52,2.002,7.4,-81.0,-0.11
+grupo_150km,v0_1-eliana,Amazônia,5,1.696,5.45,-81.0,0.9
+grupo_150km,v0_1-eliana,Caatinga,6,1.314,3.72,-43.0,-0.14
+grupo_150km,v0_1-eliana,Cerrado,31,2.12,8.33,-87.0,0.04
+grupo_150km,v0_1-eliana,Mata Atlântica,2,3.719,41.2,-97.0,
+grupo_150km,v0_1-eliana,Pampa,4,1.262,3.53,14.0,-0.8
+grupo_150km,v0_1-eliana,Pantanal,4,1.605,4.98,-79.0,0.6
+grupo_150km,v0_2-eliana_recal,"Total (peso igual, biomas com ≥2 sítios)",52,0.868,2.38,25.0,0.49
+grupo_150km,v0_2-eliana_recal,Total (peso por sítio),52,0.735,2.09,25.0,0.49
+grupo_150km,v0_2-eliana_recal,Amazônia,5,0.459,1.58,17.0,0.4
+grupo_150km,v0_2-eliana_recal,Caatinga,6,1.024,2.78,-21.0,0.09
+grupo_150km,v0_2-eliana_recal,Cerrado,31,0.538,1.71,25.0,0.09
+grupo_150km,v0_2-eliana_recal,Mata Atlântica,2,0.216,1.24,14.0,
+grupo_150km,v0_2-eliana_recal,Pampa,4,1.644,5.17,153.0,-0.2
+grupo_150km,v0_2-eliana_recal,Pantanal,4,0.475,1.61,43.0,0.6
+grupo_150km,v0_3-regional,"Total (peso igual, biomas com ≥2 sítios)",52,0.761,2.14,6.0,0.48
+grupo_150km,v0_3-regional,Total (peso por sítio),52,0.699,2.01,6.0,0.48
+grupo_150km,v0_3-regional,Amazônia,5,0.406,1.5,-6.0,0.3
+grupo_150km,v0_3-regional,Caatinga,6,1.098,3.0,54.0,-0.14
+grupo_150km,v0_3-regional,Cerrado,31,0.577,1.78,-2.0,0.02
+grupo_150km,v0_3-regional,Mata Atlântica,2,0.179,1.2,-1.0,
+grupo_150km,v0_3-regional,Pampa,4,1.262,3.53,14.0,-0.8
+grupo_150km,v0_3-regional,Pantanal,4,0.383,1.47,24.0,0.6
+grupo_150km,v0_4-eliana_brasil,"Total (peso igual, biomas com ≥2 sítios)",52,1.005,2.73,30.0,0.4
+grupo_150km,v0_4-eliana_brasil,Total (peso por sítio),52,0.812,2.25,30.0,0.4
+grupo_150km,v0_4-eliana_brasil,Amazônia,5,0.542,1.72,61.0,0.6
+grupo_150km,v0_4-eliana_brasil,Caatinga,6,1.448,4.26,143.0,-0.26
+grupo_150km,v0_4-eliana_brasil,Cerrado,31,0.52,1.68,10.0,0.3
+grupo_150km,v0_4-eliana_brasil,Mata Atlântica,2,0.923,2.52,-60.0,
+grupo_150km,v0_4-eliana_brasil,Pampa,4,1.325,3.76,221.0,0.6
+grupo_150km,v0_4-eliana_brasil,Pantanal,4,0.886,2.43,1.0,0.0
+grupo_150km,v0_5-tsf_hierarquico,"Total (peso igual, biomas com ≥2 sítios)",52,0.938,2.55,30.0,0.36
+grupo_150km,v0_5-tsf_hierarquico,Total (peso por sítio),52,0.809,2.25,30.0,0.36
+grupo_150km,v0_5-tsf_hierarquico,Amazônia,5,0.886,2.43,12.0,-1.0
+grupo_150km,v0_5-tsf_hierarquico,Caatinga,6,1.018,2.77,-21.0,0.09
+grupo_150km,v0_5-tsf_hierarquico,Cerrado,31,0.613,1.85,32.0,-0.04
+grupo_150km,v0_5-tsf_hierarquico,Mata Atlântica,2,0.135,1.14,14.0,
+grupo_150km,v0_5-tsf_hierarquico,Pampa,4,1.654,5.23,167.0,-0.2
+grupo_150km,v0_5-tsf_hierarquico,Pantanal,4,0.568,1.76,49.0,-0.6
+grupo_150km,RF de quantis (comparação),"Total (peso igual, biomas com ≥2 sítios)",52,1.034,2.81,6.0,0.19
+grupo_150km,RF de quantis (comparação),Total (peso por sítio),52,0.788,2.2,6.0,0.19
+grupo_150km,RF de quantis (comparação),Amazônia,5,0.457,1.58,42.0,0.6
+grupo_150km,RF de quantis (comparação),Caatinga,6,1.127,3.09,85.0,-0.26
+grupo_150km,RF de quantis (comparação),Cerrado,31,0.515,1.67,-14.0,0.1
+grupo_150km,RF de quantis (comparação),Mata Atlântica,2,1.29,3.63,-72.0,
+grupo_150km,RF de quantis (comparação),Pampa,4,1.646,5.19,249.0,-0.2
+grupo_150km,RF de quantis (comparação),Pantanal,4,0.548,1.73,-10.0,0.4

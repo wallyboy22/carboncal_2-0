@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Herbáceas · Pontos de campo · Explorador do carbono na biomassa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Mono:wght@500;600&family=Montserrat:wght@500;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<style>
+/* Pontos de campo (08/12/2026): navegação por trabalho, sítio e ponto; gráficos por versão do mapa.
+   Dados em dados.js (scripts/montar_pontos_campo.py). Cores dos biomas: paleta categórica validada (dataviz) nos dois temas. */
+:root {
+  color-scheme: light;
+  --page: #f3ede2; --surface: #fbf8f2; --paper-2: #ece4d6;
+  --ink: #2a2119; --ink-2: #5b4a3b; --muted: #7d6b58;
+  --grid: #e6dccb; --axis: #cbbca4; --ring: rgba(70,50,30,0.12);
+  --accent: #1a7f37; --accent-weak: #d9eedd; --on-accent: #fbf8f2;
+  --sel: #2a2119;
+  --shadow: 0 1px 2px rgba(70,50,30,0.05), 0 8px 24px rgba(70,50,30,0.07);
+  --display: "Fraunces", Georgia, serif;
+  --body: "Source Sans 3", system-ui, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --ppt: "Montserrat", "Source Sans 3", system-ui, sans-serif;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #16120e; --surface: #201b16; --paper-2: #2a231c;
+  --ink: #f2ece2; --ink-2: #cdbfac; --muted: #9c8c78;
+  --grid: #2f2821; --axis: #463b30; --ring: rgba(255,240,220,0.10);
+  --accent: #5fcf7c; --accent-weak: #1f3a26; --on-accent: #16120e;
+  --sel: #f2ece2;
+  --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.25);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 var(--body); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+.wrap { max-width: 1400px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-left, 0px)) 40px; }
+h1, h2, h3 { font-family: var(--display); font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+a { color: var(--accent); }
+button, input, select { font: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.cabeca { padding: 24px 0 8px; }
+.cabeca h1 { margin: 0 0 6px; font-size: 1.7rem; }
+.cabeca p { margin: 0; color: var(--ink-2); max-width: 95ch; }
+.kpis { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); margin: 16px 0; }
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 16px 18px; min-width: 0; box-shadow: var(--shadow); }
+.kpi .label { font: 500 0.8rem var(--ppt); color: var(--ink-2); }
+.kpi .value { font: 700 2rem/1.1 var(--ppt); margin-top: 4px; font-variant-numeric: tabular-nums; }
+.kpi .tnote { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+
+.filtros { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: flex-start; margin-bottom: 16px; }
+.fgrupo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.flabel { font: 600 0.66rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--axis); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: 4px 10px; font-size: 0.8rem; font-weight: 600; cursor: pointer; line-height: 1.3; }
+.chip:hover { border-color: var(--muted); color: var(--ink); }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.chip small { font-weight: 400; opacity: .8; }
+select, input[type="search"] { width: 100%; min-width: 0; padding: 7px 11px; border: 1px solid var(--axis); border-radius: 9px; color: var(--ink); background: var(--surface); font-size: 0.88rem; }
+select { font-weight: 600; cursor: pointer; }
+.versao { flex: 1 1 340px; max-width: 560px; }
+.versao p { margin: 0; font-size: 0.8rem; color: var(--ink-2); }
+.dica { font-size: 0.76rem; color: var(--muted); background: var(--paper-2); border-radius: 8px; padding: 4px 10px; align-self: flex-start; }
+
+.layout { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 980px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+.nav { position: sticky; top: 12px; max-height: calc(100vh - 24px); display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+@media (max-width: 980px) { .nav { position: static; max-height: 60vh; } }
+.seg { display: flex; gap: 3px; padding: 3px; border-radius: 10px; background: var(--paper-2); }
+.seg button { flex: 1; border: 0; background: transparent; padding: 6px 8px; border-radius: 7px; font-size: 0.84rem; font-weight: 600; color: var(--ink-2); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.lista { overflow: auto; min-height: 0; flex: 1; margin: 0 -4px; padding: 0 4px; }
+.item { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--grid); background: transparent; color: var(--ink); padding: 7px 6px; cursor: pointer; border-radius: 6px; }
+.item:hover { background: var(--paper-2); }
+.item[aria-current="true"] { background: var(--accent-weak); }
+.item b { display: block; font-size: 0.86rem; font-weight: 600; line-height: 1.3; }
+.item span { display: flex; align-items: center; gap: 6px; font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+.bola { width: 9px; height: 9px; border-radius: 50%; flex: none; display: inline-block; }
+.contagem { font-size: 0.76rem; color: var(--muted); }
+
+.direita { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.grid2 { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+@media (max-width: 1180px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.card h3 { margin: 0; font: 700 1rem/1.3 var(--ppt); }
+.card .sub { margin: 3px 0 8px; font-size: 0.8rem; color: var(--muted); }
+.cv { position: relative; height: 320px; }
+#mapa { height: 320px; border-radius: 8px; z-index: 0; }
+.legend { display: flex; gap: 4px 14px; flex-wrap: wrap; font-size: 0.8rem; color: var(--ink-2); margin-bottom: 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+
+.ficha h2 { margin: 2px 0 4px; font-size: 1.25rem; }
+.ficha .tipo { font: 600 0.66rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.ficha dl { display: grid; grid-template-columns: minmax(120px, max-content) minmax(0, 1fr); gap: 4px 14px; margin: 10px 0 0; font-size: 0.88rem; }
+.ficha dt { color: var(--muted); }
+.ficha dd { margin: 0; overflow-wrap: anywhere; }
+.ficha .grande { font: 700 1.5rem var(--ppt); }
+.ficha .vazio { color: var(--ink-2); margin: 6px 0 0; }
+.limpar { border: 1px solid var(--axis); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: 3px 10px; font-size: 0.76rem; font-weight: 600; cursor: pointer; float: right; }
+.trilha { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font-size: 0.8rem; color: var(--muted); }
+.trilha button { border: 0; background: transparent; color: var(--accent); padding: 2px 4px; border-radius: 5px; cursor: pointer; font-weight: 600; max-width: 100%; text-align: left; }
+.trilha button:hover { background: var(--paper-2); }
+.trilha button[aria-current="true"] { color: var(--ink); }
+.entrar { font-style: normal; margin-left: auto; color: var(--accent); font-weight: 600; }
+.barra { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--grid); }
+.passos { display: inline-flex; align-items: center; gap: 6px; }
+.pos { font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bt { border: 1px solid var(--axis); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: 4px 12px; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+.bt:hover:not(:disabled) { border-color: var(--muted); color: var(--ink); }
+.bt:disabled { opacity: .4; cursor: default; }
+.sobre { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.sobre details { background: var(--paper-2); border-radius: 8px; padding: 6px 12px; }
+.sobre summary { cursor: pointer; font-weight: 600; font-size: 0.86rem; color: var(--ink-2); }
+.sobre p { margin: 6px 0 2px; font-size: 0.88rem; }
+.filhos { margin-top: 12px; }
+.mini { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.mini button { border: 1px solid var(--axis); background: var(--surface); color: var(--ink-2); border-radius: 6px; padding: 2px 7px; font: 600 0.74rem var(--mono); cursor: pointer; }
+.mini button:hover { border-color: var(--muted); color: var(--ink); }
+
+table { width: 100%; border-collapse: collapse; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+th, td { padding: 5px 8px; border-bottom: 1px solid var(--grid); text-align: right; }
+th:first-child, td:first-child { text-align: left; }
+th { font-weight: 600; color: var(--ink-2); font-size: 0.78rem; }
+.tabela-wrap { overflow-x: auto; }
+.nota { font-size: 0.78rem; color: var(--muted); margin: 8px 0 0; }
+.subnav{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--axis);margin:18px 0 4px}.subnav a{padding:8px 14px;font-weight:600;font-size:.92rem;color:var(--ink-2);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px}.subnav a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--accent)}
+</style>
+</head>
+<body>
+<div id="mb-topo"></div>
+<script src="../../topo.js" data-pagina="herbaceas"></script>
+<main class="wrap">
+<nav class="subnav" aria-label="Herbáceas"><a href="../">Campo × modelo</a><a href="../pontos/" aria-current="page">Pontos de campo</a></nav>
+<section class="cabeca">
+  <h1>Pontos de campo das herbáceas: cada medição contra o mapa</h1>
+  <p>Biomassa aérea herbácea em pé (viva + morta, matéria seca) reunida pelo GT Carbono em trabalhos publicados, conjuntos de dados abertos e na base <b>Fogo FAPESP</b> (Alessandra Fidelis). Navegue por <b>trabalho</b>, <b>sítio</b> ou <b>ponto</b> e troque a versão do mapa para ver como cada uma se compara ao campo.</p>
+</section>
+<div class="kpis" id="kpis"></div>
+
+<section class="filtros">
+  <div class="fgrupo"><span class="flabel">Território</span><div class="chips" id="terr"></div></div>
+  <div class="fgrupo versao"><span class="flabel">Versão do mapa (eixo Y)</span><select id="versao"></select><p id="versao-txt"></p></div>
+  <div class="dica">Dica: kg/m² × 10 = t/ha · t/ha ÷ 10 = kg/m²</div>
+</section>
+
+<div class="layout">
+  <aside class="card nav" aria-label="Navegação">
+    <span class="flabel">Começar por</span>
+    <div class="seg" role="group" aria-label="Começar por">
+      <button type="button" data-modo="autor" aria-pressed="true">Autores</button>
+      <button type="button" data-modo="trabalho" aria-pressed="false">Trabalhos</button>
+      <button type="button" data-modo="sitio" aria-pressed="false">Sítios</button>
+      <button type="button" data-modo="ponto" aria-pressed="false">Pontos</button>
+    </div>
+    <nav class="trilha" id="trilha" aria-label="Onde você está"></nav>
+    <input type="search" id="busca" placeholder="Buscar (nome, autor, ID…)" aria-label="Buscar na lista">
+    <div class="contagem" id="contagem"></div>
+    <div class="lista" id="lista"></div>
+  </aside>
+
+  <div class="direita">
+    <section class="card ficha" id="ficha" aria-live="polite"></section>
+    <section class="grid2">
+      <div class="card"><h3>Medido × mapa</h3><p class="sub" id="g1-sub">t/ha, escala log. A linha é 1:1.</p><div class="legend" id="leg1"></div><div class="cv"><canvas id="g1" role="img" aria-label="Dispersão medido contra mapa"></canvas></div><p class="nota" id="g1-nota"></p></div>
+      <div class="card"><h3>Onde estão</h3><p class="sub">Clique num ponto para abrir a ficha. Em destaque, a seleção.</p><div id="mapa" role="img" aria-label="Mapa dos pontos"></div></div>
+    </section>
+    <section class="grid2">
+      <div class="card"><h3>Biomassa por ano de coleta</h3><p class="sub">Cada marca é uma medição (t/ha, escala log). O ano é o da coleta.</p><div class="cv"><canvas id="g2" role="img" aria-label="Biomassa medida por ano"></canvas></div></div>
+      <div class="card"><h3>Biomassa por bioma</h3><p class="sub">Distribuição das medições (t/ha, escala log). A barra preta é a mediana.</p><div class="cv"><canvas id="g3" role="img" aria-label="Biomassa medida por bioma"></canvas></div></div>
+    </section>
+    <section class="card"><h3>Resumo por território</h3><p class="sub" id="tab-sub"></p><div class="tabela-wrap"><table id="tab"></table></div>
+      <p class="nota">Erro típico = exp(RMSE de ln(mapa/medido)) nas medianas dos sítios. 1,5× quer dizer errar 50% para mais ou para menos. As versões v0_x são avaliadas às cegas (o grupo de sítios a até 150 km fica fora do ajuste); LAPIG e BAP são o valor do pixel, sem ajuste a estas medições.</p></section>
+  </div>
+</div>
+</main>
+<script src="dados.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+"use strict";
+const BIOMAS = ["Amazônia", "Caatinga", "Cerrado", "Mata Atlântica", "Pampa", "Pantanal"];
+const COR = {
+  light: ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"],
+  dark: ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23"]
+};
+const VERSOES = [
+  {k: "v0_2", nome: "v0_2 · Eliana recalibrada", cego: true, txt: "Equação da Eliana (vermelho, SWIR1, SWIR2) recalibrada com estas medições: mesmas inclinações, intercepto por bioma. No Pampa vale a Eliana original. Escolhida em 02/12 para Amazônia, Caatinga, Cerrado e Mata Atlântica."},
+  {k: "v0_0", nome: "v0_0 · mediana do bioma", cego: true, txt: "Um valor fixo por bioma: a mediana das medianas dos sítios. Não muda no espaço nem no tempo; serve de régua para as outras."},
+  {k: "v0_1", nome: "v0_1 · Eliana original", cego: true, txt: "Equação original da Eliana (Fonseca, UFRGS), calibrada no Pampa, com teto de 6,4 t/ha (3 t C/ha). Não usa estas medições."},
+  {k: "v0_3", nome: "v0_3 · regional", cego: true, txt: "Cerrado: constante da base Fogo FAPESP; Pampa: Eliana original; demais: inclinações nacionais com ajuste do bioma. Melhor no total, mas só tem mapa no Cerrado e no Pampa."},
+  {k: "lapig", nome: "LAPIG (GPP)", cego: false, txt: "GPP do Global Pasture Watch × fator da classe. Valor do pixel no ano da coleta; não foi ajustado com estas medições."},
+  {k: "bapm", nome: "BAP · entrega do Pantanal", cego: false, txt: "Herbáceo entregue pela equipe do Pantanal para a Bacia do Alto Paraguai (Pantanal + planalto). Valor do pixel; só existe dentro da BAP."}
+];
+const VER = Object.fromEntries(VERSOES.map(v => [v.k, v]));
+
+// ---------- dados
+const P = window.PC.pontos.map(l => Object.fromEntries(window.PC.campos.map((c, i) => [c, l[i]])));
+const FONTES = window.PC.fontes, ERROS = window.PC.erros;
+const nomeFonte = k => (FONTES[k] && FONTES[k].ref) || k;
+const noTerr = (p, t) => !t || (t === "BAP" ? !!p.bap : p.bioma === t);
+const nomeTerr = t => !t ? "Brasil" : t === "BAP" ? "Pantanal + BAP" : t;
+
+const E = {terr: null, versao: "v0_2", raiz: "autor", caminho: [], busca: ""};
+const tema = () => document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+const corB = b => COR[tema()][BIOMAS.indexOf(b)];
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const fmt = (x, d) => x === null || x === undefined || isNaN(x) ? "—" : x.toLocaleString("pt-BR", {maximumFractionDigits: d === undefined ? (x < 10 ? 2 : 1) : d, minimumFractionDigits: d === undefined ? (x < 10 ? 2 : 1) : d});
+const vezes = x => x === null || x === undefined ? "—" : fmt(x, 2) + "×";
+const med = a => { const s = a.filter(x => x !== null && !isNaN(x)).sort((x, y) => x - y); if (!s.length) return null; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const esc = s => String(s === null || s === undefined ? "" : s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;"}[c]));
+const pred = p => p[E.versao];
+const rotV = () => VER[E.versao].nome.split(" · ")[0] + (VER[E.versao].cego ? " às cegas" : " no pixel");
+const DATA = p => (p.dia ? String(p.dia).padStart(2, "0") + "/" : "") + (p.mes ? String(p.mes).padStart(2, "0") + "/" : "") + p.ano;
+
+function noTerrP() { return P.filter(p => noTerr(p, E.terr)); }
+function agrupar(ps, chave) {
+  const m = new Map();
+  ps.forEach(p => { const k = p[chave]; if (!m.has(k)) m.set(k, []); m.get(k).push(p); });
+  return m;
+}
+
+// ---------- KPIs e filtros
+function kpis() {
+  const ps = noTerrP();
+  const k = [["Medições", ps.length, "pontos com biomassa medida"], ["Sítios", new Set(ps.map(p => p.sitio_id)).size, "lugares distintos"],
+    ["Trabalhos", new Set(ps.map(p => p.fonte)).size, "artigos, teses e conjuntos de dados"], ["Mediana medida", fmt(med(ps.map(p => p.bio))) + " t/ha", "= " + fmt(med(ps.map(p => p.bio)) / 10) + " kg/m²"]];
+  document.getElementById("kpis").innerHTML = k.map(x => `<div class="card kpi"><div class="label">${x[0]} · ${nomeTerr(E.terr)}</div><div class="value">${x[1]}</div><div class="tnote">${x[2]}</div></div>`).join("");
+}
+function montarFiltros() {
+  const t = document.getElementById("terr");
+  t.innerHTML = [null, ...BIOMAS, "BAP"].map(b => `<button type="button" class="chip" data-t="${b || ""}" aria-pressed="${b === E.terr}">${b && b !== "BAP" ? `<span class="bola" style="background:${corB(b)}"></span>` : ""}${nomeTerr(b)} <small>${P.filter(p => noTerr(p, b)).length}</small></button>`).join("");
+  t.querySelectorAll("button").forEach(bt => bt.onclick = () => { E.terr = bt.dataset.t || null; E.caminho = []; tudo(); });
+  const s = document.getElementById("versao");
+  s.innerHTML = VERSOES.map(v => `<option value="${v.k}">${v.nome}</option>`).join("");
+  s.value = E.versao;
+  s.onchange = () => { E.versao = s.value; tudo(); };
+  document.querySelectorAll(".seg button").forEach(b => b.onclick = () => { E.raiz = b.dataset.modo; irPara([]); });
+  document.getElementById("busca").oninput = e => { E.busca = e.target.value.toLowerCase(); lista(); };
+}
+
+// ---------- hierarquia: autor › trabalho › sítio › ponto
+// E.raiz = nível em que a lista começa; E.caminho = [{tipo, chave}, …] do nível raiz até a seleção atual.
+const NIVEIS = ["autor", "trabalho", "sitio", "ponto"];
+const NOME_NIVEL = {autor: "Autores", trabalho: "Trabalhos", sitio: "Sítios", ponto: "Pontos"};
+const UM_NIVEL = {autor: "Autor", trabalho: "Trabalho", sitio: "Sítio", ponto: "Ponto"};
+const autorDe = f => (FONTES[f] && FONTES[f].autor) || nomeFonte(f);
+const chaveDe = (p, tipo) => tipo === "autor" ? autorDe(p.fonte) : tipo === "trabalho" ? p.fonte : tipo === "sitio" ? p.sitio_id : p.id;
+const pertence = (p, s) => chaveDe(p, s.tipo) === s.chave;
+const atual = () => E.caminho[E.caminho.length - 1] || null;
+
+// filhos de um nó (ou os itens da raiz), já filtrados pelo território e na ordem da lista
+function itensDe(no, tipoFilho) {
+  const ps = noTerrP().filter(p => !no || pertence(p, no));
+  const g = agrupar(ps.map(p => Object.assign({_k: chaveDe(p, tipoFilho)}, p)), "_k");
+  let itens = [...g].map(([k, gp]) => ({tipo: tipoFilho, chave: k, ps: gp, bioma: gp[0].bioma}));
+  itens.forEach(i => {
+    const p = i.ps[0], n = i.ps.length, ns = new Set(i.ps.map(x => x.sitio_id)).size, nt = new Set(i.ps.map(x => x.fonte)).size;
+    if (tipoFilho === "autor") { i.titulo = i.chave; i.det = `${nt} trabalho(s) · ${ns} sítio(s) · ${n} medições`; }
+    else if (tipoFilho === "trabalho") { i.titulo = nomeFonte(i.chave); i.det = `${n} medições · ${ns} sítio(s)`; }
+    else if (tipoFilho === "sitio") { i.titulo = p.sitio; i.det = `${p.bioma} · ${n} medições · mediana ${fmt(med(i.ps.map(x => x.bio)))} t/ha`; }
+    else { i.titulo = `${p.id} · ${fmt(p.bio)} t/ha`; i.det = `${DATA(p)} · ${p.sitio}`; }
+    i.busca = (i.titulo + " " + i.chave + " " + nomeFonte(p.fonte) + " " + p.sitio + " " + autorDe(p.fonte)).toLowerCase();
+  });
+  if (tipoFilho === "ponto") itens.sort((a, b) => a.ps[0].ano - b.ps[0].ano || (a.ps[0].mes || 0) - (b.ps[0].mes || 0) || a.chave.localeCompare(b.chave));
+  else if (tipoFilho === "sitio") itens.sort((a, b) => BIOMAS.indexOf(a.bioma) - BIOMAS.indexOf(b.bioma) || a.titulo.localeCompare(b.titulo, "pt"));
+  else itens.sort((a, b) => a.titulo.localeCompare(b.titulo, "pt"));
+  return itens;
+}
+const filhoDe = tipo => NIVEIS[NIVEIS.indexOf(tipo) + 1];
+
+// caminho do nível raiz até (tipo, chave): ancestrais saem do primeiro ponto do item
+function caminhoPara(tipo, chave) {
+  if (NIVEIS.indexOf(tipo) < NIVEIS.indexOf(E.raiz)) E.raiz = tipo;
+  const p = P.find(x => chaveDe(x, tipo) === chave);
+  if (!p) return [];
+  const cam = [];
+  for (let i = NIVEIS.indexOf(E.raiz); i <= NIVEIS.indexOf(tipo); i++) cam.push({tipo: NIVEIS[i], chave: chaveDe(p, NIVEIS[i])});
+  return cam;
+}
+function selecionados() { const s = atual(); return s ? P.filter(p => pertence(p, s)) : []; }
+
+// irmãos do nó atual (para anterior / próximo)
+function irmaos() {
+  const s = atual();
+  if (!s) return [];
+  const pai = E.caminho[E.caminho.length - 2] || null;
+  return itensDe(pai, s.tipo);
+}
+
+function lista() {
+  document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.modo === E.raiz));
+  // trilha: raiz › … › atual (cada pedaço sobe até ele)
+  const trilha = [`<button type="button" data-nivel="-1">${NOME_NIVEL[E.raiz]}</button>`].concat(E.caminho.map((c, i) =>
+    `<button type="button" data-nivel="${i}"${i === E.caminho.length - 1 ? ' aria-current="true"' : ""}>${esc(rotulo(c))}</button>`)).join('<span aria-hidden="true">›</span>');
+  document.getElementById("trilha").innerHTML = trilha;
+  document.querySelectorAll("#trilha [data-nivel]").forEach(b => b.onclick = () => irPara(E.caminho.slice(0, +b.dataset.nivel + 1)));
+  // lista = filhos do atual; no ponto (folha), os irmãos
+  const s = atual();
+  const folha = s && s.tipo === "ponto";
+  const itens = folha ? irmaos() : itensDe(s, s ? filhoDe(s.tipo) : E.raiz);
+  const tipoL = folha ? "ponto" : (s ? filhoDe(s.tipo) : E.raiz);
+  const q = E.busca, vis = q ? itens.filter(i => i.busca.includes(q)) : itens;
+  document.getElementById("contagem").textContent = `${vis.length} ${(vis.length === 1 ? UM_NIVEL : NOME_NIVEL)[tipoL].toLowerCase()}${q ? (vis.length === 1 ? " encontrado" : " encontrados") : ""}${s && !folha ? " em " + rotulo(s) : ""} · ${nomeTerr(E.terr)}`;
+  const el = document.getElementById("lista");
+  el.innerHTML = vis.map((i, n) => `<button type="button" class="item" data-n="${n}" aria-current="${!!(s && s.tipo === i.tipo && s.chave === i.chave)}"><b>${esc(i.titulo)}</b><span><i class="bola" style="background:${corB(i.bioma)}"></i>${esc(i.det)}${i.tipo !== "ponto" ? ' <em class="entrar">entrar ›</em>' : ""}</span></button>`).join("");
+  el.querySelectorAll(".item").forEach(b => b.onclick = () => { const i = vis[+b.dataset.n]; selecionar(i.tipo, i.chave); });
+  const cur = el.querySelector('[aria-current="true"]');
+  if (cur) cur.scrollIntoView({block: "nearest"});
+}
+function rotulo(c) {
+  if (c.tipo === "autor") return c.chave;
+  if (c.tipo === "trabalho") {    // "Crispim 2017 · Comunicado Técnico 107"
+    const r = nomeFonte(c.chave), m = r.match(/\b((?:19|20)\d\d)[a-z]?\)?,?\s*([^,(;]*)/);
+    const extra = m && m[2] ? m[2].trim().slice(0, 30) : "";
+    return autorDe(c.chave) + (m ? " " + m[1] : "") + (extra ? " · " + extra : "");
+  }
+  if (c.tipo === "sitio") { const p = P.find(x => x.sitio_id === c.chave); return p ? p.sitio.split(/,| \(/)[0] : c.chave; }
+  return c.chave;
+}
+function irPara(caminho) {
+  E.caminho = caminho; E.busca = ""; document.getElementById("busca").value = "";
+  lista(); ficha(); graficos(); marcarMapa(true);
+}
+function selecionar(tipo, chave) {
+  irPara(tipo ? caminhoPara(tipo, chave) : []);
+  if (tipo && window.innerWidth < 980) document.getElementById("ficha").scrollIntoView({behavior: "smooth"});
+}
+function passo(d) {
+  const ir = irmaos(), s = atual();
+  if (!s || ir.length < 2) return;
+  const i = ir.findIndex(x => x.chave === s.chave);
+  const nx = ir[(i + d + ir.length) % ir.length];
+  irPara(E.caminho.slice(0, -1).concat([{tipo: nx.tipo, chave: nx.chave}]));
+}
+function subir() { if (E.caminho.length) irPara(E.caminho.slice(0, -1)); }
+document.addEventListener("keydown", ev => {
+  if (/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName) || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+  if (ev.key === "ArrowRight") { passo(1); ev.preventDefault(); }
+  else if (ev.key === "ArrowLeft") { passo(-1); ev.preventDefault(); }
+  else if (ev.key === "Escape" || ev.key === "Backspace") { subir(); ev.preventDefault(); }
+});
+
+// ---------- ficha
+function linhaV(p) {
+  const y = pred(p);
+  if (!(y > 0)) return "sem valor neste ponto";
+  const r = y / p.bio;
+  return `${fmt(y)} t/ha (${r >= 1 ? vezes(r) + " acima" : vezes(1 / r) + " abaixo"} do medido)`;
+}
+// resumo do trabalho e por que ele entrou, recolhidos (abrem num clique)
+function sobreTrabalho(k, aberto) {
+  const f = FONTES[k] || {};
+  if (!f.resumo && !f.por_que) return "";
+  return `<div class="sobre">${f.resumo ? `<details${aberto ? " open" : ""}><summary>Resumo do trabalho</summary><p>${esc(f.resumo)}</p></details>` : ""}`
+    + `${f.por_que ? `<details${aberto ? " open" : ""}><summary>O que nos chamou a atenção</summary><p>${esc(f.por_que)}${f.por_que_inf ? ' <span class="contagem">(deduzido dos critérios de entrada da base: biomassa total em pé, coordenada e data da coleta)</span>' : ""}</p></details>` : ""}</div>`;
+}
+function barraNav() {
+  const s = atual(), ir = irmaos(), i = ir.findIndex(x => x.chave === s.chave);
+  const pai = E.caminho[E.caminho.length - 2];
+  return `<div class="barra">
+    <button type="button" class="bt" id="subir" title="Voltar ao nível acima (Esc)">↑ ${pai ? esc(rotulo(pai)) : NOME_NIVEL[E.raiz]}</button>
+    <span class="passos"><button type="button" class="bt" id="ant" title="Anterior (←)" ${ir.length < 2 ? "disabled" : ""}>‹ anterior</button>
+    <span class="pos">${i + 1} de ${ir.length} ${NOME_NIVEL[s.tipo].toLowerCase()}</span>
+    <button type="button" class="bt" id="prox" title="Próximo (→)" ${ir.length < 2 ? "disabled" : ""}>próximo ›</button></span></div>`;
+}
+function ficha() {
+  const el = document.getElementById("ficha");
+  const ps = selecionados();
+  if (!ps.length) {
+    el.innerHTML = `<div class="tipo">Nada selecionado</div><h2>${nomeTerr(E.terr)}</h2><p class="vazio">Escolha um item na lista ao lado e vá entrando: autor › trabalho › sítio › ponto. Use ‹ anterior e próximo › (ou as setas do teclado) para passar pelos vizinhos e ↑ (ou Esc) para voltar um nível. Clicar num ponto do mapa ou dos gráficos também abre a ficha.</p>`;
+    return;
+  }
+  const s = atual();
+  const vals = ps.map(p => p.bio), preds = ps.map(pred).filter(x => x > 0), anos = ps.map(p => p.ano);
+  const filhos = s.tipo === "ponto" ? [] : itensDe(s, filhoDe(s.tipo));
+  const entrar = filhos.length ? `<div class="filhos"><span class="flabel">${NOME_NIVEL[filhoDe(s.tipo)]} (${filhos.length})</span><div class="mini">${filhos.slice(0, 150).map(f =>
+    `<button type="button" data-tipo="${f.tipo}" data-chave="${esc(f.chave)}" title="${esc(f.det)}">${esc(f.tipo === "ponto" ? f.chave : rotulo(f))}</button>`).join("")}${filhos.length > 150 ? `<span class="contagem">+${filhos.length - 150}</span>` : ""}</div></div>` : "";
+  const faixa = `<dt>Biomassa medida</dt><dd>mediana <b>${fmt(med(vals))} t/ha</b> (${fmt(Math.min(...vals))} a ${fmt(Math.max(...vals))}) · ${ps.length} medições, ${Math.min(...anos)}–${Math.max(...anos)}</dd>
+      <dt>${rotV()}</dt><dd>${preds.length ? `mediana ${fmt(med(preds))} t/ha` : "sem valor aqui"}</dd>`;
+  const link = (tipo, k, txt) => `<a href="#" data-tipo="${tipo}" data-chave="${esc(k)}">${esc(txt)}</a>`;
+  let corpo;
+  if (s.tipo === "ponto") {
+    const p = ps[0], f = FONTES[p.fonte] || {};
+    corpo = `<div class="tipo">Ponto · ${p.bioma}</div><h2>${p.id}</h2><div class="grande">${fmt(p.bio)} t/ha <small style="font-size:.9rem;font-weight:500">(${fmt(p.bio / 10)} kg/m²)</small></div>
+      <dl><dt>Sítio</dt><dd>${link("sitio", p.sitio_id, p.sitio)}</dd>
+      <dt>Trabalho</dt><dd>${link("trabalho", p.fonte, nomeFonte(p.fonte))}${f.link ? ` · <a href="${esc(f.link)}" target="_blank" rel="noopener">link</a>` : ""}</dd>
+      <dt>Autor</dt><dd>${link("autor", autorDe(p.fonte), autorDe(p.fonte))}</dd>
+      <dt>Data da coleta</dt><dd>${DATA(p)}</dd>
+      <dt>Coordenada</dt><dd>${fmt(p.lat, 4)}, ${fmt(p.lon, 4)}</dd>
+      ${p.viva !== null || p.morta !== null ? `<dt>Viva · morta</dt><dd>${fmt(p.viva)} · ${fmt(p.morta)} t/ha</dd>` : ""}
+      <dt>${rotV()}</dt><dd>${linhaV(p)}</dd>
+      ${p.bap && E.versao !== "bapm" ? `<dt>BAP (pixel)</dt><dd>${p.bapm > 0 ? fmt(p.bapm) + " t/ha" : "sem valor neste pixel"} · ${esc(p.bap)}</dd>` : ""}
+      ${p.tsf !== null ? `<dt>Anos desde o fogo</dt><dd>${p.tsf} (MapBiomas Fogo, no ano da coleta)</dd>` : ""}
+      ${p.fisionomia ? `<dt>Fisionomia</dt><dd>${esc(p.fisionomia)}</dd>` : ""}
+      ${p.metodo ? `<dt>Método</dt><dd>${esc(p.metodo)}</dd>` : ""}
+      ${p.onde ? `<dt>Onde no trabalho</dt><dd>${esc(p.onde)}</dd>` : ""}
+      ${p.confianca ? `<dt>Confiança</dt><dd>${esc(p.confianca)}</dd>` : ""}
+      ${p.pastejo ? `<dt>Pastejo</dt><dd>${esc(p.pastejo)}</dd>` : ""}
+      ${p.obs ? `<dt>Observação</dt><dd>${esc(p.obs)}</dd>` : ""}</dl>${sobreTrabalho(p.fonte, false)}`;
+  } else if (s.tipo === "sitio") {
+    const p = ps[0];
+    corpo = `<div class="tipo">Sítio · ${p.bioma}</div><h2>${esc(p.sitio)}</h2>
+      <dl>${faixa}
+      <dt>Trabalho</dt><dd>${[...new Set(ps.map(x => x.fonte))].map(k => link("trabalho", k, nomeFonte(k))).join("<br>")}</dd>
+      <dt>Coordenada</dt><dd>${fmt(p.lat, 4)}, ${fmt(p.lon, 4)}</dd>
+      ${p.fisionomia ? `<dt>Fisionomia</dt><dd>${esc(p.fisionomia)}</dd>` : ""}</dl>${sobreTrabalho(p.fonte, false)}${entrar}`;
+  } else if (s.tipo === "trabalho") {
+    const f = FONTES[s.chave] || {};
+    corpo = `<div class="tipo">Trabalho · ${esc(f.familia || "")}</div><h2>${esc(f.ref || s.chave)}</h2>
+      <dl>${f.titulo ? `<dt>Título</dt><dd>${esc(f.titulo)}</dd>` : ""}
+      <dt>Autor</dt><dd>${link("autor", autorDe(s.chave), autorDe(s.chave))}</dd>
+      ${f.link ? `<dt>Link</dt><dd><a href="${esc(f.link)}" target="_blank" rel="noopener">${esc(f.link)}</a></dd>` : ""}
+      ${f.pub ? `<dt>Situação</dt><dd>${esc(f.pub)}</dd>` : ""}
+      <dt>Bioma</dt><dd>${[...new Set(ps.map(x => x.bioma))].join(", ")}</dd>${faixa}</dl>${sobreTrabalho(s.chave, false)}${entrar}`;
+  } else {
+    corpo = `<div class="tipo">Autor</div><h2>${esc(s.chave)}</h2>
+      <dl><dt>Trabalhos</dt><dd>${filhos.length}</dd><dt>Sítios</dt><dd>${new Set(ps.map(x => x.sitio_id)).size} · ${[...new Set(ps.map(x => x.bioma))].join(", ")}</dd>${faixa}</dl>${entrar}`;
+  }
+  el.innerHTML = barraNav() + corpo;
+  el.querySelector("#subir").onclick = subir;
+  el.querySelector("#ant").onclick = () => passo(-1);
+  el.querySelector("#prox").onclick = () => passo(1);
+  el.querySelectorAll("[data-tipo]").forEach(a => a.onclick = ev => { ev.preventDefault(); selecionar(a.dataset.tipo, a.dataset.chave); });
+}
+
+// ---------- gráficos (Chart.js)
+const G = {};
+function hashId(id, k) { let h = 7; for (const c of id) h = (h * k + c.charCodeAt(0)) % 9973; return h % 100; }   // deslocamento fixo por ID
+const TICKS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100];
+function eixoLog(titulo, mn, mx) {
+  return {type: "logarithmic", min: mn, max: mx, title: {display: true, text: titulo, color: css("--ink-2")},
+    grid: {color: css("--grid")}, border: {color: css("--axis")},
+    ticks: {color: css("--muted"), autoSkip: false, callback: v => TICKS.includes(+v.toPrecision(3)) ? String(v).replace(".", ",") : null},
+    afterBuildTicks: ax => { ax.ticks = TICKS.filter(t => t >= ax.min && t <= ax.max).map(v => ({value: v})); }};
+}
+function estiloPonto(ps, selIds) {
+  const temSel = selIds.size > 0, anel = css("--surface");
+  return {
+    backgroundColor: ps.map(p => corB(p.bioma) + (temSel && !selIds.has(p.id) ? "33" : "dd")),
+    borderColor: ps.map(p => temSel && selIds.has(p.id) ? css("--sel") : anel),
+    borderWidth: ps.map(p => temSel && selIds.has(p.id) ? 2 : 1),
+    pointRadius: ps.map(p => temSel && selIds.has(p.id) ? 6 : 4.5),
+    pointHoverRadius: 8
+  };
+}
+function base(onClick) {
+  return {responsive: true, maintainAspectRatio: false, animation: false, plugins: {legend: {display: false},
+    tooltip: {callbacks: {label: c => c.raw.txt}}}, onClick: (ev, els) => { if (els.length) onClick(els[0]); }};
+}
+function legenda(id, ps) {
+  const bs = BIOMAS.filter(b => ps.some(p => p.bioma === b));
+  document.getElementById(id).innerHTML = bs.map(b => `<span><i class="bola" style="background:${corB(b)}"></i>${b}</span>`).join("");
+}
+function graficos() {
+  const ps = noTerrP(), selIds = new Set(selecionados().map(p => p.id));
+  // ordem: selecionados por último (ficam por cima)
+  const ord = ps.slice().sort((a, b) => selIds.has(a.id) - selIds.has(b.id));
+  // 1: medido × mapa
+  const c1 = ord.filter(p => pred(p) > 0);
+  const vals = c1.flatMap(p => [p.bio, pred(p)]);
+  const mn = vals.length ? Math.max(0.01, Math.min(...vals) / 1.5) : 0.1, mx = vals.length ? Math.max(...vals) * 1.5 : 10;
+  legenda("leg1", c1);
+  document.getElementById("g1-sub").textContent = `Medido no campo × ${rotV()} (t/ha, escala log). A linha é 1:1.`;
+  document.getElementById("g1-nota").textContent = `${c1.length} de ${ps.length} medições têm valor de ${VER[E.versao].nome} · erro típico em ${nomeTerr(E.terr)}: ${vezes(ERROS[E.versao][E.terr || "Brasil"])}`;
+  const d1 = {datasets: [
+    {type: "line", data: [{x: mn, y: mn}, {x: mx, y: mx}], borderColor: css("--axis"), borderDash: [5, 4], borderWidth: 1.5, pointRadius: 0, tooltip: {enabled: false}},
+    {type: "scatter", data: c1.map(p => ({x: p.bio, y: pred(p), id: p.id, txt: `${p.id} · ${p.sitio} — medido ${fmt(p.bio)} · ${rotV()} ${fmt(pred(p))} t/ha`})), ...estiloPonto(c1, selIds)}]};
+  const o1 = base(el => { if (el.datasetIndex === 1) selecionar("ponto", c1[el.index].id); });
+  o1.scales = {x: eixoLog("medido no campo (t/ha)", mn, mx), y: eixoLog(rotV() + " (t/ha)", mn, mx)};
+  o1.plugins.tooltip.filter = i => i.datasetIndex === 1;
+  desenhar("g1", "scatter", d1, o1);
+  // 2: por ano
+  const anos = ps.map(p => p.ano), bios = ps.map(p => p.bio);
+  const jit = p => p.ano + (hashId(p.id, 37) - 50) / 160;
+  const d2 = {datasets: [{data: ord.map(p => ({x: jit(p), y: p.bio, txt: `${p.id} · ${p.sitio} — ${DATA(p)} · ${fmt(p.bio)} t/ha`})), ...estiloPonto(ord, selIds)}]};
+  const o2 = base(el => selecionar("ponto", ord[el.index].id));
+  o2.scales = {x: {type: "linear", min: Math.min(...anos) - 1, max: Math.max(...anos) + 1, title: {display: true, text: "ano da coleta", color: css("--ink-2")},
+    grid: {color: css("--grid")}, border: {color: css("--axis")}, ticks: {color: css("--muted"), precision: 0, callback: v => String(v)}},
+    y: eixoLog("biomassa medida (t/ha)", Math.max(0.01, Math.min(...bios) / 1.5), Math.max(...bios) * 1.5)};
+  desenhar("g2", "scatter", d2, o2);
+  // 3: por bioma (faixas com jitter + mediana)
+  const bs = BIOMAS.filter(b => ps.some(p => p.bioma === b));
+  const yj = p => bs.indexOf(p.bioma) + (hashId(p.id, 53) - 50) / 170;
+  const meds = bs.map(b => med(ps.filter(p => p.bioma === b).map(p => p.bio)));
+  const d3 = {datasets: [
+    {data: ord.map(p => ({x: p.bio, y: yj(p), txt: `${p.id} · ${p.sitio} — ${fmt(p.bio)} t/ha`})), ...estiloPonto(ord, selIds)},
+    {data: bs.map((b, i) => ({x: meds[i], y: i, txt: `${b}: mediana ${fmt(meds[i])} t/ha`})), pointStyle: "line", rotation: 90, pointRadius: 14, pointHoverRadius: 14, borderWidth: 3, borderColor: css("--ink"), backgroundColor: css("--ink")}]};
+  const o3 = base(el => { if (el.datasetIndex === 0) selecionar("ponto", ord[el.index].id); });
+  o3.scales = {x: eixoLog("biomassa medida (t/ha)", Math.max(0.01, Math.min(...bios) / 1.5), Math.max(...bios) * 1.5),
+    y: {type: "linear", min: -0.6, max: bs.length - 0.4, reverse: true, grid: {display: false}, border: {color: css("--axis")},
+      ticks: {color: css("--ink-2"), stepSize: 1, autoSkip: false, callback: v => Number.isInteger(v) ? bs[v] : null},
+      afterBuildTicks: ax => { ax.ticks = bs.map((_, i) => ({value: i})); }}};
+  desenhar("g3", "scatter", d3, o3);
+}
+function desenhar(id, tipo, data, options) {
+  if (G[id]) G[id].destroy();
+  G[id] = new Chart(document.getElementById(id), {type: tipo, data, options});
+}
+
+// ---------- mapa (Leaflet)
+let MAPA = null, CAMADA = null;
+function iniciarMapa() {
+  MAPA = L.map("mapa", {scrollWheelZoom: false, attributionControl: true}).setView([-14, -52], 3);
+  const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+  const satelite = L.layerGroup([
+    L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", {maxZoom: 18,
+      attribution: "Imagem: Esri, Maxar, Earthstar Geographics"}),
+    L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {maxZoom: 18, opacity: .8})
+  ]).addTo(MAPA);
+  const claro = L.tileLayer(ESRI + "Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {maxZoom: 16,
+    attribution: "Esri, HERE, Garmin, &copy; OpenStreetMap"});
+  L.control.layers({"Satélite": satelite, "Mapa claro": claro}, null, {position: "topright"}).addTo(MAPA);
+}
+function marcarMapa(ajustar) {
+  if (!MAPA) return;
+  if (CAMADA) CAMADA.remove();
+  const ps = noTerrP(), sel = selecionados(), selIds = new Set(sel.map(p => p.id));
+  const porSitio = [...agrupar(ps, "sitio_id")];
+  CAMADA = L.layerGroup(porSitio.map(([k, g]) => {
+    const p = g[0], s = g.some(x => selIds.has(x.id));
+    const m = L.circleMarker([p.lat, p.lon], {radius: s ? 9 : 6, color: s ? css("--sel") : "#ffffff", weight: s ? 3 : 1.5,
+      fillColor: corB(p.bioma), fillOpacity: selIds.size && !s ? 0.35 : 0.9});
+    m.bindTooltip(`${esc(p.sitio)}<br>${g.length} medições · mediana ${fmt(med(g.map(x => x.bio)))} t/ha`);
+    m.on("click", () => selecionar(g.length === 1 ? "ponto" : "sitio", g.length === 1 ? p.id : k));
+    return m;
+  })).addTo(MAPA);
+  if (!ajustar) return;
+  const alvo = sel.length ? sel : ps;
+  if (alvo.length) MAPA.fitBounds(L.latLngBounds(alvo.map(p => [p.lat, p.lon])).pad(0.3), {maxZoom: sel.length ? 9 : 6});
+}
+
+// ---------- tabela
+function tabela() {
+  const linhas = [...BIOMAS, "BAP"].map(b => {
+    const ps = P.filter(p => noTerr(p, b));
+    return [b === "BAP" ? "Pantanal + BAP" : b, new Set(ps.map(p => p.sitio_id)).size, ps.length, fmt(med(ps.map(p => p.bio))), ps.filter(p => pred(p) > 0).length, vezes(ERROS[E.versao][b])];
+  });
+  linhas.push(["Brasil", new Set(P.map(p => p.sitio_id)).size, P.length, fmt(med(P.map(p => p.bio))), P.filter(p => pred(p) > 0).length, vezes(ERROS[E.versao].Brasil)]);
+  document.getElementById("tab-sub").textContent = `Versão: ${VER[E.versao].nome}. O total do Brasil dá o mesmo peso a cada bioma com 2 ou mais sítios.`;
+  document.getElementById("tab").innerHTML = `<thead><tr><th>Território</th><th>Sítios</th><th>Medições</th><th>Mediana medida (t/ha)</th><th>Com valor da versão</th><th>Erro típico</th></tr></thead><tbody>`
+    + linhas.map(l => `<tr${(l[0] === nomeTerr(E.terr)) ? ' style="font-weight:700"' : ""}>${l.map(c => `<td>${c}</td>`).join("")}</tr>`).join("") + "</tbody>";
+}
+
+function tudo() {
+  document.getElementById("versao-txt").textContent = VER[E.versao].txt;
+  montarFiltros(); kpis(); lista(); ficha(); graficos(); tabela(); marcarMapa(true);
+}
+window.addEventListener("mb:tema", () => setTimeout(() => { montarFiltros(); lista(); graficos(); marcarMapa(false); }, 0));
+iniciarMapa();
+tudo();
+</script>
+</body>
+</html>

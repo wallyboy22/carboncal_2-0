@@ -4,7 +4,7 @@ Esta pasta reúne o que usamos para escolher o mapa de biomassa herbácea (capim
 
 O resumo para ler primeiro é o `relatorio.html`. Baixe e abra no navegador: ele tem o achado principal, o gráfico do erro por bioma, os testes explicados, os candidatos, as limitações e dez perguntas abertas.
 
-**Revisão de 08/12/2026:** a pasta `revisao_0812/` explica o teto das previsões (três origens: corte de 3 t/ha na v0_1, 30/365 no LAPIG e compressão nos calibrados), testa o peso do bioma (ANOVA, R² = 0,60) e traz o variograma que apoia o raio de 150 km. Tem uma tabela de antes e depois e roda só com os pontos abertos.
+**Revisão de 08/12/2026:** a pasta `revisao_0812/` explica o teto das previsões (três origens: um corte de 3 t/ha que **nós** introduzimos na réplica da v0_1, e que também pega a v0_3 no Pampa; o 30/365 do LAPIG; e a forma log-linear dos calibrados), testa o peso do bioma (ANOVA, R² = 0,60) e traz o variograma que apoia o raio de 150 km. Tem uma tabela de antes e depois e roda só com os pontos abertos.
 
 ## O achado, em três linhas
 
@@ -57,7 +57,7 @@ Carbono = biomassa × 0,47. As covariáveis são a média da estação das banda
 ## Candidatos
 
 - **v0_0 mediana do bioma:** constante por bioma (`coeficientes/constantes_v0.json`).
-- **v0_1 Eliana original:** equação de Fonseca (2004), calibrada no Pampa: ln B = 5,82 + 26,16·red + 21,62·swir1 − 48,95·swir2, teto de 3 t/ha.
+- **v0_1 Eliana original:** equação de Fonseca (2004), calibrada no Pampa: ln B = 5,82 + 26,16·red + 21,62·swir1 − 48,95·swir2. O código original não tem teto; a nossa réplica tinha um corte em 3 t/ha, retirado da interpretação (ver `revisao_0812/LEIA-ME.md`).
 - **v0_2 Eliana recalibrada:** a mesma forma, por mínimos quadrados com as 599 medições, inclinação única e intercepto por bioma, Duan 1,15 (`coeficientes/coeficientes_v2.json`). **É a escolhida em 02/12/2026** para Amazônia, Caatinga, Cerrado e Mata Atlântica.
 - **v0_3 regional:** por bioma, com ridge (`coeficientes/coeficientes_v0_3.json`).
 - **v0_4 Eliana Brasil:** uma equação só, sem termo de bioma, com seleção de variáveis.

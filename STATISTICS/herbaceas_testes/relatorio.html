@@ -131,7 +131,7 @@ footer{font-size:14px;color:var(--ink2)}
 <thead><tr><th>Candidato</th><th>O que é</th><th>Dados de campo?</th></tr></thead>
 <tbody>
 <tr><td>v0_0 mediana do bioma</td><td>Constante por bioma: mediana das medianas dos sítios.</td><td>sim</td></tr>
-<tr><td>v0_1 Eliana original</td><td>Equação de Fonseca (2004), calibrada no Pampa: <span class="f">ln B = 5,82 + 26,16·red + 21,62·swir1 − 48,95·swir2</span>, teto de 3 t/ha. Bandas Landsat da estação.</td><td>não (veio do Pampa)</td></tr>
+<tr><td>v0_1 Eliana original</td><td>Equação de Fonseca (2004), calibrada no Pampa: <span class="f">ln B = 5,82 + 26,16·red + 21,62·swir1 − 48,95·swir2</span>. Sem teto no original; a nossa réplica tinha um corte em 3 t/ha (ver revisao_0812). Bandas Landsat da estação.</td><td>não (veio do Pampa)</td></tr>
 <tr><td>v0_2 Eliana recalibrada</td><td>A mesma forma, ajustada por mínimos quadrados com as 599 medições, com inclinação única e intercepto por bioma: <span class="f">ln B = a(bioma) − 3,74·red + 4,21·swir1 − 6,93·swir2</span>, × 1,15 (Duan).</td><td>sim</td></tr>
 <tr><td>v0_3 regional</td><td>Por bioma. Cerrado: constante do ensaio com a base Fogo FAPESP. Pampa: equação original. Demais: inclinações nacionais com desvio do bioma por ridge (λ = 0,1).</td><td>sim</td></tr>
 <tr><td>v0_4 Eliana Brasil</td><td>Uma equação só para o país, sem termo de bioma, com seleção de variáveis (bandas, índices, frações de mistura) refeita em cada dobra. Com 52 sítios ficou: <span class="f">ln B = 9,00 − 8,85·verde(menor NBR) − 1,70·Solo(seca)</span>, Duan 1,23.</td><td>sim</td></tr>

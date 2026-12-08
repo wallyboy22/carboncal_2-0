@@ -12,7 +12,7 @@ Esta pasta responde a parte das perguntas abertas do `LEIA-ME.md` principal e ex
 | Tema | Antes | Depois |
 |---|---|---|
 | Teto no medido × previsto | Só o "teto de 3 t/ha" da v0_1 estava documentado, como detalhe da equação | São **três tetos de origens diferentes** (abaixo). Dois estão no código; o terceiro é estatístico |
-| v0_1 Eliana original | Erra o nível fora do Pampa | Erra o nível **e** é cortada em 3 t/ha: 24 medições encostam no teto, **todas no Pampa** (`tabelas/tetos.csv`) |
+| v0_1 Eliana original | Erra o nível fora do Pampa | Erra o nível **e** é cortada em 3 t/ha por um corte que **nós** introduzimos: 24 medições no teto, todas nas áreas da tese em Bagé (`tabelas/tetos.csv`; ver `ERRATA.md`) |
 | GPP do LAPIG | −63% de viés (fórmula antiga) | O viés vem de um teto de ~2 t/ha (máximo de 1,99; 130 das 144 medições da Amazônia a menos de 3% do máximo). A fórmula trata um mês de fluxo como estoque. Mas é o produto que melhor **ordena** as medições (Spearman 0,51) |
 | Calibrados (v0_2, v0_3) | "Não ordenam os sítios" | O motivo: o previsto quase não varia dentro do bioma. DP do ln por sítio de 0,10–0,19 contra 0,45–0,50 no campo (Amazônia, Cerrado, Pantanal). No Cerrado, o campo vai a 24,5 t/ha e a v0_2 para em 6,9 (`tabelas/compressao.csv`) |
 | Peso do bioma | Implícito ("o espectral acrescenta o nível da região") | **ANOVA** do ln da mediana do sítio por bioma: F = 11,8, p < 10⁻⁶, **R² = 0,60**. Nas medições, o espectro da v0_2 leva o R² de 0,580 para 0,590 (`tabelas/anova_bioma.csv`) |
@@ -23,9 +23,9 @@ Esta pasta responde a parte das perguntas abertas do `LEIA-ME.md` principal e ex
 
 ## Os três tetos
 
-1. **Corte no código da v0_1.** Em `codigo/decisao_0212/validar_candidatos.py`, `eliana_original` termina em `np.minimum(..., 3000)` (3 t/ha ≈ 1,41 t C/ha). O `clip` em ln(4500) não tem efeito. Deve ser uma trava contra extrapolação, herdada da faixa de calibração de Fonseca (2004). A conferir: se o mesmo corte está no script GEE da v1 exportada e nas réplicas das equipes.
+1. **Corte no código da v0_1, introduzido por nós.** Em `codigo/decisao_0212/validar_candidatos.py`, `eliana_original` termina em `np.minimum(..., 3000)` (3 t/ha ≈ 1,41 t C/ha), com um `clip` do ln entre ln(10) e ln(4500). **O código GEE da Eliana não tem esse corte** (conferido nos scripts v00 e v01 do Pantanal, que preservam a expressão original do Pampa). O corte também entra na v0_3, que usa a mesma função no Pampa. As 24 medições presas em 3,00 são as áreas da tese em Bagé (out/2002), onde o campo mede 0,45–1,78 t/ha: o corte escondia uma falha da nossa réplica da equação. Ver `ERRATA.md`.
 2. **Fluxo tratado como estoque no LAPIG.** *GPP × fator × 30/365* é um mês de produção. A GPP satura quando a cobertura fecha (fAPAR → 1), então o "estoque" para em ~2 t/ha. A biomassa em pé acumula material morto de vários anos (mediana de 54% de morta nos pontos com essa separação), e nada disso cabe em um mês de fluxo.
-3. **Compressão nos calibrados.** No MQO, a variância do previsto é R² × a variância do observado. Sem sinal espectral dentro do bioma, a previsão cola no intercepto. Duas causas físicas reforçam isso:
+3. **Teto da forma da equação nos calibrados.** A forma ln B = a + b·vermelho + c·SWIR1 + d·SWIR2, com bandas limitadas, só varia cerca de ±30% em torno do nível do bioma. No MQO, a variância do previsto é R² × a variância do observado. Sem sinal espectral dentro do bioma, a previsão cola no intercepto. Duas causas físicas reforçam isso:
    - saturação óptica: o Landsat vê o topo do dossel, e o capim morto se parece com o solo no vermelho e no NIR;
    - platô biológico: a curva pós-fogo satura em Bmax = 4,9 t/ha em 2,6 anos, porque o material morto cai para a serapilheira, que fica fora de "em pé". No Cerrado aberto, tempo desde o fogo ≤ 2 anos contra > 2 anos não difere (Mann-Whitney p = 0,27).
 

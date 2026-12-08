@@ -98,6 +98,22 @@ select { font-weight: 600; cursor: pointer; }
 .ficha .grande { font: 700 1.5rem var(--ppt); }
 .ficha .vazio { color: var(--ink-2); margin: 6px 0 0; }
 .limpar { border: 1px solid var(--axis); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: 3px 10px; font-size: 0.76rem; font-weight: 600; cursor: pointer; float: right; }
+.trilha { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font-size: 0.8rem; color: var(--muted); }
+.trilha button { border: 0; background: transparent; color: var(--accent); padding: 2px 4px; border-radius: 5px; cursor: pointer; font-weight: 600; max-width: 100%; text-align: left; }
+.trilha button:hover { background: var(--paper-2); }
+.trilha button[aria-current="true"] { color: var(--ink); }
+.entrar { font-style: normal; margin-left: auto; color: var(--accent); font-weight: 600; }
+.barra { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--grid); }
+.passos { display: inline-flex; align-items: center; gap: 6px; }
+.pos { font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bt { border: 1px solid var(--axis); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: 4px 12px; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+.bt:hover:not(:disabled) { border-color: var(--muted); color: var(--ink); }
+.bt:disabled { opacity: .4; cursor: default; }
+.sobre { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.sobre details { background: var(--paper-2); border-radius: 8px; padding: 6px 12px; }
+.sobre summary { cursor: pointer; font-weight: 600; font-size: 0.86rem; color: var(--ink-2); }
+.sobre p { margin: 6px 0 2px; font-size: 0.88rem; }
+.filhos { margin-top: 12px; }
 .mini { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
 .mini button { border: 1px solid var(--axis); background: var(--surface); color: var(--ink-2); border-radius: 6px; padding: 2px 7px; font: 600 0.74rem var(--mono); cursor: pointer; }
 .mini button:hover { border-color: var(--muted); color: var(--ink); }
@@ -130,11 +146,14 @@ th { font-weight: 600; color: var(--ink-2); font-size: 0.78rem; }
 
 <div class="layout">
   <aside class="card nav" aria-label="Navegação">
-    <div class="seg" role="group" aria-label="Navegar por">
-      <button type="button" data-modo="trabalho" aria-pressed="true">Trabalhos</button>
+    <span class="flabel">Começar por</span>
+    <div class="seg" role="group" aria-label="Começar por">
+      <button type="button" data-modo="autor" aria-pressed="true">Autores</button>
+      <button type="button" data-modo="trabalho" aria-pressed="false">Trabalhos</button>
       <button type="button" data-modo="sitio" aria-pressed="false">Sítios</button>
       <button type="button" data-modo="ponto" aria-pressed="false">Pontos</button>
     </div>
+    <nav class="trilha" id="trilha" aria-label="Onde você está"></nav>
     <input type="search" id="busca" placeholder="Buscar (nome, autor, ID…)" aria-label="Buscar na lista">
     <div class="contagem" id="contagem"></div>
     <div class="lista" id="lista"></div>
@@ -182,7 +201,7 @@ const nomeFonte = k => (FONTES[k] && FONTES[k].ref) || k;
 const noTerr = (p, t) => !t || (t === "BAP" ? !!p.bap : p.bioma === t);
 const nomeTerr = t => !t ? "Brasil" : t === "BAP" ? "Pantanal + BAP" : t;
 
-const E = {terr: null, versao: "v0_2", modo: "trabalho", sel: null, busca: ""};   // sel = {tipo, chave}
+const E = {terr: null, versao: "v0_2", raiz: "autor", caminho: [], busca: ""};
 const tema = () => document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 const corB = b => COR[tema()][BIOMAS.indexOf(b)];
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -195,11 +214,6 @@ const rotV = () => VER[E.versao].nome.split(" · ")[0] + (VER[E.versao].cego ? "
 const DATA = p => (p.dia ? String(p.dia).padStart(2, "0") + "/" : "") + (p.mes ? String(p.mes).padStart(2, "0") + "/" : "") + p.ano;
 
 function noTerrP() { return P.filter(p => noTerr(p, E.terr)); }
-function selecionados() {
-  if (!E.sel) return [];
-  const s = E.sel;
-  return P.filter(p => s.tipo === "trabalho" ? p.fonte === s.chave : s.tipo === "sitio" ? p.sitio_id === s.chave : p.id === s.chave);
-}
 function agrupar(ps, chave) {
   const m = new Map();
   ps.forEach(p => { const k = p[chave]; if (!m.has(k)) m.set(k, []); m.get(k).push(p); });
@@ -216,44 +230,116 @@ function kpis() {
 function montarFiltros() {
   const t = document.getElementById("terr");
   t.innerHTML = [null, ...BIOMAS, "BAP"].map(b => `<button type="button" class="chip" data-t="${b || ""}" aria-pressed="${b === E.terr}">${b && b !== "BAP" ? `<span class="bola" style="background:${corB(b)}"></span>` : ""}${nomeTerr(b)} <small>${P.filter(p => noTerr(p, b)).length}</small></button>`).join("");
-  t.querySelectorAll("button").forEach(bt => bt.onclick = () => { E.terr = bt.dataset.t || null; E.sel = null; tudo(); });
+  t.querySelectorAll("button").forEach(bt => bt.onclick = () => { E.terr = bt.dataset.t || null; E.caminho = []; tudo(); });
   const s = document.getElementById("versao");
   s.innerHTML = VERSOES.map(v => `<option value="${v.k}">${v.nome}</option>`).join("");
   s.value = E.versao;
   s.onchange = () => { E.versao = s.value; tudo(); };
-  document.querySelectorAll(".seg button").forEach(b => b.onclick = () => { E.modo = b.dataset.modo; lista(); });
+  document.querySelectorAll(".seg button").forEach(b => b.onclick = () => { E.raiz = b.dataset.modo; irPara([]); });
   document.getElementById("busca").oninput = e => { E.busca = e.target.value.toLowerCase(); lista(); };
 }
 
-// ---------- lista de navegação
+// ---------- hierarquia: autor › trabalho › sítio › ponto
+// E.raiz = nível em que a lista começa; E.caminho = [{tipo, chave}, …] do nível raiz até a seleção atual.
+const NIVEIS = ["autor", "trabalho", "sitio", "ponto"];
+const NOME_NIVEL = {autor: "Autores", trabalho: "Trabalhos", sitio: "Sítios", ponto: "Pontos"};
+const UM_NIVEL = {autor: "Autor", trabalho: "Trabalho", sitio: "Sítio", ponto: "Ponto"};
+const autorDe = f => (FONTES[f] && FONTES[f].autor) || nomeFonte(f);
+const chaveDe = (p, tipo) => tipo === "autor" ? autorDe(p.fonte) : tipo === "trabalho" ? p.fonte : tipo === "sitio" ? p.sitio_id : p.id;
+const pertence = (p, s) => chaveDe(p, s.tipo) === s.chave;
+const atual = () => E.caminho[E.caminho.length - 1] || null;
+
+// filhos de um nó (ou os itens da raiz), já filtrados pelo território e na ordem da lista
+function itensDe(no, tipoFilho) {
+  const ps = noTerrP().filter(p => !no || pertence(p, no));
+  const g = agrupar(ps.map(p => Object.assign({_k: chaveDe(p, tipoFilho)}, p)), "_k");
+  let itens = [...g].map(([k, gp]) => ({tipo: tipoFilho, chave: k, ps: gp, bioma: gp[0].bioma}));
+  itens.forEach(i => {
+    const p = i.ps[0], n = i.ps.length, ns = new Set(i.ps.map(x => x.sitio_id)).size, nt = new Set(i.ps.map(x => x.fonte)).size;
+    if (tipoFilho === "autor") { i.titulo = i.chave; i.det = `${nt} trabalho(s) · ${ns} sítio(s) · ${n} medições`; }
+    else if (tipoFilho === "trabalho") { i.titulo = nomeFonte(i.chave); i.det = `${n} medições · ${ns} sítio(s)`; }
+    else if (tipoFilho === "sitio") { i.titulo = p.sitio; i.det = `${p.bioma} · ${n} medições · mediana ${fmt(med(i.ps.map(x => x.bio)))} t/ha`; }
+    else { i.titulo = `${p.id} · ${fmt(p.bio)} t/ha`; i.det = `${DATA(p)} · ${p.sitio}`; }
+    i.busca = (i.titulo + " " + i.chave + " " + nomeFonte(p.fonte) + " " + p.sitio + " " + autorDe(p.fonte)).toLowerCase();
+  });
+  if (tipoFilho === "ponto") itens.sort((a, b) => a.ps[0].ano - b.ps[0].ano || (a.ps[0].mes || 0) - (b.ps[0].mes || 0) || a.chave.localeCompare(b.chave));
+  else if (tipoFilho === "sitio") itens.sort((a, b) => BIOMAS.indexOf(a.bioma) - BIOMAS.indexOf(b.bioma) || a.titulo.localeCompare(b.titulo, "pt"));
+  else itens.sort((a, b) => a.titulo.localeCompare(b.titulo, "pt"));
+  return itens;
+}
+const filhoDe = tipo => NIVEIS[NIVEIS.indexOf(tipo) + 1];
+
+// caminho do nível raiz até (tipo, chave): ancestrais saem do primeiro ponto do item
+function caminhoPara(tipo, chave) {
+  if (NIVEIS.indexOf(tipo) < NIVEIS.indexOf(E.raiz)) E.raiz = tipo;
+  const p = P.find(x => chaveDe(x, tipo) === chave);
+  if (!p) return [];
+  const cam = [];
+  for (let i = NIVEIS.indexOf(E.raiz); i <= NIVEIS.indexOf(tipo); i++) cam.push({tipo: NIVEIS[i], chave: chaveDe(p, NIVEIS[i])});
+  return cam;
+}
+function selecionados() { const s = atual(); return s ? P.filter(p => pertence(p, s)) : []; }
+
+// irmãos do nó atual (para anterior / próximo)
+function irmaos() {
+  const s = atual();
+  if (!s) return [];
+  const pai = E.caminho[E.caminho.length - 2] || null;
+  return itensDe(pai, s.tipo);
+}
+
 function lista() {
-  document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.modo === E.modo));
-  const ps = noTerrP(), q = E.busca;
-  let itens;
-  if (E.modo === "trabalho") {
-    itens = [...agrupar(ps, "fonte")].map(([k, g]) => ({tipo: "trabalho", chave: k, titulo: nomeFonte(k), bioma: g[0].bioma,
-      det: `${g.length} medições · ${new Set(g.map(p => p.sitio_id)).size} sítio(s)`, busca: (nomeFonte(k) + " " + ((FONTES[k] || {}).titulo || "") + " " + k).toLowerCase()}))
-      .sort((a, b) => a.titulo.localeCompare(b.titulo, "pt"));
-  } else if (E.modo === "sitio") {
-    itens = [...agrupar(ps, "sitio_id")].map(([k, g]) => ({tipo: "sitio", chave: k, titulo: g[0].sitio, bioma: g[0].bioma,
-      det: `${g[0].bioma} · ${g.length} medições · mediana ${fmt(med(g.map(p => p.bio)))} t/ha`, busca: (g[0].sitio + " " + nomeFonte(g[0].fonte) + " " + g[0].bioma).toLowerCase()}))
-      .sort((a, b) => BIOMAS.indexOf(a.bioma) - BIOMAS.indexOf(b.bioma) || a.titulo.localeCompare(b.titulo, "pt"));
-  } else {
-    itens = ps.map(p => ({tipo: "ponto", chave: p.id, titulo: `${p.id} · ${fmt(p.bio)} t/ha`, bioma: p.bioma,
-      det: `${DATA(p)} · ${p.sitio}`, busca: (p.id + " " + p.sitio + " " + nomeFonte(p.fonte)).toLowerCase()}));
-  }
-  const vis = q ? itens.filter(i => i.busca.includes(q)) : itens;
-  document.getElementById("contagem").textContent = `${vis.length} ${E.modo === "trabalho" ? "trabalhos" : E.modo === "sitio" ? "sítios" : "pontos"}${q ? " encontrados" : ""} · ${nomeTerr(E.terr)}`;
+  document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.modo === E.raiz));
+  // trilha: raiz › … › atual (cada pedaço sobe até ele)
+  const trilha = [`<button type="button" data-nivel="-1">${NOME_NIVEL[E.raiz]}</button>`].concat(E.caminho.map((c, i) =>
+    `<button type="button" data-nivel="${i}"${i === E.caminho.length - 1 ? ' aria-current="true"' : ""}>${esc(rotulo(c))}</button>`)).join('<span aria-hidden="true">›</span>');
+  document.getElementById("trilha").innerHTML = trilha;
+  document.querySelectorAll("#trilha [data-nivel]").forEach(b => b.onclick = () => irPara(E.caminho.slice(0, +b.dataset.nivel + 1)));
+  // lista = filhos do atual; no ponto (folha), os irmãos
+  const s = atual();
+  const folha = s && s.tipo === "ponto";
+  const itens = folha ? irmaos() : itensDe(s, s ? filhoDe(s.tipo) : E.raiz);
+  const tipoL = folha ? "ponto" : (s ? filhoDe(s.tipo) : E.raiz);
+  const q = E.busca, vis = q ? itens.filter(i => i.busca.includes(q)) : itens;
+  document.getElementById("contagem").textContent = `${vis.length} ${(vis.length === 1 ? UM_NIVEL : NOME_NIVEL)[tipoL].toLowerCase()}${q ? (vis.length === 1 ? " encontrado" : " encontrados") : ""}${s && !folha ? " em " + rotulo(s) : ""} · ${nomeTerr(E.terr)}`;
   const el = document.getElementById("lista");
-  el.innerHTML = vis.map((i, n) => `<button type="button" class="item" data-n="${n}" aria-current="${!!(E.sel && E.sel.tipo === i.tipo && E.sel.chave === i.chave)}"><b>${esc(i.titulo)}</b><span><i class="bola" style="background:${corB(i.bioma)}"></i>${esc(i.det)}</span></button>`).join("");
+  el.innerHTML = vis.map((i, n) => `<button type="button" class="item" data-n="${n}" aria-current="${!!(s && s.tipo === i.tipo && s.chave === i.chave)}"><b>${esc(i.titulo)}</b><span><i class="bola" style="background:${corB(i.bioma)}"></i>${esc(i.det)}${i.tipo !== "ponto" ? ' <em class="entrar">entrar ›</em>' : ""}</span></button>`).join("");
   el.querySelectorAll(".item").forEach(b => b.onclick = () => { const i = vis[+b.dataset.n]; selecionar(i.tipo, i.chave); });
+  const cur = el.querySelector('[aria-current="true"]');
+  if (cur) cur.scrollIntoView({block: "nearest"});
+}
+function rotulo(c) {
+  if (c.tipo === "autor") return c.chave;
+  if (c.tipo === "trabalho") {    // "Crispim 2017 · Comunicado Técnico 107"
+    const r = nomeFonte(c.chave), m = r.match(/\b((?:19|20)\d\d)[a-z]?\)?,?\s*([^,(;]*)/);
+    const extra = m && m[2] ? m[2].trim().slice(0, 30) : "";
+    return autorDe(c.chave) + (m ? " " + m[1] : "") + (extra ? " · " + extra : "");
+  }
+  if (c.tipo === "sitio") { const p = P.find(x => x.sitio_id === c.chave); return p ? p.sitio.split(/,| \(/)[0] : c.chave; }
+  return c.chave;
+}
+function irPara(caminho) {
+  E.caminho = caminho; E.busca = ""; document.getElementById("busca").value = "";
+  lista(); ficha(); graficos(); marcarMapa(true);
 }
 function selecionar(tipo, chave) {
-  E.sel = tipo ? {tipo, chave} : null;
-  if (tipo) E.modo = tipo;
-  lista(); ficha(); graficos(); marcarMapa(true);
+  irPara(tipo ? caminhoPara(tipo, chave) : []);
   if (tipo && window.innerWidth < 980) document.getElementById("ficha").scrollIntoView({behavior: "smooth"});
 }
+function passo(d) {
+  const ir = irmaos(), s = atual();
+  if (!s || ir.length < 2) return;
+  const i = ir.findIndex(x => x.chave === s.chave);
+  const nx = ir[(i + d + ir.length) % ir.length];
+  irPara(E.caminho.slice(0, -1).concat([{tipo: nx.tipo, chave: nx.chave}]));
+}
+function subir() { if (E.caminho.length) irPara(E.caminho.slice(0, -1)); }
+document.addEventListener("keydown", ev => {
+  if (/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName) || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+  if (ev.key === "ArrowRight") { passo(1); ev.preventDefault(); }
+  else if (ev.key === "ArrowLeft") { passo(-1); ev.preventDefault(); }
+  else if (ev.key === "Escape" || ev.key === "Backspace") { subir(); ev.preventDefault(); }
+});
 
 // ---------- ficha
 function linhaV(p) {
@@ -262,26 +348,44 @@ function linhaV(p) {
   const r = y / p.bio;
   return `${fmt(y)} t/ha (${r >= 1 ? vezes(r) + " acima" : vezes(1 / r) + " abaixo"} do medido)`;
 }
-function linkFonte(k) {
+// resumo do trabalho e por que ele entrou, recolhidos (abrem num clique)
+function sobreTrabalho(k, aberto) {
   const f = FONTES[k] || {};
-  return `${esc(f.ref || k)}${f.titulo ? `<br><i>${esc(f.titulo)}</i>` : ""}${f.link ? `<br><a href="${esc(f.link)}" target="_blank" rel="noopener">${esc(f.link)}</a>` : ""}`;
+  if (!f.resumo && !f.por_que) return "";
+  return `<div class="sobre">${f.resumo ? `<details${aberto ? " open" : ""}><summary>Resumo do trabalho</summary><p>${esc(f.resumo)}</p></details>` : ""}`
+    + `${f.por_que ? `<details${aberto ? " open" : ""}><summary>O que nos chamou a atenção</summary><p>${esc(f.por_que)}${f.por_que_inf ? ' <span class="contagem">(deduzido dos critérios de entrada da base: biomassa total em pé, coordenada e data da coleta)</span>' : ""}</p></details>` : ""}</div>`;
+}
+function barraNav() {
+  const s = atual(), ir = irmaos(), i = ir.findIndex(x => x.chave === s.chave);
+  const pai = E.caminho[E.caminho.length - 2];
+  return `<div class="barra">
+    <button type="button" class="bt" id="subir" title="Voltar ao nível acima (Esc)">↑ ${pai ? esc(rotulo(pai)) : NOME_NIVEL[E.raiz]}</button>
+    <span class="passos"><button type="button" class="bt" id="ant" title="Anterior (←)" ${ir.length < 2 ? "disabled" : ""}>‹ anterior</button>
+    <span class="pos">${i + 1} de ${ir.length} ${NOME_NIVEL[s.tipo].toLowerCase()}</span>
+    <button type="button" class="bt" id="prox" title="Próximo (→)" ${ir.length < 2 ? "disabled" : ""}>próximo ›</button></span></div>`;
 }
 function ficha() {
   const el = document.getElementById("ficha");
   const ps = selecionados();
   if (!ps.length) {
-    el.innerHTML = `<div class="tipo">Nada selecionado</div><h2>${nomeTerr(E.terr)}</h2><p class="vazio">Escolha um trabalho, sítio ou ponto na lista ao lado, ou clique num ponto do mapa ou dos gráficos. A seleção fica em destaque nos gráficos.</p>`;
+    el.innerHTML = `<div class="tipo">Nada selecionado</div><h2>${nomeTerr(E.terr)}</h2><p class="vazio">Escolha um item na lista ao lado e vá entrando: autor › trabalho › sítio › ponto. Use ‹ anterior e próximo › (ou as setas do teclado) para passar pelos vizinhos e ↑ (ou Esc) para voltar um nível. Clicar num ponto do mapa ou dos gráficos também abre a ficha.</p>`;
     return;
   }
-  const s = E.sel, limpar = `<button type="button" class="limpar" id="limpar">Limpar seleção</button>`;
-  const vals = ps.map(p => p.bio), preds = ps.map(pred).filter(x => x > 0);
-  const anos = ps.map(p => p.ano);
-  const miniPts = ps.length > 1 ? `<div class="mini">${ps.slice(0, 120).map(p => `<button type="button" data-id="${p.id}" title="${fmt(p.bio)} t/ha · ${DATA(p)}">${p.id}</button>`).join("")}${ps.length > 120 ? `<span class="contagem">+${ps.length - 120}</span>` : ""}</div>` : "";
+  const s = atual();
+  const vals = ps.map(p => p.bio), preds = ps.map(pred).filter(x => x > 0), anos = ps.map(p => p.ano);
+  const filhos = s.tipo === "ponto" ? [] : itensDe(s, filhoDe(s.tipo));
+  const entrar = filhos.length ? `<div class="filhos"><span class="flabel">${NOME_NIVEL[filhoDe(s.tipo)]} (${filhos.length})</span><div class="mini">${filhos.slice(0, 150).map(f =>
+    `<button type="button" data-tipo="${f.tipo}" data-chave="${esc(f.chave)}" title="${esc(f.det)}">${esc(f.tipo === "ponto" ? f.chave : rotulo(f))}</button>`).join("")}${filhos.length > 150 ? `<span class="contagem">+${filhos.length - 150}</span>` : ""}</div></div>` : "";
+  const faixa = `<dt>Biomassa medida</dt><dd>mediana <b>${fmt(med(vals))} t/ha</b> (${fmt(Math.min(...vals))} a ${fmt(Math.max(...vals))}) · ${ps.length} medições, ${Math.min(...anos)}–${Math.max(...anos)}</dd>
+      <dt>${rotV()}</dt><dd>${preds.length ? `mediana ${fmt(med(preds))} t/ha` : "sem valor aqui"}</dd>`;
+  const link = (tipo, k, txt) => `<a href="#" data-tipo="${tipo}" data-chave="${esc(k)}">${esc(txt)}</a>`;
+  let corpo;
   if (s.tipo === "ponto") {
-    const p = ps[0];
-    el.innerHTML = `${limpar}<div class="tipo">Ponto · ${p.bioma}</div><h2>${p.id}</h2><div class="grande">${fmt(p.bio)} t/ha <small style="font-size:.9rem;font-weight:500">(${fmt(p.bio / 10)} kg/m²)</small></div>
-      <dl><dt>Sítio</dt><dd><a href="#" data-sitio="${esc(p.sitio_id)}">${esc(p.sitio)}</a></dd>
-      <dt>Trabalho</dt><dd><a href="#" data-fonte="${esc(p.fonte)}">${esc(nomeFonte(p.fonte))}</a></dd>
+    const p = ps[0], f = FONTES[p.fonte] || {};
+    corpo = `<div class="tipo">Ponto · ${p.bioma}</div><h2>${p.id}</h2><div class="grande">${fmt(p.bio)} t/ha <small style="font-size:.9rem;font-weight:500">(${fmt(p.bio / 10)} kg/m²)</small></div>
+      <dl><dt>Sítio</dt><dd>${link("sitio", p.sitio_id, p.sitio)}</dd>
+      <dt>Trabalho</dt><dd>${link("trabalho", p.fonte, nomeFonte(p.fonte))}${f.link ? ` · <a href="${esc(f.link)}" target="_blank" rel="noopener">link</a>` : ""}</dd>
+      <dt>Autor</dt><dd>${link("autor", autorDe(p.fonte), autorDe(p.fonte))}</dd>
       <dt>Data da coleta</dt><dd>${DATA(p)}</dd>
       <dt>Coordenada</dt><dd>${fmt(p.lat, 4)}, ${fmt(p.lon, 4)}</dd>
       ${p.viva !== null || p.morta !== null ? `<dt>Viva · morta</dt><dd>${fmt(p.viva)} · ${fmt(p.morta)} t/ha</dd>` : ""}
@@ -293,30 +397,31 @@ function ficha() {
       ${p.onde ? `<dt>Onde no trabalho</dt><dd>${esc(p.onde)}</dd>` : ""}
       ${p.confianca ? `<dt>Confiança</dt><dd>${esc(p.confianca)}</dd>` : ""}
       ${p.pastejo ? `<dt>Pastejo</dt><dd>${esc(p.pastejo)}</dd>` : ""}
-      ${p.obs ? `<dt>Observação</dt><dd>${esc(p.obs)}</dd>` : ""}</dl>`;
+      ${p.obs ? `<dt>Observação</dt><dd>${esc(p.obs)}</dd>` : ""}</dl>${sobreTrabalho(p.fonte, false)}`;
   } else if (s.tipo === "sitio") {
     const p = ps[0];
-    el.innerHTML = `${limpar}<div class="tipo">Sítio · ${p.bioma}</div><h2>${esc(p.sitio)}</h2>
-      <dl><dt>Medições</dt><dd>${ps.length}, de ${Math.min(...anos)} a ${Math.max(...anos)}</dd>
-      <dt>Biomassa medida</dt><dd>mediana <b>${fmt(med(vals))} t/ha</b> (${fmt(Math.min(...vals))} a ${fmt(Math.max(...vals))})</dd>
-      <dt>${rotV()}</dt><dd>${preds.length ? `mediana ${fmt(med(preds))} t/ha` : "sem valor neste sítio"}</dd>
-      <dt>Trabalho(s)</dt><dd>${[...new Set(ps.map(x => x.fonte))].map(k => `<a href="#" data-fonte="${esc(k)}">${esc(nomeFonte(k))}</a>`).join("<br>")}</dd>
+    corpo = `<div class="tipo">Sítio · ${p.bioma}</div><h2>${esc(p.sitio)}</h2>
+      <dl>${faixa}
+      <dt>Trabalho</dt><dd>${[...new Set(ps.map(x => x.fonte))].map(k => link("trabalho", k, nomeFonte(k))).join("<br>")}</dd>
       <dt>Coordenada</dt><dd>${fmt(p.lat, 4)}, ${fmt(p.lon, 4)}</dd>
-      ${p.fisionomia ? `<dt>Fisionomia</dt><dd>${esc(p.fisionomia)}</dd>` : ""}</dl>${miniPts}`;
-  } else {
+      ${p.fisionomia ? `<dt>Fisionomia</dt><dd>${esc(p.fisionomia)}</dd>` : ""}</dl>${sobreTrabalho(p.fonte, false)}${entrar}`;
+  } else if (s.tipo === "trabalho") {
     const f = FONTES[s.chave] || {};
-    el.innerHTML = `${limpar}<div class="tipo">Trabalho · ${esc(f.familia || "")}</div><h2>${esc(f.ref || s.chave)}</h2>
+    corpo = `<div class="tipo">Trabalho · ${esc(f.familia || "")}</div><h2>${esc(f.ref || s.chave)}</h2>
       <dl>${f.titulo ? `<dt>Título</dt><dd>${esc(f.titulo)}</dd>` : ""}
+      <dt>Autor</dt><dd>${link("autor", autorDe(s.chave), autorDe(s.chave))}</dd>
       ${f.link ? `<dt>Link</dt><dd><a href="${esc(f.link)}" target="_blank" rel="noopener">${esc(f.link)}</a></dd>` : ""}
       ${f.pub ? `<dt>Situação</dt><dd>${esc(f.pub)}</dd>` : ""}
-      <dt>Medições</dt><dd>${ps.length}, de ${Math.min(...anos)} a ${Math.max(...anos)} · ${[...new Set(ps.map(x => x.bioma))].join(", ")}</dd>
-      <dt>Biomassa medida</dt><dd>mediana <b>${fmt(med(vals))} t/ha</b> (${fmt(Math.min(...vals))} a ${fmt(Math.max(...vals))})</dd>
-      <dt>Sítios</dt><dd>${[...agrupar(ps, "sitio_id")].map(([k, g]) => `<a href="#" data-sitio="${esc(k)}">${esc(g[0].sitio)}</a> (${g.length})`).join("<br>")}</dd></dl>${miniPts}`;
+      <dt>Bioma</dt><dd>${[...new Set(ps.map(x => x.bioma))].join(", ")}</dd>${faixa}</dl>${sobreTrabalho(s.chave, false)}${entrar}`;
+  } else {
+    corpo = `<div class="tipo">Autor</div><h2>${esc(s.chave)}</h2>
+      <dl><dt>Trabalhos</dt><dd>${filhos.length}</dd><dt>Sítios</dt><dd>${new Set(ps.map(x => x.sitio_id)).size} · ${[...new Set(ps.map(x => x.bioma))].join(", ")}</dd>${faixa}</dl>${entrar}`;
   }
-  el.querySelector("#limpar").onclick = () => selecionar(null);
-  el.querySelectorAll("[data-sitio]").forEach(a => a.onclick = ev => { ev.preventDefault(); selecionar("sitio", a.dataset.sitio); });
-  el.querySelectorAll("[data-fonte]").forEach(a => a.onclick = ev => { ev.preventDefault(); selecionar("trabalho", a.dataset.fonte); });
-  el.querySelectorAll("[data-id]").forEach(b => b.onclick = () => selecionar("ponto", b.dataset.id));
+  el.innerHTML = barraNav() + corpo;
+  el.querySelector("#subir").onclick = subir;
+  el.querySelector("#ant").onclick = () => passo(-1);
+  el.querySelector("#prox").onclick = () => passo(1);
+  el.querySelectorAll("[data-tipo]").forEach(a => a.onclick = ev => { ev.preventDefault(); selecionar(a.dataset.tipo, a.dataset.chave); });
 }
 
 // ---------- gráficos (Chart.js)
@@ -397,8 +502,15 @@ function desenhar(id, tipo, data, options) {
 let MAPA = null, CAMADA = null;
 function iniciarMapa() {
   MAPA = L.map("mapa", {scrollWheelZoom: false, attributionControl: true}).setView([-14, -52], 3);
-  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {maxZoom: 16,
-    attribution: "Esri, HERE, Garmin, &copy; OpenStreetMap"}).addTo(MAPA);
+  const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+  const satelite = L.layerGroup([
+    L.tileLayer(ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", {maxZoom: 18,
+      attribution: "Imagem: Esri, Maxar, Earthstar Geographics"}),
+    L.tileLayer(ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {maxZoom: 18, opacity: .8})
+  ]).addTo(MAPA);
+  const claro = L.tileLayer(ESRI + "Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {maxZoom: 16,
+    attribution: "Esri, HERE, Garmin, &copy; OpenStreetMap"});
+  L.control.layers({"Satélite": satelite, "Mapa claro": claro}, null, {position: "topright"}).addTo(MAPA);
 }
 function marcarMapa(ajustar) {
   if (!MAPA) return;

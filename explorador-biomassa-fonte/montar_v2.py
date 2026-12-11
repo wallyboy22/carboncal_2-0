@@ -21,6 +21,8 @@ ARQS = [a for a in sys.argv[1:] if not a.startswith("--")]
 SAIDA = Path(_OP["saida"]) if "saida" in _OP else MODELOS
 RENOMEAR = dict(x.split(":", 1) for x in _OP.get("renomear", "").split(",") if x)
 d = json.loads((RAIZ / "app30m" / "dados.json").read_text(encoding="utf-8"))
+# usuário 11/12/2026: IFN+EBA 2024 fora do explorador
+REMOVIDOS = {"ref_ifn_eba_2024"}
 
 UNIDADE_EXTRA = {"integrado": "C", "ref_esa_v6": "C", "ref_avitabile": "C", "ref_zimbres": "C", "ref_ometto": "C",
                  "ref_ifn_cerrado_v1": "C", "ref_ifn_eba_2024": "C"}

@@ -308,14 +308,13 @@ const FM = {
   ref_zimbres: { nome: "Zimbres 2021", desc: "Zimbres et al. 2021, AGB do Cerrado/Brasil (ano nominal 2018)", tipo: "ref", forma: "rectRot", mapa: "ref_zimbres" },
   ref_ometto: { nome: "Ometto 2023", desc: "Ometto et al. 2023, AGB da Amazônia", tipo: "ref", forma: "star", mapa: "ref_ometto" },
   ref_ifn_cerrado_v1: { nome: "IFN Cerrado v1", desc: "Predição IFN Cerrado v1, carbono (30 m)", tipo: "ref", forma: "crossRot", mapa: "ref_ifn_cerrado_v1" },
-  ref_ifn_eba_2024: { nome: "IFN + EBA 2024", desc: "IFN + EBA, AGB Brasil 2024", tipo: "ref", forma: "rectRounded", mapa: "ref_ifn_eba_2024" },
 };
 const nomeF = (f) => (FM[f] || { nome: f }).nome;
 const tipoF = (f) => (FM[f] || { tipo: f.startsWith("ref_") ? "ref" : "gt" }).tipo;
 const fator = (f) => ((D.unidade || {})[f] === "C" ? 1 : FC);
 const ehPonto = (f) => !!(FM[f] && FM[f].forma);   // referência de um só ano/sem série: ponto com forma
 // referências que também entram no integrado como provisórias (onde falta entrega do GT)
-["esa", "ref_esa_v6", "ref_ifn_eba_2024"].forEach((f) => (FM[f].provis = true));
+["esa", "ref_esa_v6"].forEach((f) => (FM[f].provis = true));
 // versões do integrado: "integrado" (alfa v0_1, nome antigo) ou "integrado_<etapa>_v<M>_<m>"; alfa < beta < final
 const ehIntegrado = (f) => f === "integrado" || f.startsWith("integrado_");
 // v0_2_pre (pré-lançamento) vem antes da v0_2 final e depois da v0_1
@@ -878,7 +877,7 @@ let IDX = null; // mapas/indice.json: { camada: ["BR_2020", ...] }
 const CAMADAS_MAPA = { integrado_alfa_v0_2_pre: "Pré-integração alfa v0_2_pre", integrado: "Integrado alfa v0_1", gt_cerrado: "GT Cerrado LT v1_2", gt_amazonia_eba_v1: "GT Amazônia EBA v1 (nova, sem estatística)", gt_cerrado_ifn_final_v1: "GT Cerrado IFN final v1 (nova, sem estatística)", pampa_campo: "Campos do Pampa (GT)", agricultura: "Agricultura MapBiomas",
   pastagem_gpp: "Pastagem (LAPIG)", campos_gpp: "Campos nativos (LAPIG)", ref_ifn_cerrado_v1: "Predição Cerrado v1", alt_herb_brasil_v1: "Herbáceas Brasil v1",
   alt_herb_cerrado_fidelis: "Herbáceas Cerrado (ensaio Fogo FAPESP)", pantanal_bap_total_v1: "GT Pantanal BAP (total)", pantanal_bap_florestal_v1: "GT Pantanal BAP florestal",
-  pantanal_bap_herbaceo_v1: "GT Pantanal BAP herbáceo", ref_esa_v6: "ESA CCI v6", ref_avitabile: "Avitabile 2016", ref_zimbres: "Zimbres 2021", ref_ometto: "Ometto 2023", ref_ifn_eba_2024: "IFN + EBA 2024" };
+  pantanal_bap_herbaceo_v1: "GT Pantanal BAP herbáceo", ref_esa_v6: "ESA CCI v6", ref_avitabile: "Avitabile 2016", ref_zimbres: "Zimbres 2021", ref_ometto: "Ometto 2023" };
 // camada de mapa de uma fonte: a declarada em FM ou, se houver miniaturas com o mesmo nome, a própria fonte; sem mapa = null
 const camadaDe = (f) => (FM[f] && FM[f].mapa && anosMapa(FM[f].mapa).length ? FM[f].mapa : anosMapa(f).length ? f : null);
 function anosMapa(cam) { return IDX && IDX[cam] ? [...new Set(IDX[cam].map((s) => +s.split("_").at(-1)))].sort((a, b) => a - b) : []; }
@@ -1021,7 +1020,7 @@ function metodoHtml(curto) {
     <dt>Cerrado: integrado × ESA</dt><dd>No Cerrado, o integrado usa a Predição Cerrado LT v1_2 do GT (IFN com LandTrendr). Em 2020 ela soma 1.804,7 Mt C no bioma, contra 2.700,3 Mt C da ESA CCI v6 (−33%): a densidade da LT é cerca de metade da ESA nas formações florestal (24,5 × 42,8 t C/ha) e savânica (8,2 × 16,6 t C/ha). As referências calibradas no IFN ficam perto do integrado; as globais por satélite, perto da ESA.</dd>
     <dt>Bases alternativas (candidatas)</dt><dd>Versões que podem entrar no integrado, mas ainda não entram: Predição Cerrado v1 (sem LandTrendr); Herbáceas Brasil v1 (<code>CARBON/MAPPING/HERBACEAS/BRASIL_v1</code>, por enquanto só a Caatinga); Herbáceas Cerrado (ensaio com a base Fogo FAPESP de biomassa pré-fogo: constante de 1,72 t C/ha nas classes 7, 11, 12 e 50 do Cerrado, área da Col. 11 × constante).</dd>
     <dt>Fontes do GT</dt><dd>GT Cerrado LT v1_2 (IFN com LandTrendr), GT Pantanal na Bacia do Alto Paraguai (Pantanal e planalto; florestal, herbáceo e o total do pixel; <code>COLLECTION_00/BAP_ENTREGA/BAP_carbono_{florestal|herbaceo}_v1</code>, já em t C/ha; a BAP passa do bioma Pantanal, então aparece também no Cerrado e na Amazônia), Campos do Pampa (<code>HERBACEAS/pampa_carbono_QUENTE_{ano}</code>, banda <code>carbono_campo</code>, 2013–2024; 2025 fora porque o asset está corrompido), agricultura MapBiomas e pastagem/campos pelo GPP do Global Pasture Watch × fator da classe × 30/365.</dd>
-    <dt>Referências</dt><dd>Mapas públicos de terceiros convertidos para t C/ha em <code>projects/mapbiomas-brazil/assets/CARBON/REFERENCE_DATA/CARBONO/</code>: ESA CCI v6 (2007, 2010, 2015–2022, com desvio padrão), Avitabile 2016 (ano nominal 2008), Zimbres 2021 (2018), Ometto 2023 (2016) e IFN + EBA 2024 (com IC). A série IFN Cerrado v1 é a mesma Predição Cerrado v1 do GT e aparece só uma vez, entre as bases alternativas.</dd>
+    <dt>Referências</dt><dd>Mapas públicos de terceiros convertidos para t C/ha em <code>projects/mapbiomas-brazil/assets/CARBON/REFERENCE_DATA/CARBONO/</code>: ESA CCI v6 (2007, 2010, 2015–2022, com desvio padrão), Avitabile 2016 (ano nominal 2008), Zimbres 2021 (2018) e Ometto 2023 (2016). A série IFN Cerrado v1 é a mesma Predição Cerrado v1 do GT e aparece só uma vez, entre as bases alternativas.</dd>
     <dt>Estatísticas</dt><dd>Somas por carta 1:250 mil × ano × estado × bioma × classe da Col. 11 do mesmo ano, na grade nativa de cada fonte (30 m; ESA 100 m). Sem máscara de bioma em escala grosseira.</dd>
     <dt>Legenda de cobertura</dt><dd>Códigos oficiais da Col. 11 (13/08/2026), níveis 1 a 4 (ex.: 3.2.1.1 Soja). O nível 0 (natural × antrópica) não faz parte da legenda oficial: é uma convenção desta página. Antrópica: agropecuária, área urbanizada, mineração, usinas fotovoltaicas, parques eólicos e aquicultura.</dd>
     <dt>Unidade</dt><dd>Carbono na biomassa viva acima do solo (t C, t C/ha). Fontes em biomassa: C = 0,47 × AGB (IPCC 2006). 1 t C = 3,67 t CO₂.</dd>

@@ -1,0 +1,50 @@
+{
+ "Amazônia": {
+  "bio_kg_ha": 3755,
+  "carbono_t_ha": 1.765,
+  "n_sitios": 5,
+  "n_medicoes": 145,
+  "p25": 2200,
+  "p75": 4001
+ },
+ "Caatinga": {
+  "bio_kg_ha": 1093,
+  "carbono_t_ha": 0.514,
+  "n_sitios": 6,
+  "n_medicoes": 18,
+  "p25": 842,
+  "p75": 1414
+ },
+ "Cerrado": {
+  "bio_kg_ha": 4393,
+  "carbono_t_ha": 2.065,
+  "n_sitios": 31,
+  "n_medicoes": 271,
+  "p25": 3496,
+  "p75": 5666
+ },
+ "Mata Atlântica": {
+  "bio_kg_ha": 13715,
+  "carbono_t_ha": 6.446,
+  "n_sitios": 2,
+  "n_medicoes": 20,
+  "p25": 13622,
+  "p75": 13807
+ },
+ "Pampa": {
+  "bio_kg_ha": 802,
+  "carbono_t_ha": 0.377,
+  "n_sitios": 4,
+  "n_medicoes": 62,
+  "p25": 761,
+  "p75": 1499
+ },
+ "Pantanal": {
+  "bio_kg_ha": 3354,
+  "carbono_t_ha": 1.576,
+  "n_sitios": 4,
+  "n_medicoes": 83,
+  "p25": 2698,
+  "p75": 4722
+ }
+}

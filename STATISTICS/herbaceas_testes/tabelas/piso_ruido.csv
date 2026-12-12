@@ -1,0 +1,8 @@
+bioma,sitios_com_repeticao,dp_entre_medicoes_ln,piso_rmse_ln_mediana_sitio,piso_fator
+Amazônia,4,0.32,0.13,1.14
+Caatinga,4,1.48,1.01,2.75
+Cerrado,26,0.43,0.24,1.27
+Mata Atlântica,1,0.1,0.03,1.03
+Pampa,4,0.5,0.14,1.15
+Pantanal,4,0.48,0.17,1.19
+Brasil,43,0.61,0.37,1.45

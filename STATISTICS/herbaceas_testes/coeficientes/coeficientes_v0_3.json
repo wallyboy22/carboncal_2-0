@@ -1,0 +1,69 @@
+{
+ "versao": "v0_3-regional",
+ "forma": "ln_linear",
+ "conjuntos": {
+  "regional_Amazônia": {
+   "a0": 9.119,
+   "red": -4.173,
+   "swir1": 2.6577,
+   "swir2": -8.1815,
+   "metodo": "hierárquico: inclinações nacionais + desvio do bioma com ridge λ=0.1",
+   "n_sitios": 5,
+   "n_medicoes": 151,
+   "provisorio": "sim: faltam Santos 2010 (PPBio Água Boa) e Mochiutti 1998 (Amapá), a localizar pelo usuário"
+  },
+  "regional_Mata Atlântica": {
+   "a0": 9.7447,
+   "red": -3.7696,
+   "swir1": 4.3367,
+   "swir2": -7.0433,
+   "metodo": "hierárquico: inclinações nacionais + desvio do bioma com ridge λ=0.1",
+   "n_sitios": 2,
+   "n_medicoes": 20,
+   "aviso": "1 sítio (Seger 2016, Palmeira-PR): inclinações = nacionais; intercepto do sítio único"
+  },
+  "regional_Caatinga": {
+   "a0": 8.4763,
+   "red": -4.1482,
+   "swir1": 1.3556,
+   "swir2": -9.2632,
+   "metodo": "hierárquico: inclinações nacionais + desvio do bioma com ridge λ=0.1",
+   "n_sitios": 4,
+   "n_medicoes": 18
+  },
+  "regional_Pantanal": {
+   "a0": 8.4274,
+   "red": -4.7906,
+   "swir1": 4.4487,
+   "swir2": -7.8891,
+   "metodo": "hierárquico: inclinações nacionais + desvio do bioma com ridge λ=0.1",
+   "n_sitios": 2,
+   "n_medicoes": 83
+  },
+  "regional_Pampa": {
+   "a0": 7.1216,
+   "red": -3.1385,
+   "swir1": 3.9275,
+   "swir2": -6.5118,
+   "metodo": "hierárquico: inclinações nacionais + desvio do bioma com ridge λ=0.1",
+   "n_sitios": 4,
+   "n_medicoes": 62
+  },
+  "fonseca_pampa": {
+   "a0": 5.8195,
+   "red": 26.1616,
+   "swir1": 21.624,
+   "swir2": -48.9521,
+   "metodo": "equação original da Eliana (Fonseca), calibrada no Pampa: é a regional do bioma"
+  }
+ },
+ "por_bioma": {
+  "Amazônia": "regional_Amazônia",
+  "Mata Atlântica": "regional_Mata Atlântica",
+  "Caatinga": "regional_Caatinga",
+  "Pantanal": "regional_Pantanal",
+  "Pampa": "fonseca_pampa",
+  "Cerrado": "mediana por classe da base Fogo FAPESP (ensaio Fidelis, v0_3 no Cerrado)"
+ },
+ "nota": "hierárquico: inclinações nacionais + desvio do bioma por ridge λ=0,1 (fixado na Amazônia antes de rodar os demais)"
+}

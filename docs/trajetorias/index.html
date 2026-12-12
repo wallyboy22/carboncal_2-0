@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Trajetórias da paisagem</title>
+<meta name="description" content="Maquete 3D interativa: o que acontece com a vegetação e o carbono depois de fogo, corte seletivo, borda, desmatamento e regeneração.">
+<link rel="icon" href="../assets/logos/ccal.png">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Source+Sans+3:wght@400;600;700&display=swap">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("ccal-theme")||"light"}catch(e){}</script>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head><body>
+<p id="aviso"><a href="../">‹ CCAL</a><span>Página não oficial e exploratória. Conteúdo reservado ao IPAM.</span></p>
+<header><b>Trajetórias da paisagem</b><span>Protótipo</span><button id="info">Como ler</button></header>
+<main>
+ <div id="palco"><canvas id="c" aria-label="Maquete 3D com as duas paisagens, divididas por uma cortina"></canvas>
+  <div id="cort" role="slider" tabindex="0" aria-label="Cortina entre os dois lados" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><i><svg width="26" height="16" viewBox="0 0 26 16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2 2 8l6 6M18 2l6 6-6 6"/></svg></i></div>
+  <button id="hist" aria-haspopup="dialog"><small>História</small><b id="hn"></b></button>
+  <p id="eA" class="et"></p><p id="eB" class="et"></p>
+  <button id="pe" aria-pressed="false">A pé</button>
+ </div>
+ <section id="base">
+  <div id="vals"><div><b id="nA"></b><span id="tA"></span><div class="bar" id="bA"></div></div><div><b id="nB"></b><span id="tB"></span><div class="bar" id="bB"></div></div></div>
+  <p id="leg"><span><i class="v"></i>plantas vivas</span><span><i class="m"></i>madeira morta e folhas no chão</span><span><i class="s"></i>saiu</span></p>
+  <div id="linha"><svg id="g" aria-hidden="true"></svg><input id="t" type="range" min="0" max="31" step="0.02" value="0" aria-label="Tempo"></div>
+  <p id="frase" aria-live="polite"></p>
+  <div id="pal"><label for="ch">Dê um palpite: quanto carbono sobra no lado direito, no fim? <output id="o"></output></label><input id="ch" type="range" min="0" max="120" step="1" value="50"></div>
+  <div id="bot"><button id="play" class="pri"></button><button id="prox">Outra história</button></div>
+ </section>
+</main>
+<div class="folha" id="fH" role="dialog" aria-modal="true" aria-labelledby="th" hidden><section><div class="cab"><h2 id="th">Escolha uma história</h2><button data-x>Fechar</button></div><div id="lista"></div></section></div>
+<div class="folha" id="fI" role="dialog" aria-modal="true" aria-labelledby="ti" hidden><section><div class="cab"><h2 id="ti">Como ler</h2><button data-x>Fechar</button></div>
+ <p>A maquete mostra 90 × 90 m. Arraste a cortina para comparar os dois lados e arraste o gráfico para andar no tempo. Cada bolinha escura que sobe é 1 t C por hectare que saiu naquele ano. Cada bolinha verde que desce é 1 t C por hectare que voltou.</p>
+ <h3>O que é conta</h3><ul>
+ <li>As perdas e os ganhos usam as equações da CCAL, a calculadora de carbono do IPAM. Fogo, corte e regeneração seguem o Módulo 3. A borda segue o Módulo 4, que conta só o carbono acima do solo.</li>
+ <li>O ponto de partida é o carbono da Quarta Comunicação Nacional em dois pixels: um de floresta no Acre (165,9 t C/ha) e um de savana em Goiás (36,9 t C/ha).</li>
+ <li>As histórias “Pixel real” mostram o estoque que a CCAL publicou para aquele ponto, de 1986 a 2025. É um cálculo a partir de satélite, não uma medição em campo.</li></ul>
+ <h3>O que é ilustração</h3><ul>
+ <li>Espécies, posição das plantas, altura das chamas, fumaça e o tempo que uma árvore morta fica em pé.</li>
+ <li>A volta dos arbustos depois do fogo e a velocidade da rebrota do capim.</li>
+ <li>As datas dos eventos nas histórias sem pixel real.</li></ul>
+ <h3>O que a conta ainda não mostra</h3><ul>
+ <li>Na CCAL, a floresta que queimou ou teve corte não recupera carbono. Falta trazer artigos que mediram essa volta.</li>
+ <li>No primeiro fogo da floresta, a equação inclui a queima de folhas e madeira morta. No pixel real de 2017, a série publicada não mostra essa parte. Isso precisa ser conferido.</li>
+ <li>No Cerrado, a CCAL trata como neutro o que queima e rebrota. Por isso o estoque quase não muda, mesmo com bolinhas subindo.</li></ul>
+ <p>Página exploratória e não oficial. O método pertence ao IPAM: <a href="../processos.html">equações da CCAL</a>.</p></section></div>
+<script type="module" src="app.js"></script>
+</body></html>

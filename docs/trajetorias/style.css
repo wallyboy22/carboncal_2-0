@@ -29,6 +29,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 #linha{position:relative;height:118px}#g{width:100%;height:118px;display:block;overflow:visible}#g text{font:13px "Source Sans 3",sans-serif;fill:var(--mut)}
 #linha input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}#linha input:focus-visible+*,#linha:focus-within{outline:2px solid var(--bola);outline-offset:3px;border-radius:6px}
 #frase{min-height:45px;font-weight:600}
+#fonte{font-size:13px;line-height:1.35;color:var(--mut)}#fonte a{color:var(--brand)}
 #pal label{display:block;font-weight:600}#pal output{font:600 20px Fraunces,serif;white-space:nowrap}#ch{width:100%;height:36px;margin:0;accent-color:var(--bola)}
 #bot{display:flex;gap:10px}#bot button{flex:1}
 .folha{position:fixed;inset:0;background:#1f343699;display:flex;align-items:flex-end;justify-content:center;z-index:9}.folha section{background:var(--paper);width:100%;max-width:620px;max-height:88%;overflow:auto;border-radius:18px 18px 0 0;padding:16px 18px 24px}
@@ -36,3 +37,4 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 #lista h3{color:var(--mut)}#lista button{display:block;width:100%;text-align:left;margin:8px 0;padding:10px 14px}#lista button b{display:block;font:600 18px/1.2 Fraunces,serif}#lista button span{font-weight:400;color:var(--mut)}#lista button[aria-current=true]{border:2px solid var(--brand)}
 @media(min-width:900px){main{flex-direction:row}#base{width:400px;padding:22px;display:flex;flex-direction:column;gap:10px;overflow:auto}.folha{align-items:center}.folha section{border-radius:18px}#vals b{font-size:38px}#linha,#g{height:190px}}
 @media(max-height:700px) and (max-width:899px){#linha,#g{height:86px}#leg{display:none}}
+@media(max-width:370px){header span{display:none}}

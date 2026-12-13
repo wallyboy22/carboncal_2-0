@@ -1,0 +1,10 @@
+subconjunto,candidato,biomas,n_sitios,n_medicoes,fator_tipico,vies_rel_pct,campo_mediana_kg_ha,modelo_mediana_kg_ha
+pontos com BAP herbáceo v1,BAP herbáceo v1,Pantanal 3,3,29,1.53,-15,2729,2596
+pontos com BAP herbáceo v1,v0_0-mediana_bioma,Pantanal 3,3,29,1.75,19,2729,3961
+pontos com BAP herbáceo v1,v0_2-eliana_recal,Pantanal 3,3,29,1.77,47,2729,4575
+pontos com LAPIG v3 pastagem,LAPIG v3 pastagem,"Pantanal 2, Caatinga 1, Cerrado 1",4,22,1.91,75,2347,4004
+pontos com LAPIG v3 pastagem,v0_0-mediana_bioma,"Pantanal 2, Caatinga 1, Cerrado 1",4,22,1.62,29,2347,3961
+pontos com LAPIG v3 pastagem,v0_2-eliana_recal,"Pantanal 2, Caatinga 1, Cerrado 1",4,22,1.8,44,2347,4514
+pontos com GT Caatinga (IFN px30),GT Caatinga (IFN px30),Caatinga 2,2,7,29.9,2172,607,12926
+pontos com GT Caatinga (IFN px30),v0_0-mediana_bioma,Caatinga 2,2,7,3.33,181,607,1344
+pontos com GT Caatinga (IFN px30),v0_2-eliana_recal,Caatinga 2,2,7,2.85,141,607,1163

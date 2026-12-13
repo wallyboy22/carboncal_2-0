@@ -1,0 +1,19 @@
+subconjunto,candidato,n_medicoes,biomas,n_sitios,rmse_ln,fator_tipico,vies_rel_%,spearman_sitios
+pontos com GPP do LAPIG,GPP do LAPIG,271,"Amazônia, Caatinga, Cerrado, Mata Atlântica, Pantanal",22,1.102,3.01,-63.0,0.61
+pontos com GPP do LAPIG,v0_0-mediana_bioma,271,"Amazônia, Caatinga, Cerrado, Mata Atlântica, Pantanal",22,0.567,1.76,-2.0,0.06
+pontos com GPP do LAPIG,v0_1-eliana,271,"Amazônia, Caatinga, Cerrado, Mata Atlântica, Pantanal",22,2.143,8.52,-87.0,0.05
+pontos com GPP do LAPIG,v0_2-eliana_recal,271,"Amazônia, Caatinga, Cerrado, Mata Atlântica, Pantanal",22,0.436,1.55,18.0,0.5
+pontos com GPP do LAPIG,v0_3-regional,271,"Amazônia, Caatinga, Cerrado, Mata Atlântica, Pantanal",22,0.484,1.62,1.0,0.03
+pontos com GPP do LAPIG,v0_4-eliana_brasil,271,"Amazônia, Caatinga, Cerrado, Mata Atlântica, Pantanal",22,0.59,1.8,29.0,0.33
+pontos com v1 exportada,v1 exportada,25,"Mata Atlântica, Pantanal",2,2.978,19.65,-94.0,
+pontos com v1 exportada,v0_0-mediana_bioma,25,"Mata Atlântica, Pantanal",2,0.4,1.49,-27.0,
+pontos com v1 exportada,v0_1-eliana,25,"Mata Atlântica, Pantanal",2,3.321,27.68,-96.0,
+pontos com v1 exportada,v0_2-eliana_recal,25,"Mata Atlântica, Pantanal",2,0.136,1.15,-12.0,
+pontos com v1 exportada,v0_3-regional,25,"Mata Atlântica, Pantanal",2,0.272,1.31,-23.0,
+pontos com v1 exportada,v0_4-eliana_brasil,25,"Mata Atlântica, Pantanal",2,0.715,2.04,-45.0,
+pontos com produto espectral das equipes,produto espectral das equipes,24,"Cerrado, Pantanal",2,2.362,10.61,-90.0,
+pontos com produto espectral das equipes,v0_0-mediana_bioma,24,"Cerrado, Pantanal",2,0.504,1.66,-39.0,
+pontos com produto espectral das equipes,v0_1-eliana,24,"Cerrado, Pantanal",2,2.553,12.84,-92.0,
+pontos com produto espectral das equipes,v0_2-eliana_recal,24,"Cerrado, Pantanal",2,0.288,1.33,-24.0,
+pontos com produto espectral das equipes,v0_3-regional,24,"Cerrado, Pantanal",2,0.428,1.53,-34.0,
+pontos com produto espectral das equipes,v0_4-eliana_brasil,24,"Cerrado, Pantanal",2,0.143,1.15,-11.0,

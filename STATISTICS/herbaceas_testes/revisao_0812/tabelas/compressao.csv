@@ -1,0 +1,7 @@
+bioma,n_sitios,dp_ln_campo,dp_ln_v0_2,campo_max_t_ha,v0_2_max_t_ha,spearman_sitios
+Amazônia,5,0.46,0.1,9.59,4.53,0.4
+Caatinga,6,0.97,0.31,4.79,1.34,-0.03
+Cerrado,24,0.5,0.19,24.46,6.92,0.17
+Mata Atlântica,2,0.02,0.23,15.34,18.3,
+Pampa,4,0.78,0.84,3.64,5.24,-0.2
+Pantanal,4,0.45,0.16,7.95,6.45,0.6

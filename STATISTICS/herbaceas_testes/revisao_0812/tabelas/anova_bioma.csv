@@ -1,0 +1,5 @@
+teste,n,estatistica,p,R2
+ANOVA ln(mediana do sítio) ~ bioma,45,F = 11.78,5.6e-07,0.6
+Lilliefors nos resíduos da ANOVA,45,D = 0.123,0.085,
+variância do ln entre sítios / dentro do sítio,502,0.78 / 0.40,,0.66
+medições: bioma vs bioma + espectro da v0_2 (F aninhado; inflado por pseudorreplicação),502,F = 12.4,4.8e-04,0.580 → 0.590

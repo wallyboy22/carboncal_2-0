@@ -1,0 +1,58 @@
+{
+ "versao": "eliana_recalibrada_bioma_v2exp",
+ "forma": "ln_linear",
+ "fonte": "Forma de Fonseca (Eliana, UFRGS) recalibrada por MQO com intercepto por bioma em 599 medições de campo (bibliografia aberta + base Fogo FAPESP, Alessandra Fidelis, Unesp, dado inédito, uso autorizado); smearing de Duan no intercepto; covariáveis = média da estação das bandas Landsat harmonizadas",
+ "smearing": 1.1515,
+ "conjuntos": {
+  "eliana_rec_Amazônia": {
+   "a0": 8.7252,
+   "red": -3.7379,
+   "swir1": 4.2142,
+   "swir2": -6.934
+  },
+  "eliana_rec_Caatinga": {
+   "a0": 6.9425,
+   "red": -3.7379,
+   "swir1": 4.2142,
+   "swir2": -6.934
+  },
+  "eliana_rec_Cerrado": {
+   "a0": 8.7832,
+   "red": -3.7379,
+   "swir1": 4.2142,
+   "swir2": -6.934
+  },
+  "eliana_rec_Mata Atlântica": {
+   "a0": 9.8921,
+   "red": -3.7379,
+   "swir1": 4.2142,
+   "swir2": -6.934
+  },
+  "eliana_rec_Pampa": {
+   "a0": 7.082,
+   "red": -3.7379,
+   "swir1": 4.2142,
+   "swir2": -6.934
+  },
+  "eliana_rec_Pantanal": {
+   "a0": 8.2587,
+   "red": -3.7379,
+   "swir1": 4.2142,
+   "swir2": -6.934
+  },
+  "fonseca_pampa": {
+   "a0": 5.8195,
+   "red": 26.1616,
+   "swir1": 21.624,
+   "swir2": -48.9521
+  }
+ },
+ "por_bioma": {
+  "Amazônia": "eliana_rec_Amazônia",
+  "Caatinga": "eliana_rec_Caatinga",
+  "Cerrado": "eliana_rec_Cerrado",
+  "Mata Atlântica": "eliana_rec_Mata Atlântica",
+  "Pampa": "fonseca_pampa",
+  "Pantanal": "eliana_rec_Pantanal"
+ }
+}

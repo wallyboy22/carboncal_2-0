@@ -1,0 +1,6 @@
+candidato,n_medicoes,previsto_max_t_ha,campo_max_t_ha,medicoes_a_3pct_do_max,biomas_no_teto,spearman_medicoes
+v0_1 Eliana original,502,3.0,24.46,24,Pampa 24,-0.21
+GPP do LAPIG,332,1.99,15.34,132,Amazônia 130; Pantanal 2,0.51
+v0_2 Eliana recalibrada,502,18.3,24.46,1,Mata Atlântica 1,0.24
+v0_3 regional,502,15.95,24.46,1,Mata Atlântica 1,0.36
+BAP herbáceo,79,3.79,7.95,2,Pantanal 2,0.4

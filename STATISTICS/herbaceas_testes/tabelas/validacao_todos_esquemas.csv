@@ -1,0 +1,148 @@
+esquema,candidato,bioma,rmse_sitio,vies_sitio,n_sitios,n_medicoes,rmse_rel
+sitio,v0_0-mediana_bioma,Total,1988,-375,52,599,0.46
+sitio,v0_0-mediana_bioma,Amazônia,1826,-216,5,145,0.51
+sitio,v0_0-mediana_bioma,Caatinga,1629,-488,6,18,1.03
+sitio,v0_0-mediana_bioma,Cerrado,2141,-324,31,271,0.45
+sitio,v0_0-mediana_bioma,Mata Atlântica,370,0,2,20,0.03
+sitio,v0_0-mediana_bioma,Pampa,1384,-656,4,62,0.95
+sitio,v0_0-mediana_bioma,Pantanal,2390,-712,4,83,0.59
+sitio,v0_2-eliana_recal,Total,2130,433,52,599,0.49
+sitio,v0_2-eliana_recal,Amazônia,1974,1365,5,145,0.55
+sitio,v0_2-eliana_recal,Caatinga,1717,-711,6,18,1.09
+sitio,v0_2-eliana_recal,Cerrado,2211,632,31,271,0.46
+sitio,v0_2-eliana_recal,Mata Atlântica,3400,2070,2,20,0.25
+sitio,v0_2-eliana_recal,Pampa,1390,-413,4,62,0.95
+sitio,v0_2-eliana_recal,Pantanal,2016,-536,4,83,0.5
+sitio,v0_3-regional,Total,2091,-91,52,599,0.48
+sitio,v0_3-regional,Amazônia,1653,778,5,145,0.46
+sitio,v0_3-regional,Caatinga,1707,47,6,18,1.08
+sitio,v0_3-regional,Cerrado,2224,-232,31,271,0.47
+sitio,v0_3-regional,Mata Atlântica,2421,-1,2,20,0.18
+sitio,v0_3-regional,Pampa,1942,64,4,62,1.33
+sitio,v0_3-regional,Pantanal,2000,-490,4,83,0.49
+sitio,v0_4-eliana_brasil,Total,2718,248,52,599,0.63
+sitio,v0_4-eliana_brasil,Amazônia,2404,2094,5,145,0.67
+sitio,v0_4-eliana_brasil,Caatinga,2498,1183,6,18,1.58
+sitio,v0_4-eliana_brasil,Cerrado,2081,134,31,271,0.44
+sitio,v0_4-eliana_brasil,Mata Atlântica,8259,-8259,2,20,0.6
+sitio,v0_4-eliana_brasil,Pampa,2160,1584,4,62,1.48
+sitio,v0_4-eliana_brasil,Pantanal,2670,335,4,83,0.66
+sitio,v0_5-tsf_hierarquico,Total,2264,602,52,599,0.52
+sitio,v0_5-tsf_hierarquico,Amazônia,3435,2414,5,145,0.96
+sitio,v0_5-tsf_hierarquico,Caatinga,1629,-654,6,18,1.03
+sitio,v0_5-tsf_hierarquico,Cerrado,2225,760,31,271,0.47
+sitio,v0_5-tsf_hierarquico,Mata Atlântica,1979,1973,2,20,0.14
+sitio,v0_5-tsf_hierarquico,Pampa,1336,-399,4,62,0.92
+sitio,v0_5-tsf_hierarquico,Pantanal,2403,-691,4,83,0.59
+sitio,RF de quantis (comparação),Total,2910,-467,52,599,0.67
+sitio,RF de quantis (comparação),Amazônia,2160,1453,5,145,0.6
+sitio,RF de quantis (comparação),Caatinga,1361,145,6,18,0.86
+sitio,RF de quantis (comparação),Cerrado,2135,-551,31,271,0.45
+sitio,RF de quantis (comparação),Mata Atlântica,9938,-9937,2,20,0.72
+sitio,RF de quantis (comparação),Pampa,3284,2343,4,62,2.25
+sitio,RF de quantis (comparação),Pantanal,2443,-1213,4,83,0.6
+sitio,v0_1-eliana,Total,4686,-3564,52,599,1.08
+sitio,v0_1-eliana,Amazônia,3119,-2887,5,145,0.87
+sitio,v0_1-eliana,Caatinga,1798,-789,6,18,1.14
+sitio,v0_1-eliana,Cerrado,4584,-4100,31,271,0.96
+sitio,v0_1-eliana,Mata Atlântica,13333,-13328,2,20,0.97
+sitio,v0_1-eliana,Pampa,1942,64,4,62,1.33
+sitio,v0_1-eliana,Pantanal,3590,-3173,4,83,0.88
+celula_1grau,v0_0-mediana_bioma,Total,2146,-331,52,599,0.5
+celula_1grau,v0_0-mediana_bioma,Amazônia,2349,-770,5,145,0.66
+celula_1grau,v0_0-mediana_bioma,Caatinga,1657,-310,6,18,1.05
+celula_1grau,v0_0-mediana_bioma,Cerrado,2182,-375,31,271,0.46
+celula_1grau,v0_0-mediana_bioma,Mata Atlântica,370,0,2,20,0.03
+celula_1grau,v0_0-mediana_bioma,Pampa,1722,29,4,62,1.18
+celula_1grau,v0_0-mediana_bioma,Pantanal,2990,0,4,83,0.74
+celula_1grau,v0_2-eliana_recal,Total,2141,391,52,599,0.5
+celula_1grau,v0_2-eliana_recal,Amazônia,1576,285,5,145,0.44
+celula_1grau,v0_2-eliana_recal,Caatinga,1714,-695,6,18,1.08
+celula_1grau,v0_2-eliana_recal,Cerrado,2199,635,31,271,0.46
+celula_1grau,v0_2-eliana_recal,Mata Atlântica,3400,2070,2,20,0.25
+celula_1grau,v0_2-eliana_recal,Pampa,1386,-407,4,62,0.95
+celula_1grau,v0_2-eliana_recal,Pantanal,2628,218,4,83,0.65
+celula_1grau,v0_3-regional,Total,2089,-283,52,599,0.48
+celula_1grau,v0_3-regional,Amazônia,1521,-458,5,145,0.42
+celula_1grau,v0_3-regional,Caatinga,1666,153,6,18,1.05
+celula_1grau,v0_3-regional,Cerrado,2155,-480,31,271,0.45
+celula_1grau,v0_3-regional,Mata Atlântica,2421,-1,2,20,0.18
+celula_1grau,v0_3-regional,Pampa,1942,64,4,62,1.33
+celula_1grau,v0_3-regional,Pantanal,2648,318,4,83,0.65
+celula_1grau,v0_4-eliana_brasil,Total,2809,371,52,599,0.65
+celula_1grau,v0_4-eliana_brasil,Amazônia,2114,1858,5,145,0.59
+celula_1grau,v0_4-eliana_brasil,Caatinga,2525,1263,6,18,1.6
+celula_1grau,v0_4-eliana_brasil,Cerrado,2086,177,31,271,0.44
+celula_1grau,v0_4-eliana_brasil,Mata Atlântica,8259,-8259,2,20,0.6
+celula_1grau,v0_4-eliana_brasil,Pampa,2704,2426,4,62,1.85
+celula_1grau,v0_4-eliana_brasil,Pantanal,3506,944,4,83,0.86
+celula_1grau,v0_5-tsf_hierarquico,Total,2560,646,52,599,0.59
+celula_1grau,v0_5-tsf_hierarquico,Amazônia,3423,584,5,145,0.96
+celula_1grau,v0_5-tsf_hierarquico,Caatinga,1634,-702,6,18,1.03
+celula_1grau,v0_5-tsf_hierarquico,Cerrado,2519,953,31,271,0.53
+celula_1grau,v0_5-tsf_hierarquico,Mata Atlântica,1979,1973,2,20,0.14
+celula_1grau,v0_5-tsf_hierarquico,Pampa,1366,-313,4,62,0.94
+celula_1grau,v0_5-tsf_hierarquico,Pantanal,3682,657,4,83,0.91
+celula_1grau,RF de quantis (comparação),Total,2942,-634,52,599,0.68
+celula_1grau,RF de quantis (comparação),Amazônia,1574,1165,5,145,0.44
+celula_1grau,RF de quantis (comparação),Caatinga,1473,453,6,18,0.93
+celula_1grau,RF de quantis (comparação),Cerrado,2278,-878,31,271,0.48
+celula_1grau,RF de quantis (comparação),Mata Atlântica,9938,-9937,2,20,0.72
+celula_1grau,RF de quantis (comparação),Pampa,3005,2059,4,62,2.06
+celula_1grau,RF de quantis (comparação),Pantanal,2739,-671,4,83,0.67
+celula_1grau,v0_1-eliana,Total,4686,-3564,52,599,1.08
+celula_1grau,v0_1-eliana,Amazônia,3119,-2887,5,145,0.87
+celula_1grau,v0_1-eliana,Caatinga,1798,-789,6,18,1.14
+celula_1grau,v0_1-eliana,Cerrado,4584,-4100,31,271,0.96
+celula_1grau,v0_1-eliana,Mata Atlântica,13333,-13328,2,20,0.97
+celula_1grau,v0_1-eliana,Pampa,1942,64,4,62,1.33
+celula_1grau,v0_1-eliana,Pantanal,3590,-3173,4,83,0.88
+grupo_150km,v0_0-mediana_bioma,Total,2109,-214,52,599,0.49
+grupo_150km,v0_0-mediana_bioma,Amazônia,2349,-770,5,145,0.66
+grupo_150km,v0_0-mediana_bioma,Caatinga,1657,-310,6,18,1.05
+grupo_150km,v0_0-mediana_bioma,Cerrado,2153,-342,31,271,0.45
+grupo_150km,v0_0-mediana_bioma,Mata Atlântica,370,0,2,20,0.03
+grupo_150km,v0_0-mediana_bioma,Pampa,2787,1405,4,62,1.91
+grupo_150km,v0_0-mediana_bioma,Pantanal,1754,-105,4,83,0.43
+grupo_150km,v0_2-eliana_recal,Total,2266,677,52,599,0.52
+grupo_150km,v0_2-eliana_recal,Amazônia,1576,285,5,145,0.44
+grupo_150km,v0_2-eliana_recal,Caatinga,1714,-695,6,18,1.08
+grupo_150km,v0_2-eliana_recal,Cerrado,2189,658,31,271,0.46
+grupo_150km,v0_2-eliana_recal,Mata Atlântica,3400,2070,2,20,0.25
+grupo_150km,v0_2-eliana_recal,Pampa,3534,2029,4,62,2.42
+grupo_150km,v0_2-eliana_recal,Pantanal,1953,1322,4,83,0.48
+grupo_150km,v0_3-regional,Total,1998,-232,52,599,0.46
+grupo_150km,v0_3-regional,Amazônia,1521,-458,5,145,0.42
+grupo_150km,v0_3-regional,Caatinga,1666,153,6,18,1.05
+grupo_150km,v0_3-regional,Cerrado,2144,-434,31,271,0.45
+grupo_150km,v0_3-regional,Mata Atlântica,2421,-1,2,20,0.18
+grupo_150km,v0_3-regional,Pampa,1942,64,4,62,1.33
+grupo_150km,v0_3-regional,Pantanal,1590,624,4,83,0.39
+grupo_150km,v0_4-eliana_brasil,Total,2765,326,52,599,0.64
+grupo_150km,v0_4-eliana_brasil,Amazônia,2114,1858,5,145,0.59
+grupo_150km,v0_4-eliana_brasil,Caatinga,2525,1263,6,18,1.6
+grupo_150km,v0_4-eliana_brasil,Cerrado,2067,152,31,271,0.43
+grupo_150km,v0_4-eliana_brasil,Mata Atlântica,8259,-8259,2,20,0.6
+grupo_150km,v0_4-eliana_brasil,Pampa,2802,2340,4,62,1.92
+grupo_150km,v0_4-eliana_brasil,Pantanal,3023,627,4,83,0.74
+grupo_150km,v0_5-tsf_hierarquico,Total,2596,923,52,599,0.6
+grupo_150km,v0_5-tsf_hierarquico,Amazônia,3423,584,5,145,0.96
+grupo_150km,v0_5-tsf_hierarquico,Caatinga,1634,-702,6,18,1.03
+grupo_150km,v0_5-tsf_hierarquico,Cerrado,2542,1001,31,271,0.53
+grupo_150km,v0_5-tsf_hierarquico,Mata Atlântica,1979,1973,2,20,0.14
+grupo_150km,v0_5-tsf_hierarquico,Pampa,3381,2051,4,62,2.32
+grupo_150km,v0_5-tsf_hierarquico,Pantanal,2341,1523,4,83,0.58
+grupo_150km,RF de quantis (comparação),Total,2959,-602,52,599,0.68
+grupo_150km,RF de quantis (comparação),Amazônia,1574,1165,5,145,0.44
+grupo_150km,RF de quantis (comparação),Caatinga,1473,453,6,18,0.93
+grupo_150km,RF de quantis (comparação),Cerrado,2269,-948,31,271,0.48
+grupo_150km,RF de quantis (comparação),Mata Atlântica,9938,-9937,2,20,0.72
+grupo_150km,RF de quantis (comparação),Pampa,3850,2785,4,62,2.64
+grupo_150km,RF de quantis (comparação),Pantanal,1833,-431,4,83,0.45
+grupo_150km,v0_1-eliana,Total,4686,-3564,52,599,1.08
+grupo_150km,v0_1-eliana,Amazônia,3119,-2887,5,145,0.87
+grupo_150km,v0_1-eliana,Caatinga,1798,-789,6,18,1.14
+grupo_150km,v0_1-eliana,Cerrado,4584,-4100,31,271,0.96
+grupo_150km,v0_1-eliana,Mata Atlântica,13333,-13328,2,20,0.97
+grupo_150km,v0_1-eliana,Pampa,1942,64,4,62,1.33
+grupo_150km,v0_1-eliana,Pantanal,3590,-3173,4,83,0.88

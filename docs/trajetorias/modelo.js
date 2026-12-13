@@ -25,5 +25,13 @@ export function borda(T){const p=FLOR,s=[];for(let y=0;y<=T;y++){const f=1-.2251
 export function desmata(volta,T){const p=FLOR,t0=p.a+p.b+p.c+p.l,s=[ponto(p.a+p.b,p.c+p.l,1)];let e=0,id=0;
   for(let k=0;k<T;k++){if(k>=volta){id++;e=Math.min(t0,e+(id<20?4.7841:1.1698))}s.push(ponto(e,0,0,{f:e/t0}))}
   return{ev:[{k:0,t:'desmate'},{k:volta,t:'volta'}],s}}
+/* Morte e crescimento separados depois de um fogo: Silva et al. 2020 (Environ. Res. Lett. 15, 114023), eqs. 2, 3, 4 e 6,
+   com biomassa x 0,5 = carbono. Morte: 22,4 Mg/ha/ano a mais, caindo 0,32 ao ano. Combustão: 33,64 Mg CO2/ha. Crescimento: c = 17,9;
+   máximo e taxa (12,26 t C/ha; 0,328) ajustados para dar a captura publicada (45,0 em 30 anos, pico de 5,59 Mg CO2/ha/ano).
+   Decomposição de 0,17 ao ano. Valores absolutos, aplicados ao pixel do Acre. */
+export function fogoSeparado(T){const p=FLOR,s=[];for(let k=0;k<=T;k++){const y=k,m=35*(1-Math.exp(-.32*y)),g=k?12.26*(1-Math.exp(-.328*y))**17.9:0,
+    n=74.667*(Math.exp(-.17*y)-Math.exp(-.32*y)),morta=p.c+p.l+n-(k?9.17*Math.exp(-.17*y):0),viva=p.a+p.b-m+g;
+    s.push({viva,morta,nova:g,morreu:m,tot:viva+morta,a:1-m/p.a,f:g/12.26})}
+  return{ev:[{k:0,t:'fogo'}],s,sep:1}}
 export function real(serie,ev,volta){const t0=serie[0],pd=ev.find(e=>e.t==='desmate');
   return{ev,s:serie.map((v,i)=>pd&&i>pd.k?{tot:v,a:0,f:v/t0}:{tot:v,a:v/t0}),volta}}

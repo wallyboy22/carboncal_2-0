@@ -15,10 +15,12 @@ const MORTO=new T.MeshStandardMaterial({color:0xcfc6b8,roughness:1,flatShading:t
 const cache=new Map(),molde=(id,o,n)=>{const k=id+JSON.stringify(o||0);if(!cache.has(k))cache.set(k,moldes(T,id,n,11,o));return cache.get(k)};
 const FLORA={flor:[['amazonica',62],['arvoreta',150],['acai',22],['arbusto',120,{copa:[0x2f5d2a,0x3a6a2e]}]],
  sav:[['tortuosa',150],['ipe',7],['arbusto',110,{copa:[0x7a9440,0x6f8a3a]}],['capim',620,{cor:0xc9b26a,cor2:0xb89d55}],['cupinzeiro',6]],
- nova:[['embauba',46],['arvoreta',130,{copa:[0x4b8640,0x5a9444]}],['amazonica',34]],pasto:[['capim',520,{cor:0x8fae4a,cor2:0x7a9a3e}],['nelore',3]]};
+ nova:[['embauba',46],['arvoreta',130,{copa:[0x4b8640,0x5a9444]}],['amazonica',34]],clar:[['embauba',34,{copa:[0xa9cf4f,0x9cc544]}],['arvoreta',95,{copa:[0xa9cf4f,0x97c140]}]],pasto:[['capim',520,{cor:0x8fae4a,cor2:0x7a9a3e}],['nelore',3]]};
 const d3=new T.Object3D(),cor=new T.Color(),c2=new T.Color();
 // momento em que o estoque vivo cai abaixo de q; e que evento vale naquele passo
 function queda(c,q){for(let k=0;k<c.s.length-1;k++){const a=c.s[k].a,b=c.s[k+1].a;if(b<q&&a>=q)return c.ev.some(e=>e.t==='desmate'&&e.k<=k)?Infinity:k+(a-q)/(a-b)}return Infinity}
+// fogo com parcelas separadas: momento em que a morte acumulada chega à fração u do total
+function morre(c,u){const z=c.s.at(-1).morreu;for(let k=0;k<c.s.length-1;k++){const a=c.s[k].morreu/z,b=c.s[k+1].morreu/z;if(b>=u)return k+Math.max(.3,(u-a)/(b-a))}return Infinity}
 function cria(c){
   const sc=new T.Scene();sc.background=new T.Color(CEU);sc.fog=new T.Fog(CEU,260,620);
   sc.add(new T.HemisphereLight(0xf6fbff,0xa8926c,1.8));
@@ -34,11 +36,11 @@ function cria(c){
   const poe=(itens,tipo)=>{for(const[id,n,o]of itens){const r=rng(id.length*7919+id.charCodeAt(0)*31+id.charCodeAt(1)+(tipo==='nova'?5:0)),lenh=tipo==='nova'||tipo==='prim'&&['amazonica','arvoreta','acai','tortuosa','ipe'].includes(id),m=molde(id,o,id==='capim'?2:3),nv=m.variantes.length;
     const ps=Array.from({length:n},(_,i)=>{let x=(r()-.5)*(L-5);const z=(r()-.5)*(L-5);if(id!=='capim'&&Math.abs(x-6)<4.5&&z>2&&z<19)x+=x>6?5:-5;let q=(i+.5)/n;if(c.borda)q=lim(.5+x/L*.9+(r()-.5)*.16,0,1);return{x,z,rot:r()*6.28,e:(.85+r()*.3)*(id==='capim'?1.6:1),q,td:lenh&&tipo==='prim'?queda(c,q):Infinity,cai:r()*6.28,v:i%nv}});
     // ordem de morte embaralhada em relação à posição
-    if(!c.borda&&lenh){const qs=ps.map(p=>p.q);for(let i=qs.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[qs[i],qs[j]]=[qs[j],qs[i]]}ps.forEach((p,i)=>{p.q=qs[i];if(tipo==='prim')p.td=queda(c,p.q)})}
+    if(!c.borda&&lenh){const qs=ps.map(p=>p.q);for(let i=qs.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[qs[i],qs[j]]=[qs[j],qs[i]]}ps.forEach((p,i)=>{p.q=qs[i];if(tipo==='prim')p.td=c.sep?morre(c,p.q/(id==='arvoreta'?.43:.15)):queda(c,p.q)})}
     m.variantes.forEach((v,iv)=>{const meus=ps.filter(p=>p.v===iv);if(!meus.length)return;const faz=(g,mt)=>{const im=new T.InstancedMesh(g,mt,meus.length);im.castShadow=id!=='capim';im.receiveShadow=true;im.frustumCulled=false;sc.add(im);return im};
       const vivos=v.partes.map(p=>faz(p.geo,p.mat)),mortos=lenh&&tipo==='prim'?v.partes.filter(p=>TRONCO.has(p.mat.color.getHex())).map(p=>faz(p.geo,MORTO)):[];
       lado.gr.push({id,tipo,lenh,ps:meus,vivos,mortos,H:v.H})})}};
-  poe(sav?FLORA.sav:FLORA.flor,'prim');if(lado.des){poe(FLORA.pasto,'pasto');if(lado.vol)poe(FLORA.nova,'nova')}
+  poe(sav?FLORA.sav:FLORA.flor,'prim');if(lado.des){poe(FLORA.pasto,'pasto');if(lado.vol)poe(FLORA.nova,'nova')}if(c.sep)poe(FLORA.clar,'nova');
   const inst=(g,m,n)=>{const im=new T.InstancedMesh(g,m,n);im.frustumCulled=false;sc.add(im);return im};
   lado.fogo=inst(new T.ConeGeometry(.8,1,5),new T.MeshBasicMaterial({color:0xff8a2a}),110);lado.fogo2=inst(new T.ConeGeometry(.45,1,5),new T.MeshBasicMaterial({color:0xffd75a}),110);
   lado.fum=inst(new T.IcosahedronGeometry(1,1),new T.MeshLambertMaterial({color:0x8b8884,transparent:true,opacity:.3,depthWrite:false}),46);
@@ -50,7 +52,7 @@ function cinza(c,x){let m=-1;for(const e of c.ev)if(e.t==='fogo'){const q=t-(e.k
 function pinta(l,tempo){
   const{c}=l,k=Math.min(c.s.length-2,Math.floor(t)),f=t-k,s0=c.s[k],s1=c.s[k+1],sav=c.sav,td=l.des?l.des.k:Infinity,frente=x=>td+DUR*(x/L+.5),F=mix(s0.f||0,s1.f||0,f);
   for(const g of l.gr){g.ps.forEach((p,i)=>{let e=p.e,rx=0,vivo=true,morto=false,corte=false;
-      if(g.tipo==='prim'){const q=cinza(c,p.x),fd=frente(p.x);
+      if(g.tipo==='prim'){const q=cinza(c,p.x),fd=frente(p.x);if(c.sep&&g.lenh)e*=1+.07*F;
         if(t>fd){const a=(t-fd)/.16;vivo=a<1;rx=Math.min(1,a)*1.5;if(!g.lenh)e*=1-Math.min(1,a)}
         else if(g.lenh){if(t>p.td){const ev=c.ev.filter(v=>v.k<=p.td).pop();corte=ev&&ev.t==='corte';const a=t-p.td;
             if(corte){vivo=a<.12;rx=Math.min(1,a/.12)*1.5}
@@ -75,7 +77,7 @@ function pinta(l,tempo){
   for(let i=0;i<110;i++){if(!ef){some(l.fogo,i);some(l.fogo2,i);continue}const z=(r()-.5)*L,x=fx+(r()-.5)*5+3*Math.sin(z/9),a=(sav?3.6:1.7)*(.5+r()*.8)*(.8+.35*Math.sin(tt*11+i*2.1));d3.rotation.set(0,i,Math.sin(tt*6+i)*.15);d3.position.set(x,a/2,z);d3.scale.set(1,a,1);if(Math.abs(x)>L/2)d3.scale.setScalar(.0001);d3.updateMatrix();l.fogo.setMatrixAt(i,d3.matrix);d3.position.y=a*.3;d3.scale.y*=.6;d3.updateMatrix();l.fogo2.setMatrixAt(i,d3.matrix)}
   for(let i=0;i<46;i++){if(!ef){some(l.fum,i);continue}const v=(r()+tt*.22)%1,z=(r()-.5)*L,s=(2+v*8)*Math.min(1,pr*6)*(1-v*.6);d3.rotation.set(i,i,0);d3.position.set(fx-4-v*16+(r()-.5)*6,4+v*46,z);d3.scale.setScalar(Math.max(.0001,s));d3.updateMatrix();l.fum.setMatrixAt(i,d3.matrix)}
   // bolinhas: 1 t C/ha que sai (sobe) ou volta (desce) no ano
-  let ns=0,ne=0;for(const kk of[k-1,k]){if(kk<0)continue;const a=c.s[kk],b=c.s[kk+1],dl=a.tot-b.tot,ps=Math.round((b.sai||0)+Math.max(0,dl)),pe_=Math.round((a.volta&&kk>0?a.volta:0)+Math.max(0,b.sai?0:-dl)),rq=rng(kk*31+7),ev=c.ev.some(e=>e.k===kk);
+  let ns=0,ne=0;for(const kk of[k-1,k]){if(kk<0)continue;const a=c.s[kk],b=c.s[kk+1],dl=a.tot-b.tot,ac=x=>Math.round(c.s[0].tot-x.tot+x.nova),ps=c.sep?ac(b)-ac(a):Math.round((b.sai||0)+Math.max(0,dl)),pe_=c.sep?Math.round(b.nova)-Math.round(a.nova):Math.round((a.volta&&kk>0?a.volta:0)+Math.max(0,b.sai?0:-dl)),rq=rng(kk*31+7),ev=c.ev.some(e=>e.k===kk);
     for(let j=0;j<ps&&ns<360;j++){const x=(rq()-.5)*L*.94,z=(rq()-.5)*L*.94,n0=kk+(ev&&dl>-1?DUR*(x/L+.5):rq()*.8),v=(t-n0)/.9;if(v<=0||v>=1)continue;d3.rotation.set(0,0,0);d3.position.set(x,3+v*62,z);d3.scale.setScalar(Math.min(1,v*6,(1-v)*4));d3.updateMatrix();l.sai.setMatrixAt(ns++,d3.matrix)}
     for(let j=0;j<pe_&&ne<24;j++){const x=(rq()-.5)*L*.9,z=(rq()-.5)*L*.9,v=(t-kk-rq()*.8)/.9;if(v<=0||v>=1)continue;d3.rotation.set(0,0,0);d3.position.set(x,52*(1-v)+2,z);d3.scale.setScalar(Math.min(1,v*6,(1-v)*4));d3.updateMatrix();l.ent.setMatrixAt(ne++,d3.matrix)}}
   l.sai.count=ns;l.ent.count=ne;for(const im of[l.fogo,l.fogo2,l.fum,l.sai,l.ent])im.instanceMatrix.needsUpdate=true}
@@ -96,14 +98,14 @@ function tam(){const b=$('palco');W=Math.max(1,b.clientWidth);Hh=Math.max(1,b.cl
 const cortina=()=>{$('cort').style.left=cort*100+'%';$('cort').setAttribute('aria-valuenow',Math.round(cort*100));pedir()};
 
 // ---------- painel ----------
-const nest=(c,q=t)=>{const k=Math.min(c.s.length-2,Math.floor(q)),f=q-k,a=c.s[k],b=c.s[k+1],m=n=>a[n]==null||b[n]==null?null:mix(a[n],b[n],f);return{tot:m('tot'),viva:m('viva'),morta:m('morta')}};
+const nest=(c,q=t)=>{const k=Math.min(c.s.length-2,Math.floor(q)),f=q-k,a=c.s[k],b=c.s[k+1],m=n=>a[n]==null||b[n]==null?null:mix(a[n],b[n],f);return{tot:m('tot'),viva:m('viva'),morta:m('morta'),nova:m('nova'),morreu:m('morreu')}};
 const quando=()=>{const n=Math.ceil(t-1e-6);return H.real?String(1986+n):n<1?'Antes':n===1?'Ano do evento':`${n-1} ${n===2?'ano':'anos'} depois`};
 function tela(){[['A',0],['B',1]].forEach(([x,i])=>{const c=lados[i].c,v=nest(c),z=c.s[0].tot,b=$('b'+x);$('n'+x).textContent=fmt(v.tot/z*100,0)+'%';$('t'+x).textContent=fmt(v.tot)+' t C/ha';
-    const p=v.viva==null?[['v',v.tot]]:[['v',v.viva],['m',v.morta]];b.replaceChildren(...p.map(([k,q])=>{const e=el('i',null,{className:k});e.style.width=Math.min(100,q/z*100)+'%';return e}))});
-  let f='';for(const[a,x]of H.f)if(t>=a)f=x;if(fase==='fim'&&t>=fim-.01){const r=Math.round(lados[1].c.s[fim].tot/lados[1].c.s[0].tot*100),d=Math.abs(r-chute);f=`${d<=5?'Quase na mosca':d<=15?'Chegou perto':'Longe desta vez'}: você disse ${chute}%, a conta deu ${r}%. ${H.x}`}
+    const p=v.viva==null?[['v',v.tot]]:v.nova!=null?[['v',v.viva-v.nova],['n',v.nova],['m',v.morta]]:[['v',v.viva],['m',v.morta]];b.replaceChildren(...p.map(([k,q])=>{const e=el('i',null,{className:k});e.style.width=Math.min(100,q/z*100)+'%';return e}))});
+  let f='';for(const[a,x]of H.f)if(t>=a)f=x;if(fase==='fim'&&t>=fim-.01){const z=lados[1].c.s,r=Math.round(H.sep?z[fim].nova/z[fim].morreu*100:z[fim].tot/z[0].tot*100),d=Math.abs(r-chute);f=`${d<=5?'Quase na mosca':d<=15?'Chegou perto':'Longe desta vez'}: você disse ${chute}%, a conta deu ${r}%. ${H.x}`}
   if($('frase').textContent!==f)$('frase').textContent=f;$('t').value=t;$('t').setAttribute('aria-valuetext',quando());grafico()}
 const NOME={fogo:'fogo',corte:'corte',borda:'borda',desmate:'derrubada',volta:'volta'};
-function grafico(){const g=$('g'),w=g.clientWidth,h=g.clientHeight;if(!w||!lados[0])return;const e=8,d=w-10,top=12,ba=h-36,mx=Math.max(1.05,...lados.flatMap(l=>l.c.s.map(s=>s.tot/l.c.s[0].tot))),X=q=>e+(d-e)*(q-ini())/(fim-ini()),Y=p=>ba-(ba-top)*p/mx;
+function grafico(){const g=$('g'),w=g.clientWidth,h=g.clientHeight;if(!w||!lados[0])return;if(H.sep)return separado(g,w,h);const e=8,d=w-10,top=12,ba=h-36,mx=Math.max(1.05,...lados.flatMap(l=>l.c.s.map(s=>s.tot/l.c.s[0].tot))),X=q=>e+(d-e)*(q-ini())/(fim-ini()),Y=p=>ba-(ba-top)*p/mx;
   const lin=(l,ate)=>{const p=[];for(let q=ini();q<ate;q++)p.push(q);p.push(ate);return p.map(q=>`${X(q).toFixed(1)},${Y(nest(l.c,q).tot/l.c.s[0].tot).toFixed(1)}`).join(' ')};
   const evs=[];lados.forEach(l=>l.c.ev.forEach(v=>{if(!evs.some(o=>o.k===v.k&&o.t===v.t))evs.push(v)}));const pou=evs.length<=4;let livre=-99;
   const marcas=evs.map(v=>{const x=X(v.k+.3),nm=NOME[v.t],lab=x-4>livre&&pou;if(lab)livre=x+nm.length*7+2;return`<path d="M${x} ${ba}v7" stroke="var(--B)" stroke-width="3"/>`+(lab?`<text x="${Math.max(0,x-4)}" y="${ba+20}">${nm}</text>`:'')}).join('')+(pou?'':`<text x="${X(0)}" y="${ba+20}">fogo a cada 2 anos</text>`);
@@ -113,17 +115,24 @@ function grafico(){const g=$('g'),w=g.clientWidth,h=g.clientHeight;if(!w||!lados
    `<path d="M${tx} ${top-6}V${ba}" stroke="var(--ink)" stroke-width="2"/><circle cx="${tx}" cy="${ba}" r="7" fill="var(--ink)"/>`+
    `<circle cx="${d-3}" cy="${lim(Y(chute/100),top-6,ba)}" r="8" fill="var(--bola)" stroke="var(--ink)" stroke-width="2"/>`+
    `<text x="${meio}" y="${h-1}" text-anchor="middle" style="font-weight:700;fill:var(--ink)">${quando()}</text>`}
+// gráfico da história com parcelas separadas: acima da linha, o que cresceu; abaixo, o que morreu
+function separado(g,w,h){const c=lados[1].c,e=8,d=w-10,top=16,ba=h-36,mz=c.s[fim].morreu,K=(ba-top)/(mz*1.45),z=top+mz*.45*K,X=q=>e+(d-e)*q/fim,tx=X(t),v=nest(c),q=[];for(let i=0;i<visto;i++)q.push(i);q.push(visto);
+  const area=(n,s)=>`M${e} ${z}`+q.map(i=>`L${X(i).toFixed(1)} ${(z+s*K*nest(c,i)[n]).toFixed(1)}`).join('')+`L${X(visto).toFixed(1)} ${z}Z`,sal=q.map(i=>{const n=nest(c,i);return`${X(i).toFixed(1)},${(z+K*(n.morreu-n.nova)).toFixed(1)}`}).join(' '),esq=tx>w*.55,ax=esq?Math.min(tx-8,d-18):tx+8,an=esq?'end':'start',bx='paint-order:stroke;stroke:var(--card);stroke-width:4px;font-weight:700;fill:var(--ink)';
+  g.innerHTML=`<path d="${area('nova',-1)}" fill="var(--nova)"/><path d="${area('morreu',1)}" fill="var(--morta)" opacity=".75"/><path d="M${e} ${z}H${d}" stroke="var(--ink)"/><polyline points="${sal}" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-dasharray="5 4"/>`+
+   `<path d="M${tx} ${top-8}V${ba}" stroke="var(--ink)" stroke-width="2"/><circle cx="${tx}" cy="${ba}" r="7" fill="var(--ink)"/><circle cx="${d-3}" cy="${lim(z-K*mz*chute/100,top-8,z)}" r="8" fill="var(--bola)" stroke="var(--ink)" stroke-width="2"/>`+
+   (t>0?`<text x="${ax}" y="${top+2}" text-anchor="${an}" style="${bx}">cresceu ${fmt(v.nova)}</text><text x="${ax}" y="${ba-4}" text-anchor="${an}" style="${bx}">morreu ${fmt(v.morreu)} t C/ha</text>`:'')+
+   `<text x="${lim(tx,40,w-52)}" y="${h-12}" text-anchor="middle" style="font-weight:700;fill:var(--ink)">${quando()}</text>`}
 const ini=()=>H.ini||0;
 function botoes(){$('pal').hidden=fase!=='palpite';$('play').textContent=fase==='palpite'?'Soltar o tempo':toca?'Pausar':t>=fim?'Ver de novo':'Continuar'}
 function acaba(){toca=false;fase='fim';t=fim;visto=fim;botoes();sujo=true;pedir()}
-function carrega(h){toca=false;H=h;fase='palpite';lados.forEach(descarta);lados[0]=cria(h.A[1]);lados[1]=cria(h.B[1]);fim=h.B[1].s.length-1;t=visto=ini();$('t').min=t;$('t').max=fim;$('hn').textContent=h.n;$('eA').textContent=h.A[0];$('eB').textContent=h.B[0];
+function carrega(h){toca=false;H=h;fase='palpite';lados.forEach(descarta);lados[0]=cria(h.A[1]);lados[1]=cria(h.B[1]);fim=h.B[1].s.length-1;t=visto=ini();$('t').min=t;$('t').max=fim;$('hn').textContent=h.n;$('pq').textContent=h.pal||'Dê um palpite: quanto carbono sobra no lado direito, no fim?';$('lv').textContent=h.sep?'sobreviveu':'plantas vivas';$('ln').hidden=!h.sep;$('eA').textContent=h.A[0];$('eB').textContent=h.B[0];
   $('leg').style.visibility=h.real?'hidden':'';chute=50;$('ch').value=50;$('o').textContent='50%';cort=.5;cortina();botoes();sujo=true;pedir()}
 $('ch').oninput=e=>{chute=+e.target.value;$('o').textContent=chute+'%';grafico()};
 $('t').oninput=e=>{toca=false;const v=+e.target.value;t=fase==='fim'?v:Math.min(v,visto);e.target.value=t;sujo=true;botoes();pedir()};
 $('play').onclick=()=>{if(t>=fim)t=ini();if(fase==='palpite')fase='tempo';toca=!toca;antes=performance.now();botoes();sujo=true;pedir()};
 $('prox').onclick=$('hist').onclick=()=>abre('fH');$('info').onclick=()=>abre('fI');
 $('pe').onclick=()=>{pe=!pe;$('pe').setAttribute('aria-pressed',pe);$('pe').textContent=pe?'De cima':'A pé';pedir()};
-let foco;function abre(i){toca=false;botoes();foco=document.activeElement;if(i==='fH'){const b=h=>{const x=el('button');x.append(el('b',h.n),el('span',h.d));x.setAttribute('aria-current',h===H);x.onclick=()=>{fecha();carrega(h)};return x};$('lista').replaceChildren(el('h3','Com as equações da CCAL'),...HIST.filter(h=>!h.real).map(b),el('h3','Pixels reais, calculados pela CCAL'),...HIST.filter(h=>h.real).map(b))}$(i).hidden=false;$(i).querySelector('[data-x]').focus()}
+let foco;function abre(i){toca=false;botoes();foco=document.activeElement;if(i==='fH'){const b=h=>{const x=el('button');x.append(el('b',h.n),el('span',h.d));x.setAttribute('aria-current',h===H);x.onclick=()=>{fecha();carrega(h)};return x};$('lista').replaceChildren(el('h3','Medido em campo na Amazônia'),...HIST.filter(h=>h.sep).map(b),el('h3','Com as equações da CCAL'),...HIST.filter(h=>!h.real&&!h.sep).map(b),el('h3','Pixels reais, calculados pela CCAL'),...HIST.filter(h=>h.real).map(b))}$(i).hidden=false;$(i).querySelector('[data-x]').focus()}
 function fecha(){document.querySelectorAll('.folha').forEach(f=>f.hidden=true);if(foco)foco.focus()}
 document.querySelectorAll('.folha').forEach(f=>f.onclick=e=>{if(e.target===f||e.target.closest('[data-x]'))fecha()});addEventListener('keydown',e=>{if(e.key==='Escape')fecha()});
 const dd=new Map(),cv=$('c');cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);dd.set(e.pointerId,[e.clientX,e.clientY])};cv.onpointerup=cv.onpointercancel=e=>dd.delete(e.pointerId);

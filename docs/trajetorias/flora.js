@@ -212,12 +212,12 @@ export const ESPECIES = {
   // arbusto da Caatinga na seca: galhos cinzentos, quase sem folhas
   caatinga: {
     nome: "Arbusto da Caatinga (seca)", alt: [1.5, 4.5],
-    fazer(THREE, k, r, H) {
-      const folhas = r() < 0.4;
+    fazer(THREE, k, r, H, o = {}) {
+      const folhas = r() < 0.4 || !!o.copa;
       for (let i = 0; i < 5; i++) {
         const fim = V(THREE, entre(r, -1.3, 1.3), H * entre(r, 0.7, 1), entre(r, -1.3, 1.3));
         k.cil(0x8a8178, V(THREE, 0, 0, 0), fim, 0.06, 0.02, 4);
-        if (folhas) k.bolha(0x8f9a6a, fim, 0.7, 0.4, 0.7, r);
+        if (folhas) k.bolha(o.copa ? o.copa[i % o.copa.length] : 0x8f9a6a, fim, 0.7, 0.4, 0.7, r);
       }
     },
   },

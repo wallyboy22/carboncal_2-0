@@ -19,7 +19,7 @@
  </div>
  <section id="base">
   <div id="vals"><div><b id="nA"></b><span id="tA"></span><div class="bar" id="bA"></div></div><div><b id="nB"></b><span id="tB"></span><div class="bar" id="bB"></div></div></div>
-  <p id="leg"><span><i class="v"></i><span id="lv">plantas vivas</span></span><span id="ln"><i class="n"></i>cresceu depois</span><span><i class="m"></i>madeira morta e folhas no chão</span><span><i class="s"></i>saiu</span></p>
+  <p id="leg"><span><i class="v"></i><span id="lv">plantas vivas</span></span><span id="ln"><i class="n"></i>cresceu a mais</span><span class="soC"><i class="m"></i>madeira morta e folhas no chão</span><span class="soC"><i class="s"></i>saiu</span></p>
   <div id="linha"><svg id="g" aria-hidden="true"></svg><input id="t" type="range" min="0" max="31" step="0.02" value="0" aria-label="Tempo"></div>
   <p id="frase" aria-live="polite"></p>
   <div id="pal"><label for="ch"><span id="pq"></span> <output id="o"></output></label><input id="ch" type="range" min="0" max="120" step="1" value="50"></div>
@@ -31,12 +31,15 @@
  <p>A maquete mostra 90 × 90 m. Arraste a cortina para comparar os dois lados e arraste o gráfico para andar no tempo. Cada bolinha escura que sobe é 1 t C por hectare que saiu naquele ano. Cada bolinha verde que desce é 1 t C por hectare que voltou.</p>
  <h3>O que é conta</h3><ul>
  <li>Quase todas as histórias usam as equações da CCAL, a calculadora de carbono do IPAM. Fogo, corte e regeneração seguem o Módulo 3. A borda segue o Módulo 4, que conta só o carbono acima do solo.</li>
- <li>“O que morreu e o que cresceu” usa as equações de <a href="https://doi.org/10.1088/1748-9326/abb62c">Silva et al. 2020</a>, feitas com 51 parcelas em quatro estados da Amazônia. São valores a mais ou a menos em relação a uma floresta sem fogo. No gráfico, o verde é o que cresceu, o marrom é o que morreu e a linha tracejada é o saldo das plantas vivas. A curva é bem incerta depois de 15 anos e vale para um fogo só. Dois números do crescimento foram ajustados para repetir os totais do artigo, e a velocidade com que a madeira morta apodrece (17% ao ano) ainda precisa ser conferida.</li>
+ <li>“O que morreu e o que cresceu” usa as equações de <a href="https://doi.org/10.1088/1748-9326/abb62c">Silva et al. 2020</a>, feitas com 51 parcelas em quatro estados da Amazônia. Os valores são a diferença para uma floresta sem fogo, que também cresce e morre o tempo todo, quase no mesmo ritmo. No gráfico, o verde é o que cresceu a mais, o marrom é o que morreu a mais e a linha tracejada é o saldo das plantas vivas. A curva é bem incerta depois de 15 anos e vale para um fogo só. Dois números do crescimento foram ajustados para repetir os totais do artigo, e a velocidade com que a madeira morta apodrece (17% ao ano) ainda precisa ser conferida.</li>
+ <li>“A armadilha do fogo” usa <a href="https://doi.org/10.1016/S0378-1127(02)00566-2">Hoffmann &amp; Solbrig 2003</a>, medido em Cerrado perto de Brasília. Vem do artigo a chance de um caule resistir a um fogo baixo, conforme a grossura (árvore <i>Roupala montana</i>). O broto de 8 mm em um ano é o menor dos tamanhos máximos que o artigo dá para as árvores (8 a 15 mm). O artigo diz que escapar leva “vários anos”, sem um número. Por isso a velocidade é uma estimativa rápida: 2 mm por ano até 20 mm de grossura e 4 mm por ano depois. Na vida real deve demorar mais. A conta não inclui as plantas que morrem por inteiro.</li>
  <li>O ponto de partida é o carbono da Quarta Comunicação Nacional em dois pixels: um de floresta no Acre (165,9 t C/ha) e um de savana em Goiás (36,9 t C/ha).</li>
  <li>As histórias “Pixel real” mostram o estoque que a CCAL publicou para aquele ponto, de 1986 a 2025. É um cálculo a partir de satélite, não uma medição em campo.</li></ul>
  <h3>O que é ilustração</h3><ul>
  <li>Espécies, posição das plantas, altura das chamas, fumaça e o tempo que uma árvore morta fica em pé.</li>
  <li>Quais árvores morrem. As finas morrem mais, como mediram <a href="https://doi.org/10.1098/rspb.2021.0094">Pontes-Lopes et al. 2021</a>, mas a quantidade na maquete é aproximada.</li>
+ <li>As árvores que morrem e nascem na floresta sem fogo. O ritmo é só um exemplo e aparece igual nos dois lados de “O que morreu e o que cresceu”. Nas outras histórias, a floresta sem evento aparece parada, mas também cresceria e morreria.</li>
+ <li>A altura das árvores jovens na armadilha do fogo. O artigo mede a grossura do caule.</li>
  <li>A volta dos arbustos depois do fogo e a velocidade da rebrota do capim.</li>
  <li>As datas dos eventos nas histórias sem pixel real.</li></ul>
  <h3>O que a conta ainda não mostra</h3><ul>

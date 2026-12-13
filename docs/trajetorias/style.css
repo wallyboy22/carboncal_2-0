@@ -1,4 +1,4 @@
-:root{color-scheme:light;--ink:#1f3436;--mut:#586866;--paper:#f6f1e7;--card:#fffcf6;--line:#d9cdb8;--brand:#194f54;--on:#f6f1e7;--A:#357d7e;--B:#c9552f;--viva:#5d8c5d;--morta:#9a6b43;--saiu:#d5ccbc;--bola:#c39d33}
+:root{--nova:#a9cf4f;color-scheme:light;--ink:#1f3436;--mut:#586866;--paper:#f6f1e7;--card:#fffcf6;--line:#d9cdb8;--brand:#194f54;--on:#f6f1e7;--A:#357d7e;--B:#c9552f;--viva:#5d8c5d;--morta:#9a6b43;--saiu:#d5ccbc;--bola:#c39d33}
 :root[data-theme=dark]{color-scheme:dark;--ink:#f1e8da;--mut:#c9b9a4;--paper:#33291f;--card:#44382d;--line:#6b5947;--brand:#9fd6d2;--on:#23302f;--A:#8fcbc7;--B:#f59a7f;--viva:#9cc18f;--morta:#c9976b;--saiu:#5d4f41;--bola:#efcd70}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--ink:#f1e8da;--mut:#c9b9a4;--paper:#33291f;--card:#44382d;--line:#6b5947;--brand:#9fd6d2;--on:#23302f;--A:#8fcbc7;--B:#f59a7f;--viva:#9cc18f;--morta:#c9976b;--saiu:#5d4f41;--bola:#efcd70}}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
@@ -24,7 +24,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 #base{flex:none;padding:10px 14px max(12px,env(safe-area-inset-bottom));background:var(--card)}
 #base p{margin:6px 0}
 #vals{display:grid;grid-template-columns:1fr 1fr;gap:16px}#vals b{font:600 30px/1 Fraunces,Georgia,serif;margin-right:8px;font-variant-numeric:tabular-nums}#vals span{color:var(--mut);font-size:14px;white-space:nowrap}
-.bar{display:flex;height:12px;border-radius:4px;overflow:hidden;margin-top:6px;background:var(--saiu)}.bar i{display:block;height:100%}.v{background:var(--viva)}.m{background:var(--morta)}.s{background:var(--saiu)}
+.bar{display:flex;height:12px;border-radius:4px;overflow:hidden;margin-top:6px;background:var(--saiu)}.bar i{display:block;height:100%}.v{background:var(--viva)}.n{background:var(--nova)}.m{background:var(--morta)}.s{background:var(--saiu)}
 #leg{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:13px;color:var(--mut)}#leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
 #linha{position:relative;height:118px}#g{width:100%;height:118px;display:block;overflow:visible}#g text{font:13px "Source Sans 3",sans-serif;fill:var(--mut)}
 #linha input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}#linha input:focus-visible+*,#linha:focus-within{outline:2px solid var(--bola);outline-offset:3px;border-radius:6px}
